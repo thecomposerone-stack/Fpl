@@ -1,0 +1,227 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'activeAccountId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoUrl',
+          'activeAccountId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && (!data.keys().hasAny(['photoUrl']) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && isValidId(data.activeAccountId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFplAccount(data, userId, accountId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'label',
+          'entryId',
+          'managerName',
+          'formation',
+          'rankMode',
+          'bank',
+          'freeTransfers',
+          'captainId',
+          'viceCaptainId',
+          'starterIds',
+          'benchIds',
+          'watchlist',
+          'compareIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'label',
+          'entryId',
+          'managerName',
+          'formation',
+          'rankMode',
+          'bank',
+          'freeTransfers',
+          'captainId',
+          'viceCaptainId',
+          'starterIds',
+          'benchIds',
+          'watchlist',
+          'compareIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == accountId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 80
+        && data.entryId is int
+        && data.entryId >= 0
+        && data.entryId <= 999999999
+        && data.managerName is string
+        && data.managerName.size() <= 100
+        && data.formation is string
+        && data.formation in ['3-4-3', '3-5-2', '4-3-3', '4-4-2', '4-5-1', '5-3-2', '5-4-1']
+        && data.rankMode is string
+        && data.rankMode in ['safe', 'balanced', 'upside']
+        && (data.bank is int || data.bank is float)
+        && data.bank >= 0
+        && data.bank <= 200
+        && data.freeTransfers is int
+        && data.freeTransfers >= 0
+        && data.freeTransfers <= 5
+        && data.captainId is int
+        && data.captainId >= 0
+        && data.viceCaptainId is int
+        && data.viceCaptainId >= 0
+        && data.starterIds is list
+        && data.starterIds.size() == 11
+        && data.starterIds[0] is int
+        && data.benchIds is list
+        && data.benchIds.size() == 4
+        && data.benchIds[0] is int
+        && data.watchlist is list
+        && data.watchlist.size() <= 60
+        && (data.watchlist.size() == 0 || data.watchlist[0] is int)
+        && data.compareIds is list
+        && data.compareIds.size() <= 4
+        && (data.compareIds.size() == 0 || data.compareIds[0] is int)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'photoUrl',
+          'activeAccountId',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Saved Multi-Account FPL Manager Workspaces
+      match /accounts/{accountId} {
+        allow get: if isValidId(userId)
+          && isValidId(accountId)
+          && isSignedIn()
+          && request.auth.uid == userId
+          && resource.data.ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isSignedIn()
+          && request.auth.uid == userId
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(accountId)
+          && isValidFplAccount(incoming(), userId, accountId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(accountId)
+          && isValidFplAccount(incoming(), userId, accountId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'label',
+            'entryId',
+            'managerName',
+            'formation',
+            'rankMode',
+            'bank',
+            'freeTransfers',
+            'captainId',
+            'viceCaptainId',
+            'starterIds',
+            'benchIds',
+            'watchlist',
+            'compareIds',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(accountId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

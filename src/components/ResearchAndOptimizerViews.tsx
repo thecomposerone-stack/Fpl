@@ -1,0 +1,1566 @@
+// FPL EDGE — Comparison, Optimizer, Analytics & Account Connection Views
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  BarChart3,
+  Check,
+  Cpu,
+  Crown,
+  Database,
+  FlaskConical,
+  Link2,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+  Trophy,
+  X,
+} from 'lucide-react';
+import type {
+  BootstrapPayload,
+  ManagerBundle,
+  OptimalSquadResult,
+  Player,
+  RankMode,
+  SquadUpgradePlan,
+} from '../types/fpl';
+import {
+  RANK_MODE_LABELS,
+  analyzeSquadWeakLinks,
+  buildOptimalWildcardSquad,
+  buildSquadUpgradePlans,
+  calcHorizonXp,
+  calcPlayerXp,
+  calcValueMetric,
+  formatNumberCompact,
+  getModeRankScore,
+  solveOptimalXI,
+} from '../utils/fplEngine';
+import {
+  ComparisonRadarChart,
+  DualBarChart,
+  LineTrendChart,
+  XgXaScatterChart,
+} from './Charts';
+import { FdrBadge } from './DashboardAndTeamViews';
+
+export function ComparisonView({
+  bootstrap,
+  compareIds,
+  rankMode,
+  onAddCompare,
+  onRemoveCompare,
+  onSelectPlayer,
+}: {
+  bootstrap: BootstrapPayload;
+  compareIds: number[];
+  rankMode: RankMode;
+  onAddCompare: (id: number) => void;
+  onRemoveCompare: (id: number) => void;
+  onSelectPlayer: (p: Player) => void;
+}) {
+  const [per90, setPer90] = useState(true);
+  const [pickQuery, setPickQuery] = useState('');
+
+  const byId = useMemo(
+    () => new Map(bootstrap.players.map((p) => [p.id, p])),
+    [bootstrap.players]
+  );
+
+  const selected = compareIds
+    .map((id) => byId.get(id))
+    .filter((p): p is Player => Boolean(p));
+
+  const searchResults = useMemo(() => {
+    const q = pickQuery.trim().toLowerCase();
+    if (!q) return [];
+    return bootstrap.players
+      .filter(
+        (p) =>
+          !compareIds.includes(p.id) &&
+          (p.webName.toLowerCase().includes(q) ||
+            p.fullName.toLowerCase().includes(q) ||
+            p.club.toLowerCase().includes(q))
+      )
+      .slice(0, 8);
+  }, [pickQuery, bootstrap.players, compareIds]);
+
+  const xpList = selected.map((p) => calcPlayerXp(p, rankMode));
+
+  const metricRows: Array<{
+    label: string;
+    better: 'high' | 'low';
+    values: number[];
+    format: (v: number) => string;
+  }> = [
+    {
+      label: 'xP الجولة القادمة',
+      better: 'high',
+      values: selected.map((p) => calcPlayerXp(p, rankMode)),
+      format: (v) => v.toFixed(1),
+    },
+    {
+      label: 'xP لـ 3 جولات',
+      better: 'high',
+      values: selected.map((p) => calcHorizonXp(p, rankMode, 3)),
+      format: (v) => v.toFixed(1),
+    },
+    {
+      label: per90 ? 'xG / 90' : 'xG الإجمالي',
+      better: 'high',
+      values: selected.map((p) => (per90 ? p.xgPer90 : p.xg)),
+      format: (v) => v.toFixed(2),
+    },
+    {
+      label: per90 ? 'xA / 90' : 'xA الإجمالي',
+      better: 'high',
+      values: selected.map((p) => (per90 ? p.xaPer90 : p.xa)),
+      format: (v) => v.toFixed(2),
+    },
+    {
+      label: per90 ? 'xGI / 90' : 'xGI الإجمالي',
+      better: 'high',
+      values: selected.map((p) => (per90 ? p.xgiPer90 : p.xgi)),
+      format: (v) => v.toFixed(2),
+    },
+    {
+      label: 'ICT Index',
+      better: 'high',
+      values: selected.map((p) => p.ictIndex),
+      format: (v) => v.toFixed(1),
+    },
+    {
+      label: 'الفورمة · Form',
+      better: 'high',
+      values: selected.map((p) => p.form),
+      format: (v) => v.toFixed(1),
+    },
+    {
+      label: 'إجمالي النقاط',
+      better: 'high',
+      values: selected.map((p) => p.totalPoints),
+      format: (v) => String(v),
+    },
+    {
+      label: 'السعر',
+      better: 'low',
+      values: selected.map((p) => p.price),
+      format: (v) => `£${v.toFixed(1)}m`,
+    },
+    {
+      label: 'متوسط FDR القادم',
+      better: 'low',
+      values: selected.map((p) => p.avgFdr5),
+      format: (v) => v.toFixed(2),
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-black">مقارنة اللاعبين · Player Comparison</h2>
+          <p className="text-xs text-[var(--muted)]">
+            قارن حتى 4 لاعبين جنباً إلى جنب مع التبديل بين الأرقام الكلية و Per 90.
+          </p>
+        </div>
+        <div className="flex gap-1.5">
+          <button
+            onClick={() => setPer90(true)}
+            className={`btn-ghost px-3 py-1.5 text-xs ${per90 ? 'active' : ''}`}
+          >
+            Per 90
+          </button>
+          <button
+            onClick={() => setPer90(false)}
+            className={`btn-ghost px-3 py-1.5 text-xs ${!per90 ? 'active' : ''}`}
+          >
+            الإجمالي
+          </button>
+        </div>
+      </div>
+
+      {/* Add Player Search */}
+      {selected.length < 4 && (
+        <div className="surface-card p-3">
+          <div className="relative max-w-md">
+            <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+            <input
+              type="text"
+              value={pickQuery}
+              onChange={(e) => setPickQuery(e.target.value)}
+              placeholder="أضف لاعباً للمقارنة (مثال: Saka, Salah, Palmer, Haaland)..."
+              className="input-dark w-full pr-9 pl-3 py-2 text-xs"
+            />
+          </div>
+          {searchResults.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {searchResults.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => {
+                    onAddCompare(p.id);
+                    setPickQuery('');
+                  }}
+                  className="btn-ghost px-2.5 py-1 text-xs inline-flex items-center gap-1"
+                >
+                  <Plus size={12} />
+                  {p.webName} ({p.club} · £{p.price.toFixed(1)})
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {selected.length === 0 ? (
+        <div className="surface-card p-8 text-center text-sm text-[var(--muted)]">
+          اختر لاعبين من شريط البحث أعلاه أو من مستكشف اللاعبين لبدء المقارنة.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_330px] gap-4">
+          <div className="surface-card overflow-hidden min-w-0">
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>المقياس</th>
+                    {selected.map((p) => (
+                      <th key={p.id}>
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            onClick={() => onSelectPlayer(p)}
+                            className="text-white font-black hover:text-[var(--accent)]"
+                          >
+                            {p.webName}
+                          </button>
+                          <button
+                            onClick={() => onRemoveCompare(p.id)}
+                            className="text-[var(--muted)] hover:text-[var(--red)]"
+                            aria-label="إزالة"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                        <div className="text-[10px] text-[var(--muted)] latin font-normal">
+                          {p.club} · {p.pos} · {p.selectedByPercent.toFixed(1)}%
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {metricRows.map((row) => {
+                    const bestVal =
+                      row.better === 'high' ? Math.max(...row.values) : Math.min(...row.values);
+                    return (
+                      <tr key={row.label}>
+                        <td className="text-[var(--muted)] font-semibold">{row.label}</td>
+                        {row.values.map((val, idx) => {
+                          const isBest = selected.length > 1 && val === bestVal;
+                          return (
+                            <td
+                              key={selected[idx].id}
+                              className={`num font-bold ${
+                                isBest ? 'text-[var(--accent)]' : 'text-white'
+                              }`}
+                            >
+                              {row.format(val)}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="surface-card p-4 flex flex-col justify-center min-w-0">
+            <h3 className="font-bold text-sm text-center mb-2">رادار الأداء · Radar</h3>
+            <ComparisonRadarChart players={selected} xpList={xpList} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function OptimizerView({
+  bootstrap,
+  squadPlayers,
+  starterIds,
+  bank,
+  freeTransfers,
+  rankMode,
+  subTab,
+  onSetSubTab,
+  onSetFreeTransfers,
+  transfersSlot,
+  onApplyOptimalLineup,
+  onApplyUpgradePlan,
+  onApplyWildcardSquad,
+  onSelectPlayer,
+}: {
+  bootstrap: BootstrapPayload;
+  squadPlayers: Player[];
+  starterIds: number[];
+  bank: number;
+  freeTransfers: number;
+  rankMode: RankMode;
+  subTab: 'upgrades' | 'transfers' | 'wildcard';
+  onSetSubTab: (t: 'upgrades' | 'transfers' | 'wildcard') => void;
+  onSetFreeTransfers: (ft: number) => void;
+  transfersSlot: React.ReactNode;
+  onApplyOptimalLineup: (res: OptimalSquadResult) => void;
+  onApplyUpgradePlan: (plan: SquadUpgradePlan) => void;
+  onApplyWildcardSquad: (res: OptimalSquadResult, budget: number) => void;
+  onSelectPlayer: (p: Player) => void;
+}) {
+  const squadCost = squadPlayers.reduce((s, p) => s + p.price, 0);
+  const [upgradeHorizon, setUpgradeHorizon] = useState<1 | 3 | 5>(3);
+  const [wcBudget, setWcBudget] = useState<number>(
+    Number(Math.max(100.0, squadCost + bank).toFixed(1))
+  );
+  const [wcHorizon, setWcHorizon] = useState<1 | 3 | 5>(3);
+  const [wcMode, setWcMode] = useState<RankMode>(rankMode);
+  const [wcResult, setWcResult] = useState<OptimalSquadResult | null>(() =>
+    buildOptimalWildcardSquad(bootstrap.players, 100.0, rankMode, 3)
+  );
+
+  const currentBestXi = useMemo(
+    () => solveOptimalXI(squadPlayers, rankMode, 1),
+    [squadPlayers, rankMode]
+  );
+
+  const weakLinks = useMemo(
+    () => analyzeSquadWeakLinks(squadPlayers, starterIds, rankMode),
+    [squadPlayers, starterIds, rankMode]
+  );
+
+  const upgradeAnalysis = useMemo(
+    () =>
+      buildSquadUpgradePlans(
+        squadPlayers,
+        bootstrap.players,
+        bank,
+        freeTransfers,
+        rankMode,
+        upgradeHorizon
+      ),
+    [squadPlayers, bootstrap.players, bank, freeTransfers, rankMode, upgradeHorizon]
+  );
+
+  const runWildcard = () => {
+    const res = buildOptimalWildcardSquad(bootstrap.players, wcBudget, wcMode, wcHorizon);
+    setWcResult(res);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Unified Optimizer Sub-Tabs */}
+      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <button
+          onClick={() => onSetSubTab('upgrades')}
+          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            subTab === 'upgrades' ? 'active' : ''
+          }`}
+        >
+          <Cpu size={14} />
+          محسّن تشكيلتي ({upgradeAnalysis.singlePlans.length + upgradeAnalysis.doublePlans.length})
+        </button>
+        <button
+          onClick={() => onSetSubTab('transfers')}
+          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            subTab === 'transfers' ? 'active' : ''
+          }`}
+        >
+          <ArrowLeftRight size={14} />
+          محاكي الانتقالات والأسعار
+        </button>
+        <button
+          onClick={() => onSetSubTab('wildcard')}
+          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            subTab === 'wildcard' ? 'active' : ''
+          }`}
+        >
+          <Sparkles size={14} />
+          مولّد World #1 (15 لاعباً)
+        </button>
+      </div>
+
+      {subTab === 'transfers' ? (
+        transfersSlot
+      ) : subTab === 'upgrades' ? (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h1 className="text-lg sm:text-2xl font-black">محسّن تشكيلتك الذكي · Squad Optimizer</h1>
+              <p className="text-xs text-[var(--muted)]">
+                يفحص لاعبي فريقك الـ 15، يكشف نقاط الضعف، ويقترح خطط تحسين (انتقال واحد أو انتقالين) مع أثرها الدقيق على التشكيلة الأساسية.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="flex gap-1">
+                {([1, 3, 5] as const).map((h) => (
+                  <button
+                    key={h}
+                    onClick={() => setUpgradeHorizon(h)}
+                    className={`btn-ghost px-2.5 py-1.5 text-xs num ${
+                      upgradeHorizon === h ? 'active' : ''
+                    }`}
+                  >
+                    {h} GW
+                  </button>
+                ))}
+              </div>
+              <select
+                value={freeTransfers}
+                onChange={(e) => onSetFreeTransfers(Number(e.target.value))}
+                className="input-dark px-2.5 py-1.5 text-xs num"
+              >
+                {[0, 1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n} FT
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Squad Audit & Weak Links */}
+          <div className="surface-card p-3.5 sm:p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-sm flex items-center gap-1.5">
+                <AlertTriangle size={15} className="text-[var(--amber)]" />
+                تشخيص تشكيلتك الحالية ({weakLinks.length} ملاحظات)
+              </h3>
+              <span className="text-[11px] text-[var(--muted)] num">
+                البنك £{bank.toFixed(1)}m · {freeTransfers} FT
+              </span>
+            </div>
+            {weakLinks.length === 0 ? (
+              <div className="surface-sub p-3 text-xs text-[var(--accent)] font-bold">
+                تشكيلتك متوازنة ولا تحتوي على إصابات أو مخاطر دقائق حرجة حالياً.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                {weakLinks.slice(0, 6).map((w) => (
+                  <button
+                    key={w.player.id}
+                    onClick={() => onSelectPlayer(w.player)}
+                    className="surface-sub p-2.5 text-start hover:border-[var(--amber)]/50 transition"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-white truncate">
+                        {w.player.webName}{' '}
+                        <span className="latin text-[var(--muted)]">({w.player.club})</span>
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                          w.isStarter
+                            ? 'bg-[var(--red)]/15 text-[var(--red)]'
+                            : 'bg-white/10 text-[var(--muted)]'
+                        }`}
+                      >
+                        {w.isStarter ? 'أساسي' : 'دكة'}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[var(--amber)] mt-1 leading-4">
+                      {w.issues.join(' · ')}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Squad Upgrade Plans (1-Transfer & 2-Transfer combos) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {/* 1-Transfer Plans */}
+            <div className="surface-card p-3.5 sm:p-4 space-y-2.5 min-w-0">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
+                <h3 className="font-bold text-sm text-white">
+                  خطط تحسين بـ 1 انتقال ({upgradeHorizon} GW)
+                </h3>
+                <span className="text-[11px] text-[var(--muted)] num">
+                  {freeTransfers >= 1 ? 'بدون خصم (0 pts)' : 'يتضمن خصم -4 pts'}
+                </span>
+              </div>
+              {upgradeAnalysis.singlePlans.length === 0 ? (
+                <p className="text-xs text-[var(--muted)] py-4">
+                  لا توجد ترقية أحادية ترفع صافي نقاط التشكيلة الأساسية ضمن الميزانية الحالية.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {upgradeAnalysis.singlePlans.map((plan) => (
+                    <div key={plan.id} className="surface-sub p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs sm:text-sm font-bold text-white truncate">
+                          <button
+                            onClick={() => onSelectPlayer(plan.transfers[0].outPlayer)}
+                            className="hover:text-[var(--red)]"
+                          >
+                            {plan.transfers[0].outPlayer.webName}
+                          </button>
+                          <span className="text-[var(--muted)] mx-1.5">←</span>
+                          <button
+                            onClick={() => onSelectPlayer(plan.transfers[0].inPlayer)}
+                            className="text-[var(--accent)] hover:underline"
+                          >
+                            {plan.transfers[0].inPlayer.webName}
+                          </button>
+                        </div>
+                        <span className="num text-xs font-black text-[var(--accent)] shrink-0">
+                          +{plan.netXpGain} xP
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
+                        <span className="num">
+                          XI: {plan.currentXiXp} ← <b className="text-white">{plan.newXiXp}</b> · خطة{' '}
+                          {plan.resultingFormation} · بنك £{plan.resultingBank.toFixed(1)}m
+                        </span>
+                        <button
+                          onClick={() => onApplyUpgradePlan(plan)}
+                          className="btn-accent px-3 py-1 text-[11px] inline-flex items-center gap-1 whitespace-nowrap"
+                        >
+                          <Check size={12} />
+                          تطبيق على فريقي
+                        </button>
+                      </div>
+                      <div className="text-[11px] text-[var(--muted)]">
+                        {plan.reasons.join(' · ')}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 2-Transfer Plans */}
+            <div className="surface-card p-3.5 sm:p-4 space-y-2.5 min-w-0">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
+                <h3 className="font-bold text-sm text-white">
+                  خطط مزدوجة بانتقالين (إعادة توزيع الميزانية)
+                </h3>
+                <span className="text-[11px] text-[var(--muted)] num">
+                  {freeTransfers >= 2
+                    ? 'مجاني (2+ FT)'
+                    : `خصم -${Math.max(0, 2 - freeTransfers) * 4} pts`}
+                </span>
+              </div>
+              {upgradeAnalysis.doublePlans.length === 0 ? (
+                <p className="text-xs text-[var(--muted)] py-4">
+                  لا توجد صفقة مزدوجة مجدية تتفوق على الانتقال الأحادي حالياً.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {upgradeAnalysis.doublePlans.map((plan) => (
+                    <div key={plan.id} className="surface-sub p-3 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-0.5 text-xs font-bold">
+                          {plan.transfers.map((tr) => (
+                            <div key={`${tr.outPlayer.id}-${tr.inPlayer.id}`}>
+                              <button
+                                onClick={() => onSelectPlayer(tr.outPlayer)}
+                                className="text-white hover:text-[var(--red)]"
+                              >
+                                {tr.outPlayer.webName}
+                              </button>
+                              <span className="text-[var(--muted)] mx-1.5">←</span>
+                              <button
+                                onClick={() => onSelectPlayer(tr.inPlayer)}
+                                className="text-[var(--accent)] hover:underline"
+                              >
+                                {tr.inPlayer.webName}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                        <span className="num text-xs font-black text-[var(--gold)] shrink-0">
+                          +{plan.netXpGain} xP صافي
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
+                        <span className="num">
+                          XI: {plan.currentXiXp} ← <b className="text-white">{plan.newXiXp}</b> · خطة{' '}
+                          {plan.resultingFormation} · بنك £{plan.resultingBank.toFixed(1)}m
+                        </span>
+                        <button
+                          onClick={() => onApplyUpgradePlan(plan)}
+                          className="btn-accent px-3 py-1 text-[11px] inline-flex items-center gap-1 whitespace-nowrap"
+                        >
+                          <Check size={12} />
+                          تطبيق الصفقتين
+                        </button>
+                      </div>
+                      <div className="text-[11px] text-[var(--muted)]">
+                        {plan.reasons.join(' · ')}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Current Squad Optimal XI Solver */}
+          <div className="surface-card p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
+              <div>
+                <h3 className="font-bold text-sm">أفضل 11 لاعباً وترتيب دكة من تشكيلتك الحالية</h3>
+                {currentBestXi && (
+                  <p className="text-xs text-[var(--muted)] mt-0.5">
+                    الخطة المثالية: <b className="num text-white">{currentBestXi.formation}</b> · القائد{' '}
+                    <b className="text-[var(--gold)]">{currentBestXi.captain.webName}</b> · إجمالي xP{' '}
+                    <b className="num text-[var(--accent)]">{currentBestXi.totalXp}</b>
+                  </p>
+                )}
+              </div>
+              {currentBestXi && (
+                <button
+                  onClick={() => onApplyOptimalLineup(currentBestXi)}
+                  className="btn-accent px-4 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Check size={14} />
+                  اعتماد في فريقي
+                </button>
+              )}
+            </div>
+
+        {currentBestXi && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 text-xs">
+            <div className="min-w-0">
+              <div className="font-bold text-[var(--accent)] mb-1.5">التشكيلة الأساسية (11)</div>
+              <div className="space-y-1">
+                {currentBestXi.starters.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => onSelectPlayer(p)}
+                    className="surface-sub w-full px-2.5 py-1.5 flex items-center justify-between text-start"
+                  >
+                    <span className="truncate">
+                      <span className="latin text-[var(--muted)] me-1.5">{p.pos}</span>
+                      <b className="text-white">{p.webName}</b>
+                      {p.id === currentBestXi.captain.id && (
+                        <span className="ms-1.5 bg-[var(--gold)] text-black px-1 rounded text-[10px] font-black">
+                          C
+                        </span>
+                      )}
+                      {p.id === currentBestXi.viceCaptain.id && (
+                        <span className="ms-1.5 bg-white text-black px-1 rounded text-[10px] font-black">
+                          VC
+                        </span>
+                      )}
+                    </span>
+                    <span className="num text-[var(--accent)] font-bold shrink-0 ms-2">
+                      xP {calcPlayerXp(p, rankMode)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="min-w-0">
+              <div className="font-bold text-[var(--muted)] mb-1.5">ترتيب الدكة المثالي (4)</div>
+              <div className="space-y-1">
+                {currentBestXi.bench.map((p, idx) => (
+                  <button
+                    key={p.id}
+                    onClick={() => onSelectPlayer(p)}
+                    className="surface-sub w-full px-2.5 py-1.5 flex items-center justify-between text-start"
+                  >
+                    <span className="truncate">
+                      <span className="num text-[var(--muted)] me-1.5">#{idx + 1}</span>
+                      <span className="latin text-[var(--muted)] me-1">{p.pos}</span>
+                      <b className="text-white">{p.webName}</b>
+                    </span>
+                    <span className="num text-[var(--muted)] font-bold shrink-0 ms-2">
+                      xP {calcPlayerXp(p, rankMode)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+          </div>
+        </div>
+      ) : (
+        /* Wildcard 15-Man World #1 Generator */
+        <div className="surface-card p-3.5 sm:p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
+          <div className="min-w-0">
+            <h3 className="font-bold text-sm flex items-center gap-1.5">
+              <Sparkles size={16} className="text-[var(--gold)] shrink-0" />
+              <span>2. مولّد تشكيلة Wildcard / World #1 الكاملة (15 لاعباً)</span>
+            </h3>
+            <p className="text-xs text-[var(--muted)] mt-0.5">
+              يبني 15 لاعباً ضمن الميزانية وقيد 3 لاعبين كحد أقصى لكل نادٍ لتعظيم النقاط عبر الأفق الزمني.
+            </p>
+          </div>
+          {wcResult && (
+            <button
+              onClick={() => onApplyWildcardSquad(wcResult, wcBudget)}
+              className="btn-accent px-4 py-2 text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Check size={14} />
+              استخدام كفريقي
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-3">
+          <div className="min-w-0">
+            <label className="text-[11px] text-[var(--muted)] block mb-1">
+              الميزانية: <b className="num text-white">£{wcBudget.toFixed(1)}m</b>
+            </label>
+            <input
+              type="range"
+              min={98}
+              max={108}
+              step={0.5}
+              value={wcBudget}
+              onChange={(e) => setWcBudget(Number(e.target.value))}
+              className="w-full accent-[#00E68C]"
+            />
+          </div>
+          <div className="min-w-0">
+            <label className="text-[11px] text-[var(--muted)] block mb-1">الأفق الزمني</label>
+            <select
+              value={wcHorizon}
+              onChange={(e) => setWcHorizon(Number(e.target.value) as 1 | 3 | 5)}
+              className="input-dark w-full px-2.5 py-2 text-xs"
+            >
+              <option value={1}>جولة واحدة (Free Hit)</option>
+              <option value={3}>3 جولات</option>
+              <option value={5}>5 جولات (Wildcard)</option>
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label className="text-[11px] text-[var(--muted)] block mb-1">نمط الاستراتيجية</label>
+            <select
+              value={wcMode}
+              onChange={(e) => setWcMode(e.target.value as RankMode)}
+              className="input-dark w-full px-2.5 py-2 text-xs"
+            >
+              {(Object.keys(RANK_MODE_LABELS) as RankMode[]).map((m) => (
+                <option key={m} value={m}>
+                  {RANK_MODE_LABELS[m].label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-end min-w-0">
+            <button onClick={runWildcard} className="btn-accent w-full py-2 text-xs">
+              توليد التشكيلة المثالية
+            </button>
+          </div>
+        </div>
+
+        {wcResult && (
+          <div className="mt-4">
+            <div className="flex flex-wrap gap-3 sm:gap-4 text-xs mb-3 surface-sub p-2.5">
+              <span>
+                التكلفة الإجمالية: <b className="num text-white">£{wcResult.totalCost.toFixed(1)}m</b>
+              </span>
+              <span>
+                الخطة: <b className="num text-[var(--gold)]">{wcResult.formation}</b>
+              </span>
+              <span>
+                مجموع xP ({wcHorizon} GW):{' '}
+                <b className="num text-[var(--accent)]">{wcResult.totalXp}</b>
+              </span>
+              <span>
+                القائد المقترح: <b className="text-white">{wcResult.captain.webName}</b>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
+              {[...wcResult.starters, ...wcResult.bench].map((p, i) => {
+                const isBench = i >= 11;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => onSelectPlayer(p)}
+                    className={`surface-sub p-2.5 text-start hover:border-[var(--accent)]/40 min-w-0 ${
+                      isBench ? 'opacity-75' : ''
+                    }`}
+                  >
+                    <div className="flex justify-between text-[10px] text-[var(--muted)]">
+                      <span className="latin font-bold">
+                        {p.pos} · {p.club}
+                      </span>
+                      <span className="num">£{p.price.toFixed(1)}m</span>
+                    </div>
+                    <div className="font-bold text-white truncate mt-0.5">
+                      {p.webName}{' '}
+                      {p.id === wcResult.captain.id && (
+                        <span className="text-[var(--gold)]">(C)</span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-[var(--accent)] num font-bold mt-0.5">
+                      xP {calcHorizonXp(p, wcMode, wcHorizon)}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+      )}
+    </div>
+  );
+}
+
+export function AnalyticsView({
+  bootstrap,
+  rankMode,
+  subTab,
+  onSetSubTab,
+  backtestSlot,
+  dataHealthSlot,
+  onSelectPlayer,
+}: {
+  bootstrap: BootstrapPayload;
+  rankMode: RankMode;
+  subTab: 'analytics' | 'backtest' | 'data-health';
+  onSetSubTab: (t: 'analytics' | 'backtest' | 'data-health') => void;
+  backtestSlot: React.ReactNode;
+  dataHealthSlot: React.ReactNode;
+  onSelectPlayer: (p: Player) => void;
+}) {
+  const [eplTable, setEplTable] = useState<
+    Array<{
+      rank: number;
+      team: string;
+      short: string;
+      played: number;
+      wins: number;
+      draws: number;
+      losses: number;
+      gd: string;
+      points: number;
+      form?: string;
+      badge?: string;
+    }>
+  >([]);
+
+  useEffect(() => {
+    fetch('/api/fpl/epl-table')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => Array.isArray(rows) && setEplTable(rows))
+      .catch(() => {});
+  }, []);
+
+  const differentials = useMemo(
+    () =>
+      bootstrap.players
+        .filter((p) => p.selectedByPercent < 15 && p.minutes >= 250)
+        .sort((a, b) => getModeRankScore(b, 'upside', 3) - getModeRankScore(a, 'upside', 3))
+        .slice(0, 6),
+    [bootstrap.players]
+  );
+
+  const valueLeaders = useMemo(
+    () =>
+      bootstrap.players
+        .filter((p) => p.minutes >= 300)
+        .sort((a, b) => Number(calcValueMetric(b)) - Number(calcValueMetric(a)))
+        .slice(0, 6),
+    [bootstrap.players]
+  );
+
+  const clubFdrMatrix = useMemo(() => {
+    const startGw = bootstrap.nextGw;
+    return bootstrap.teams
+      .map((t) => {
+        const next5 = bootstrap.fixtures
+          .filter(
+            (f) =>
+              f.event !== null &&
+              f.event >= startGw &&
+              f.event <= startGw + 4 &&
+              (f.teamH === t.id || f.teamA === t.id)
+          )
+          .sort((a, b) => (a.event || 99) - (b.event || 99))
+          .slice(0, 5)
+          .map((f) => {
+            const isHome = f.teamH === t.id;
+            return {
+              gw: f.event || startGw,
+              opp: isHome ? f.teamAShort : f.teamHShort,
+              isHome,
+              fdr: isHome ? f.difficultyH : f.difficultyA,
+            };
+          });
+        const avg =
+          next5.length > 0
+            ? next5.reduce((s, x) => s + x.fdr, 0) / next5.length
+            : 3.0;
+        return { team: t, next5, avg };
+      })
+      .sort((a, b) => a.avg - b.avg);
+  }, [bootstrap]);
+
+  return (
+    <div className="space-y-4">
+      {/* Sub-Tabs: Analytics Hub vs Walk-Forward Backtest vs Multi-API Data Health */}
+      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <button
+          onClick={() => onSetSubTab('analytics')}
+          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            subTab === 'analytics' ? 'active' : ''
+          }`}
+        >
+          <BarChart3 size={14} />
+          التحليلات والترتيب الحي
+        </button>
+        <button
+          onClick={() => onSetSubTab('backtest')}
+          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            subTab === 'backtest' ? 'active' : ''
+          }`}
+        >
+          <FlaskConical size={14} />
+          التحقق التاريخي ودقة النموذج (Backtest)
+        </button>
+        <button
+          onClick={() => onSetSubTab('data-health')}
+          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            subTab === 'data-health' ? 'active' : ''
+          }`}
+        >
+          <Database size={14} />
+          المصادر الموثوقة وصحة البيانات (5 APIs)
+        </button>
+      </div>
+
+      {subTab === 'data-health' ? (
+        dataHealthSlot
+      ) : subTab === 'backtest' ? (
+        backtestSlot
+      ) : (
+        <>
+          <div>
+            <h1 className="text-lg sm:text-2xl font-black">مركز التحليلات المتقدمة · Analytics Hub</h1>
+            <p className="text-xs text-[var(--muted)]">
+              خريطة xG/90 مقابل xA/90 التفاعلية، مصفوفة صعوبة المباريات لـ 5 جولات، وترتيب الدوري الإنجليزي المدمج من ESPN و TheSportsDB.
+            </p>
+          </div>
+
+      {/* Scatter + Differentials */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-3">
+        <div className="surface-card p-3.5 sm:p-4 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 className="font-bold text-sm">جودة الفرص: xG/90 مقابل xA/90</h3>
+            <span className="text-[11px] text-[var(--muted)]">انقر على أي نقطة لفتح ملف اللاعب</span>
+          </div>
+          <XgXaScatterChart players={bootstrap.players} onSelectPlayer={onSelectPlayer} />
+          <div className="flex flex-wrap gap-3 text-[11px] text-[var(--muted)] mt-1">
+            <span className="text-[#FFC24B]">● FWD</span>
+            <span className="text-[#00E68C]">● MID</span>
+            <span className="text-[#4EA8FF]">● DEF</span>
+          </div>
+        </div>
+
+        <div className="surface-card p-3.5 sm:p-4 min-w-0">
+          <h3 className="font-bold text-sm mb-2">رادار الديفرنشال (ملكية &lt; 15%)</h3>
+          <div className="divide-y divide-[var(--line)]">
+            {differentials.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => onSelectPlayer(p)}
+                className="w-full py-2 flex items-center justify-between gap-2 text-start hover:bg-white/[0.02] px-1"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white truncate">
+                    {p.webName}{' '}
+                    <span className="latin text-[var(--muted)]">
+                      {p.club} · £{p.price.toFixed(1)}m
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[var(--muted)] num">
+                    ملكية {p.selectedByPercent.toFixed(1)}% · xGI/90 {p.xgiPer90.toFixed(2)}
+                  </div>
+                </div>
+                <div className="text-end shrink-0">
+                  <div className="num text-xs font-black text-[var(--accent)]">
+                    xP3 {calcHorizonXp(p, rankMode, 3)}
+                  </div>
+                  <FdrBadge value={p.nextFdr} />
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* 5-GW Fixture Difficulty Ticker */}
+      <div className="surface-card p-3.5 sm:p-4 min-w-0">
+        <h3 className="font-bold text-sm mb-3">
+          تدرّج صعوبة جدول الأندية (GW{bootstrap.nextGw} → GW{bootstrap.nextGw + 4}) — مرتب من الأسهل
+        </h3>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>النادي</th>
+                <th>المتوسط</th>
+                <th>J1</th>
+                <th>J2</th>
+                <th>J3</th>
+                <th>J4</th>
+                <th>J5</th>
+              </tr>
+            </thead>
+            <tbody>
+              {clubFdrMatrix.map(({ team, next5, avg }) => (
+                <tr key={team.id}>
+                  <td className="font-bold">
+                    <span className="latin">{team.shortName}</span>{' '}
+                    <span className="text-xs text-[var(--muted)] font-normal hidden sm:inline">
+                      {team.name}
+                    </span>
+                  </td>
+                  <td className="num font-bold text-[var(--accent)]">{avg.toFixed(2)}</td>
+                  {[0, 1, 2, 3, 4].map((idx) => {
+                    const fx = next5[idx];
+                    return (
+                      <td key={idx}>
+                        {fx ? (
+                          <span
+                            className={`fdr-${fx.fdr} inline-block px-2 py-0.5 rounded text-[11px] font-bold latin`}
+                          >
+                            {fx.opp} ({fx.isHome ? 'H' : 'A'})
+                          </span>
+                        ) : (
+                          <span className="text-xs text-[var(--muted)]">—</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Value Leaders + Live EPL Table */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="surface-card p-3.5 sm:p-4 min-w-0">
+          <h3 className="font-bold text-sm mb-2">أفضل قيمة مقابل السعر (Pts / £m)</h3>
+          <div className="divide-y divide-[var(--line)]">
+            {valueLeaders.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => onSelectPlayer(p)}
+                className="w-full py-2 flex items-center justify-between gap-2 text-start hover:bg-white/[0.02]"
+              >
+                <div className="min-w-0 truncate">
+                  <span className="text-xs font-bold text-white">{p.webName}</span>{' '}
+                  <span className="text-xs text-[var(--muted)] latin">
+                    {p.club} · £{p.price.toFixed(1)}m
+                  </span>
+                </div>
+                <div className="num text-xs font-bold text-[var(--gold)] shrink-0">
+                  {calcValueMetric(p)} pts/£m ({p.totalPoints} pts)
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="surface-card p-3.5 sm:p-4 min-w-0">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <h3 className="font-bold text-sm">ترتيب الدوري الإنجليزي الحي · EPL Standings</h3>
+            <span className="text-[10.5px] text-[var(--muted)] latin">ESPN + TheSportsDB</span>
+          </div>
+          {eplTable.length > 0 ? (
+            <div className="table-wrap max-h-[270px] overflow-y-auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>الفريق</th>
+                    <th>لعب</th>
+                    <th>ف</th>
+                    <th>ت</th>
+                    <th>خ</th>
+                    <th>+/-</th>
+                    <th>الفورمة</th>
+                    <th>نقاط</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {eplTable.map((r) => (
+                    <tr key={r.short || r.team}>
+                      <td className="num text-[var(--muted)]">{r.rank}</td>
+                      <td className="font-bold">
+                        <div className="flex items-center gap-1.5">
+                          {r.badge && (
+                            <img
+                              src={r.badge}
+                              alt={r.team}
+                              className="w-4 h-4 object-contain shrink-0"
+                              loading="lazy"
+                            />
+                          )}
+                          <span className="truncate">{r.team}</span>
+                        </div>
+                      </td>
+                      <td className="num">{r.played}</td>
+                      <td className="num">{r.wins}</td>
+                      <td className="num">{r.draws}</td>
+                      <td className="num">{r.losses}</td>
+                      <td className="num">{r.gd}</td>
+                      <td className="num text-[10px] tracking-wider latin text-[var(--muted)]">
+                        {r.form || '—'}
+                      </td>
+                      <td className="num font-black text-[var(--accent)]">{r.points}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--muted)]">
+              جاري جلب جدول الترتيب أو غير متاح مؤقتاً.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Dixon-Coles Team Attack/Defense Strength Model */}
+      {bootstrap.dixonColesRatings && bootstrap.dixonColesRatings.length > 0 && (
+        <div className="surface-card p-3.5 sm:p-4 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <h3 className="font-bold text-sm">
+              تصنيف قوة الأندية الإحصائي · Dixon-Coles Team Attack &amp; Defense
+            </h3>
+            <span className="text-[11px] text-[var(--muted)]">
+              بديل كمّي لـ FDR التقليدي (أعلى Attack وأقل Defense أفضل)
+            </span>
+          </div>
+          <div className="table-wrap max-h-[280px] overflow-y-auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>النادي</th>
+                  <th className="num">Attack</th>
+                  <th className="num">Defense</th>
+                  <th className="num">Home xG</th>
+                  <th className="num">Away xG</th>
+                  <th className="num">Home xGC</th>
+                  <th className="num">Away xGC</th>
+                  <th className="num">مباريات</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bootstrap.dixonColesRatings.map((r) => (
+                  <tr key={r.teamId}>
+                    <td className="latin font-bold text-white">{r.shortName}</td>
+                    <td className={`num font-bold ${r.attack >= 0 ? 'text-[var(--accent)]' : 'text-[var(--red)]'}`}>
+                      {r.attack >= 0 ? `+${r.attack.toFixed(2)}` : r.attack.toFixed(2)}
+                    </td>
+                    <td className={`num font-bold ${r.defense <= 0 ? 'text-[var(--accent)]' : 'text-[var(--amber)]'}`}>
+                      {r.defense >= 0 ? `+${r.defense.toFixed(2)}` : r.defense.toFixed(2)}
+                    </td>
+                    <td className="num">{r.homeXgEst.toFixed(2)}</td>
+                    <td className="num">{r.awayXgEst.toFixed(2)}</td>
+                    <td className="num">{r.homeXgcEst.toFixed(2)}</td>
+                    <td className="num">{r.awayXgcEst.toFixed(2)}</td>
+                    <td className="num text-[var(--muted)]">{r.matchesUsed}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function HistoryView({
+  bootstrap,
+  manager,
+  onOpenConnectModal,
+}: {
+  bootstrap: BootstrapPayload;
+  manager: ManagerBundle | null;
+  onOpenConnectModal: () => void;
+}) {
+  const completedEvents = bootstrap.events.filter((e) => e.finished && e.averageEntryScore > 0);
+  const chipLabels: Record<string, string> = {
+    wildcard: 'Wildcard',
+    freehit: 'Free Hit',
+    bboost: 'Bench Boost',
+    '3xc': 'Triple Captain',
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-black">السجل التاريخي والمعايير · Season History & World #1</h2>
+          <p className="text-xs text-[var(--muted)]">
+            سجل الجولات، استخدام الرقائق، ومقارنة أدائك مع متوسط اللعبة وأعلى نقاط الجولات.
+          </p>
+        </div>
+        <button
+          onClick={onOpenConnectModal}
+          className="btn-accent px-4 py-2 text-xs inline-flex items-center gap-1.5 self-start whitespace-nowrap"
+        >
+          <Link2 size={14} />
+          {manager ? `متصل: #${manager.profile.id}` : 'ربط Entry ID'}
+        </button>
+      </div>
+
+      {manager ? (
+        <>
+          {/* Chips Used */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {(['wildcard', 'freehit', 'bboost', '3xc'] as const).map((chipKey) => {
+              const used = manager.chips.filter((c) => c.name === chipKey);
+              return (
+                <div key={chipKey} className="surface-card p-3">
+                  <div className="text-xs text-[var(--muted)]">{chipLabels[chipKey]}</div>
+                  <div className="font-bold text-sm mt-1">
+                    {used.length > 0 ? (
+                      <span className="text-[var(--gold)] num">
+                        مُفعّلة (GW{used.map((u) => u.event).join(', ')})
+                      </span>
+                    ) : (
+                      <span className="text-[var(--accent)]">متاحة للاستخدام</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="surface-card p-3.5 sm:p-4 min-w-0">
+            <h3 className="font-bold text-sm mb-2">مسار النقاط والترتيب العام · Rank Trajectory</h3>
+            {manager.history.length > 0 ? (
+              <LineTrendChart
+                invertY
+                data={manager.history.map((h) => ({
+                  label: `GW${h.event}`,
+                  value: h.overallRank || 0,
+                  subLabel: `${h.points} pts`,
+                }))}
+                valueFormatter={(v) => `#${formatNumberCompact(v)}`}
+              />
+            ) : (
+              <p className="text-xs text-[var(--muted)] py-6 text-center">
+                مستورد عبر JSON المباشر — اربط Entry ID أو عرض ملخص الجولة {manager.profile.currentGw}:{' '}
+                <b className="num text-[var(--accent)]">{manager.profile.eventPoints} pts</b>
+              </p>
+            )}
+          </div>
+
+          {manager.history.length > 0 && (
+            <>
+              {/* Mobile History Cards */}
+              <div className="md:hidden space-y-2">
+                {[...manager.history].reverse().map((row) => {
+                  const ev = completedEvents.find((e) => e.id === row.event);
+                  return (
+                    <div key={row.event} className="surface-card p-3 flex items-center justify-between gap-2 text-xs">
+                      <div>
+                        <div className="font-bold text-white num">
+                          GW{row.event} · <span className="text-[var(--accent)]">{row.points} pts</span>
+                          {ev?.averageEntryScore ? (
+                            <span className="text-[var(--muted)] font-normal"> (Avg {ev.averageEntryScore})</span>
+                          ) : null}
+                        </div>
+                        <div className="text-[11px] text-[var(--muted)] num mt-0.5">
+                          الإجمالي {row.totalPoints} · دكة {row.pointsOnBench} · انتقالات {row.eventTransfers}
+                          {row.eventTransfersCost > 0 ? ` (-${row.eventTransfersCost})` : ''}
+                        </div>
+                      </div>
+                      <div className="text-end shrink-0">
+                        <div className="num font-bold text-white">
+                          {row.overallRank ? `#${formatNumberCompact(row.overallRank)}` : '—'}
+                        </div>
+                        <div className="num text-[11px] text-[var(--gold)]">£{row.value.toFixed(1)}m</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop History Table */}
+              <div className="hidden md:block surface-card overflow-hidden">
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>الجولة</th>
+                        <th>نقاط الجولة</th>
+                        <th>المتوسط العام</th>
+                        <th>الإجمالي</th>
+                        <th>الترتيب العالمي</th>
+                        <th>الانتقالات</th>
+                        <th>خصم Hits</th>
+                        <th>نقاط الدكة</th>
+                        <th>قيمة الفريق</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...manager.history].reverse().map((row) => {
+                        const ev = completedEvents.find((e) => e.id === row.event);
+                        return (
+                          <tr key={row.event}>
+                            <td className="num font-bold">GW{row.event}</td>
+                            <td className="num font-black text-[var(--accent)]">{row.points}</td>
+                            <td className="num text-[var(--muted)]">{ev?.averageEntryScore ?? '—'}</td>
+                            <td className="num font-bold">{row.totalPoints}</td>
+                            <td className="num">
+                              {row.overallRank ? `#${row.overallRank.toLocaleString()}` : '—'}
+                            </td>
+                            <td className="num">{row.eventTransfers}</td>
+                            <td className="num text-[var(--red)]">
+                              {row.eventTransfersCost > 0 ? `-${row.eventTransfersCost}` : '0'}
+                            </td>
+                            <td className="num text-[var(--muted)]">{row.pointsOnBench}</td>
+                            <td className="num">£{row.value.toFixed(1)}m</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      ) : (
+        <div className="surface-card p-3.5 sm:p-5 space-y-4 min-w-0">
+          <div className="flex items-start gap-3">
+            <Trophy className="text-[var(--gold)] shrink-0 mt-0.5" size={20} />
+            <div className="min-w-0">
+              <h3 className="font-bold text-sm">ملخص الموسم العالمي 2026/27 (GW1 → GW{bootstrap.currentGw})</h3>
+              <p className="text-xs text-[var(--muted)] mt-1">
+                اربط رقم فريقك في FPL (Entry ID) لعرض سجل جولاتك الشخصي، الرقائق المتبقية، ونقاط الدكة الضائعة.
+              </p>
+            </div>
+          </div>
+          <DualBarChart
+            data={completedEvents.map((e) => ({
+              label: `GW${e.id}`,
+              primary: e.averageEntryScore,
+              secondary: e.highestScore,
+            }))}
+          />
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>الجولة</th>
+                  <th>الموعد</th>
+                  <th>متوسط اللعبة</th>
+                  <th>أعلى نقاط مسجلة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...completedEvents].reverse().map((e) => (
+                  <tr key={e.id}>
+                    <td className="num font-bold">GW{e.id}</td>
+                    <td className="num text-xs text-[var(--muted)]">
+                      {e.deadlineTime ? e.deadlineTime.slice(0, 10) : '—'}
+                    </td>
+                    <td className="num font-bold text-[var(--accent)]">{e.averageEntryScore}</td>
+                    <td className="num font-bold text-[var(--gold)]">{e.highestScore}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ConnectAccountModal({
+  bootstrap,
+  currentEntryId,
+  onLoadedBundle,
+  onImportPicksJson,
+  onClose,
+}: {
+  bootstrap: BootstrapPayload;
+  currentEntryId: number | null;
+  onLoadedBundle: (bundle: ManagerBundle) => void;
+  onImportPicksJson: (
+    rawJson: string,
+    bankInput: number,
+    entryIdHint?: number,
+    teamNameHint?: string
+  ) => boolean;
+  onClose: () => void;
+}) {
+  const [entryInput, setEntryInput] = useState(currentEntryId ? String(currentEntryId) : '');
+  const [teamNameInput, setTeamNameInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showJsonPaste, setShowJsonPaste] = useState(false);
+  const [jsonText, setJsonText] = useState('');
+  const [bankInput, setBankInput] = useState('0.5');
+
+  const handleFetchEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const id = Number(entryInput.trim());
+    if (!Number.isInteger(id) || id <= 0) {
+      setErrorMsg('أدخل رقم معرّف صحيح (أرقام فقط، مثل 123456).');
+      return;
+    }
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/fpl/entry/${id}`);
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.message || 'تعذر جلب البيانات مباشرة.');
+        if (data.error === 'FPL_IP_BLOCKED') {
+          setShowJsonPaste(true);
+        }
+        return;
+      }
+      onLoadedBundle(data as ManagerBundle);
+      onClose();
+    } catch {
+      setErrorMsg('تعذر الاتصال بالخادم، جرّب لصق JSON أو التعديل اليدوي.');
+      setShowJsonPaste(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleJsonImport = () => {
+    const idHint = Number(entryInput.trim()) || undefined;
+    const ok = onImportPicksJson(jsonText, Number(bankInput) || 0, idHint, teamNameInput.trim() || undefined);
+    if (ok) {
+      onClose();
+    } else {
+      setErrorMsg('صيغة JSON غير صالحة — تأكد من نسخ محتوى picks بالكامل.');
+    }
+  };
+
+  const cleanId = entryInput.trim() || 'YOUR_TEAM_ID';
+  const fplPicksUrl = `https://fantasy.premierleague.com/api/entry/${cleanId}/event/${bootstrap.currentGw}/picks/`;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#111A2E] border border-[var(--line)] rounded-2xl p-4 sm:p-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
+          <div className="flex items-center gap-2">
+            <Link2 size={18} className="text-[var(--accent)]" />
+            <h3 className="font-black text-base">ربط حساب FPL الرسمي</h3>
+          </div>
+          <button onClick={onClose} className="btn-ghost w-8 h-8 grid place-items-center">
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={handleFetchEntry} className="mt-4 space-y-3">
+          <div>
+            <label className="text-xs text-[var(--muted)] block mb-1">
+              رقم معرّف الفريق (Team / Entry ID) من رابط النقاط في موقع FPL
+            </label>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="number"
+                value={entryInput}
+                onChange={(e) => setEntryInput(e.target.value)}
+                placeholder="مثال: 458291"
+                className="input-dark flex-1 px-3 py-2.5 text-sm num"
+              />
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-accent px-4 py-2.5 text-xs sm:text-sm whitespace-nowrap shrink-0"
+              >
+                {loading ? 'جاري الجلب...' : 'تحميل فريقي'}
+              </button>
+            </div>
+          </div>
+        </form>
+
+        {errorMsg && (
+          <div className="mt-3 p-3 rounded-xl bg-[var(--amber)]/10 border border-[var(--amber)]/35 text-xs text-[var(--amber)] leading-5">
+            {errorMsg}
+          </div>
+        )}
+
+        <div className="mt-4 pt-3 border-t border-[var(--line)]">
+          <button
+            type="button"
+            onClick={() => setShowJsonPaste((v) => !v)}
+            className="text-xs text-[var(--accent)] font-bold hover:underline"
+          >
+            {showJsonPaste ? 'إخفاء الاستيراد المباشر عبر JSON' : 'أو استيراد سريع عبر نسخ JSON من المتصفح'}
+          </button>
+
+          {showJsonPaste && (
+            <div className="mt-3 space-y-2.5 text-xs">
+              <p className="text-[var(--muted)] leading-5">
+                1. افتح هذا الرابط في تبويب متصفحك وانسخ النص الظاهر (سيتم استخراج البنك والنقاط والترتيب تلقائياً من <span className="latin">entry_history</span>):
+                <code className="block mt-1 p-2 rounded bg-black/40 text-[11px] latin select-all break-all text-white">
+                  {fplPicksUrl}
+                </code>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] text-[var(--muted)] block mb-1">اسم الفريق (اختياري):</label>
+                  <input
+                    type="text"
+                    value={teamNameInput}
+                    onChange={(e) => setTeamNameInput(e.target.value)}
+                    placeholder="مثال: FC HIKARI"
+                    className="input-dark w-full px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-[var(--muted)] block mb-1">البنك الاحتياطي (£m):</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={bankInput}
+                    onChange={(e) => setBankInput(e.target.value)}
+                    className="input-dark w-full px-2.5 py-1.5 text-xs num"
+                  />
+                </div>
+              </div>
+              <textarea
+                value={jsonText}
+                onChange={(e) => setJsonText(e.target.value)}
+                rows={4}
+                placeholder='{"active_chip":null,"entry_history":{"bank":16,...},"picks":[{"element":...}]}'
+                className="input-dark w-full p-2.5 text-xs latin"
+                dir="ltr"
+              />
+              <button onClick={handleJsonImport} className="btn-accent w-full py-2.5 text-xs">
+                استيراد التشكيلة من JSON
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

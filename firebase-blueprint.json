@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated FPL EDGE user workspace root profile (PII strictly owner-only).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "activeAccountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "activeAccountId", "createdAt", "updatedAt"]
+    },
+    "FplAccountProfile": {
+      "title": "FplAccountProfile",
+      "description": "Saved FPL Manager account slot (supports switching multiple FPL teams/strategies per signed-in user).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "entryId": {
+          "type": "integer"
+        },
+        "managerName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "formation": {
+          "type": "string",
+          "enum": ["3-4-3", "3-5-2", "4-3-3", "4-4-2", "4-5-1", "5-3-2", "5-4-1"]
+        },
+        "rankMode": {
+          "type": "string",
+          "enum": ["safe", "balanced", "upside"]
+        },
+        "bank": {
+          "type": "number"
+        },
+        "freeTransfers": {
+          "type": "integer"
+        },
+        "captainId": {
+          "type": "integer"
+        },
+        "viceCaptainId": {
+          "type": "integer"
+        },
+        "starterIds": {
+          "type": "array"
+        },
+        "benchIds": {
+          "type": "array"
+        },
+        "watchlist": {
+          "type": "array"
+        },
+        "compareIds": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "label",
+        "entryId",
+        "managerName",
+        "formation",
+        "rankMode",
+        "bank",
+        "freeTransfers",
+        "captainId",
+        "viceCaptainId",
+        "starterIds",
+        "benchIds",
+        "watchlist",
+        "compareIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Authenticated user root profile and active FPL account selection."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "FplAccountProfile" },
+      "description": "Per-user saved FPL manager team slots, lineups, watchlists, and strategy modes."
+    }
+  }
+}
