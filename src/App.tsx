@@ -1432,7 +1432,19 @@ export default function App() {
             rankMode={rankMode}
             subTab={analyticsSubTab}
             onSetSubTab={setAnalyticsSubTab}
-            backtestSlot={<BacktestView />}
+            backtestSlot={
+              <BacktestView
+                bootstrap={bootstrap}
+                user={user}
+                activeAccountId={activeAccount?.id || activeAccountId}
+                activeAccountLabel={activeAccount?.label || 'فريقي الأساسي'}
+                starterIds={starterIds}
+                benchIds={benchIds}
+                captainId={captainId}
+                viceCaptainId={viceCaptainId}
+                optimalXi={optimalXi}
+              />
+            }
             dataHealthSlot={
               <DataHealthView
                 initialInspectEventId={inspectEspnEventId}

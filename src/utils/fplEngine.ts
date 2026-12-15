@@ -137,21 +137,41 @@ export function getModeRankScore(
   return Number((meanHorizon + modeDelta * (horizonGws <= 1 ? 1 : 0.85)).toFixed(2));
 }
 
+export function getCaptainScore(
+  player: Player,
+  mode: RankMode = 'balanced',
+  horizonGws = 1
+): number {
+  const rankBase = getModeRankScore(player, mode, horizonGws);
+  const cap = player.prediction?.captainScore;
+  if (cap === undefined) return rankBase;
+  if (horizonGws <= 1) {
+    if (mode === 'safe') {
+      return Number((cap * 0.68 + (player.prediction?.safeScore ?? rankBase) * 0.32).toFixed(2));
+    }
+    return Number(cap.toFixed(2));
+  }
+  return Number((rankBase + cap * 0.18).toFixed(2));
+}
+
 export function calcFloorCeiling(
   player: Player,
   _mode?: RankMode
-): { floor: number; ceiling: number } {
+): { floor: number; ceiling: number; ceilingPts: number } {
   if (player.prediction) {
     return {
       floor: player.prediction.monteCarlo.q10,
       ceiling: player.prediction.monteCarlo.q90,
+      ceilingPts: Number(
+        (player.prediction.ceilingPts ?? player.prediction.monteCarlo.q90).toFixed(1)
+      ),
     };
   }
   const xp = calcPlayerXp(player);
-  if (xp <= 0) return { floor: 0, ceiling: 0 };
+  if (xp <= 0) return { floor: 0, ceiling: 0, ceilingPts: 0 };
   const floor = Math.max(0, Math.round(xp * 0.38));
   const ceiling = Math.max(floor + 2, Math.round(xp * 2.1));
-  return { floor, ceiling };
+  return { floor, ceiling, ceilingPts: ceiling };
 }
 
 export function calcValueMetric(player: Player): string {
@@ -242,11 +262,11 @@ export function solveOptimalXI(
     const benchGk = squadPlayers.filter((p) => !starterIds.has(p.id) && p.pos === 'GKP');
     const bench = [...benchGk, ...benchOutfield];
 
-    const sortedStarters = [...starters].sort(
-      (a, b) => getModeRankScore(b, mode, horizonGws) - getModeRankScore(a, mode, horizonGws)
+    const captainSorted = [...starters].sort(
+      (a, b) => getCaptainScore(b, mode, horizonGws) - getCaptainScore(a, mode, horizonGws)
     );
-    const captain = sortedStarters[0];
-    const viceCaptain = sortedStarters[1] || sortedStarters[0];
+    const captain = captainSorted[0];
+    const viceCaptain = captainSorted[1] || captainSorted[0];
 
     const objectiveScore =
       starters.reduce((sum, p) => sum + getModeRankScore(p, mode, horizonGws), 0) +

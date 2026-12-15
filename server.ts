@@ -11,6 +11,8 @@ import type {
   ExternalSourceVerification,
   FixtureItem,
   GameweekInfo,
+  HumanPredictionLock,
+  HumanVsModelGwComparison,
   LearnedEnsembleWeights,
   LeagueLeaderEntry,
   ManagerBundle,
@@ -40,6 +42,7 @@ import {
 import {
   attachPredictionsToBootstrap,
   fitStackingWeights,
+  type ProbabilityCalibrators,
 } from './server/predictionEngine.ts';
 import {
   computeEspnLiveMatchOverlays,
@@ -109,7 +112,12 @@ interface BootstrapCacheBundle {
 
 let bootstrapBundleCache: BootstrapCacheBundle | null = null;
 let bootstrapInflight: Promise<BootstrapCacheBundle> | null = null;
-let backtestCache: { expiresAt: number; report: BacktestReport; learnedWeights: LearnedEnsembleWeights } | null = null;
+let backtestCache: {
+  expiresAt: number;
+  report: BacktestReport;
+  learnedWeights: LearnedEnsembleWeights;
+  calibrators: ProbabilityCalibrators;
+} | null = null;
 let breakoutCache: { expiresAt: number; report: BreakoutReport } | null = null;
 const shotsByGwCache = new Map<number, Map<number, ShotEvent[]>>();
 
@@ -357,7 +365,7 @@ function normalizePrice(rawCost: number): number {
   return Number(rawCost.toFixed(1));
 }
 
-async function buildCoreDataset(): Promise<CoreDataset> {
+export async function buildCoreDataset(): Promise<CoreDataset> {
   const [teamsCsv, playersCsv, playerstatsCsv, gwCsv] = await Promise.all([
     fetchCoreText('teams.csv'),
     fetchCoreText('players.csv'),
@@ -687,7 +695,7 @@ async function buildCoreDataset(): Promise<CoreDataset> {
 }
 
 function buildQuickLearnedWeights(dataset: CoreDataset): LearnedEnsembleWeights {
-  // Fast empirical calibration weights across completed GWs (<30ms) while full walk-forward backtest runs cleanly on /api/fpl/backtest
+  // Fast empirical calibration weights across completed GWs while full walk-forward backtest caches exact OOS weights + calibrators
   if (backtestCache?.learnedWeights) return backtestCache.learnedWeights;
   const samples: Array<{ rawXp: number; epNext: number; actual: number }> = [];
   for (const rows of dataset.playerStatHistoryById.values()) {
@@ -696,14 +704,16 @@ function buildQuickLearnedWeights(dataset: CoreDataset): LearnedEnsembleWeights 
       const cur = rows[i];
       const ep = nVal(prev.ep_next);
       if (ep <= 0.1) continue;
+      // player_gameweek_stats.csv ALREADY stores per-GW values (do NOT subtract cur - prev)
       const actual =
-        cur.event_points !== ''
+        cur.event_points !== '' && cur.event_points !== undefined
           ? nVal(cur.event_points)
-          : Math.max(0, nVal(cur.total_points) - nVal(prev.total_points));
-      const dXg = Math.max(0, nVal(cur.expected_goals) - nVal(prev.expected_goals));
-      const dXa = Math.max(0, nVal(cur.expected_assists) - nVal(prev.expected_assists));
-      const rawEst = Math.max(0.5, ep * 0.72 + dXg * 2.1 + dXa * 1.3);
-      samples.push({ rawXp: rawEst, epNext: ep, actual });
+          : nVal(cur.total_points);
+      const gwMin = Math.max(0, nVal(cur.minutes));
+      const gwXg = Math.max(0, nVal(cur.expected_goals));
+      const gwXa = Math.max(0, nVal(cur.expected_assists));
+      const rawEst = Math.max(0.2, (gwMin >= 60 ? 2 : gwMin > 0 ? 1 : 0) + gwXg * 4.2 + gwXa * 2.8);
+      samples.push({ rawXp: rawEst * 0.5 + ep * 0.5, epNext: ep, actual });
     }
   }
   return fitStackingWeights(samples, Math.max(1, dataset.latestCompletedGw - 1));
@@ -980,13 +990,17 @@ async function getBootstrap(forceRefresh = false): Promise<BootstrapCacheBundle>
       const learnedWeights = buildQuickLearnedWeights(dataset);
       const { playersWithPredictions, dixonColesRatings } = attachPredictionsToBootstrap({
         teams,
+        teamByCode: dataset.teamByCode,
         players: playersWithLive,
         fixtures,
         nextGw,
         espnPostponedPairKeys,
         playerStatHistoryById: dataset.playerStatHistoryById,
+        matchesByGw: dataset.matchesByGw,
+        pmsByGw: dataset.pmsByGw,
         defConByPlayerGw: dataset.defConByPlayerGw,
         learnedWeights,
+        calibrators: backtestCache?.calibrators,
         trials: 10000,
       });
 
@@ -1445,29 +1459,29 @@ async function createServer() {
 
       for (let i = 0; i < statRows.length; i++) {
         const cur = statRows[i];
-        const prev = i > 0 ? statRows[i - 1] : null;
         const gw = Math.round(nVal(cur.gw));
         if (!gw) continue;
 
-        const dMin = Math.max(0, Math.round(nVal(cur.minutes) - (prev ? nVal(prev.minutes) : 0)));
-        const dGoals = Math.max(0, Math.round(nVal(cur.goals_scored) - (prev ? nVal(prev.goals_scored) : 0)));
-        const dAssists = Math.max(0, Math.round(nVal(cur.assists) - (prev ? nVal(prev.assists) : 0)));
-        const dCs = Math.max(0, Math.round(nVal(cur.clean_sheets) - (prev ? nVal(prev.clean_sheets) : 0)));
-        const dGc = Math.max(0, Math.round(nVal(cur.goals_conceded) - (prev ? nVal(prev.goals_conceded) : 0)));
-        const dBonus = Math.max(0, Math.round(nVal(cur.bonus) - (prev ? nVal(prev.bonus) : 0)));
-        const dBps = Math.max(0, Math.round(nVal(cur.bps) - (prev ? nVal(prev.bps) : 0)));
-        const dSaves = Math.max(0, Math.round(nVal(cur.saves) - (prev ? nVal(prev.saves) : 0)));
-        const dOg = Math.max(0, Math.round(nVal(cur.own_goals) - (prev ? nVal(prev.own_goals) : 0)));
-        const dPs = Math.max(0, Math.round(nVal(cur.penalties_saved) - (prev ? nVal(prev.penalties_saved) : 0)));
-        const dPm = Math.max(0, Math.round(nVal(cur.penalties_missed) - (prev ? nVal(prev.penalties_missed) : 0)));
-        const dYc = Math.max(0, Math.round(nVal(cur.yellow_cards) - (prev ? nVal(prev.yellow_cards) : 0)));
-        const dRc = Math.max(0, Math.round(nVal(cur.red_cards) - (prev ? nVal(prev.red_cards) : 0)));
-        const dXg = Math.max(0, Number((nVal(cur.expected_goals) - (prev ? nVal(prev.expected_goals) : 0)).toFixed(2)));
-        const dXa = Math.max(0, Number((nVal(cur.expected_assists) - (prev ? nVal(prev.expected_assists) : 0)).toFixed(2)));
+        // Core Insights player_gameweek_stats.csv stores PER-GW values directly (do NOT subtract prev GW!)
+        const dMin = Math.max(0, Math.round(nVal(cur.minutes)));
+        const dGoals = Math.max(0, Math.round(nVal(cur.goals_scored)));
+        const dAssists = Math.max(0, Math.round(nVal(cur.assists)));
+        const dCs = Math.max(0, Math.round(nVal(cur.clean_sheets)));
+        const dGc = Math.max(0, Math.round(nVal(cur.goals_conceded)));
+        const dBonus = Math.max(0, Math.round(nVal(cur.bonus)));
+        const dBps = Math.max(0, Math.round(nVal(cur.bps)));
+        const dSaves = Math.max(0, Math.round(nVal(cur.saves)));
+        const dOg = Math.max(0, Math.round(nVal(cur.own_goals)));
+        const dPs = Math.max(0, Math.round(nVal(cur.penalties_saved)));
+        const dPm = Math.max(0, Math.round(nVal(cur.penalties_missed)));
+        const dYc = Math.max(0, Math.round(nVal(cur.yellow_cards)));
+        const dRc = Math.max(0, Math.round(nVal(cur.red_cards)));
+        const dXg = Math.max(0, Number(nVal(cur.expected_goals).toFixed(2)));
+        const dXa = Math.max(0, Number(nVal(cur.expected_assists).toFixed(2)));
         const dPts =
           cur.event_points !== '' && cur.event_points !== undefined
             ? Math.round(nVal(cur.event_points))
-            : Math.max(0, Math.round(nVal(cur.total_points) - (prev ? nVal(prev.total_points) : 0)));
+            : Math.round(nVal(cur.total_points));
 
         const mInfo = matchLookup.get(`${gw}:${player.teamId}`);
         const fx = bootstrap.fixtures.find(
@@ -1850,21 +1864,102 @@ async function createServer() {
       const { bootstrap, dataset } = await getBootstrap(false);
       const result = runWalkForwardBacktest({
         teams: bootstrap.teams,
+        teamByCode: dataset.teamByCode,
         players: bootstrap.players,
         fixtures: bootstrap.fixtures,
         playerStatHistoryById: dataset.playerStatHistoryById,
+        matchesByGw: dataset.matchesByGw,
+        pmsByGw: dataset.pmsByGw,
+        gwPlayerStatsByGw: dataset.gwPlayerStatsByGw,
+        defConByPlayerGw: dataset.defConByPlayerGw,
         latestCompletedGw: dataset.latestCompletedGw,
       });
       backtestCache = {
         expiresAt: Date.now() + 900_000,
         report: result.report,
         learnedWeights: result.learnedWeights,
+        calibrators: result.calibrators,
       };
       res.json(result.report);
     } catch (err) {
       res.status(500).json({
         error: 'BACKTEST_FAILED',
         message: err instanceof Error ? err.message : 'Walk-forward backtest failed',
+      });
+    }
+  });
+
+  app.post('/api/fpl/human-vs-model/evaluate', async (req, res) => {
+    try {
+      const locks = Array.isArray((req.body as { locks?: unknown })?.locks)
+        ? ((req.body as { locks: HumanPredictionLock[] }).locks)
+        : [];
+      const { bootstrap, dataset } = await getBootstrap(false);
+      const playerNameMap = new Map(bootstrap.players.map((p) => [p.id, p.webName]));
+
+      const comparisons: HumanVsModelGwComparison[] = locks.map((lk) => {
+        const gwStats = dataset.gwPlayerStatsByGw.get(lk.gw);
+        const humanCaptainName = playerNameMap.get(lk.captainId) || `#${lk.captainId}`;
+        const modelCaptainName = playerNameMap.get(lk.modelCaptainId) || `#${lk.modelCaptainId}`;
+
+        if (!gwStats || lk.gw > dataset.latestCompletedGw) {
+          return {
+            gw: lk.gw,
+            lockedAt: lk.lockedAt,
+            humanCaptainName,
+            modelCaptainName,
+            humanCaptainPts: null,
+            modelCaptainPts: null,
+            humanXiActualPts: null,
+            modelXiActualPts: null,
+            deltaPts: null,
+            status: 'pending',
+            notes: lk.notes || '',
+          };
+        }
+
+        const getPts = (pid: number) => {
+          const r = gwStats.get(pid);
+          if (!r) return 0;
+          return r.event_points !== '' && r.event_points !== undefined
+            ? nVal(r.event_points)
+            : nVal(r.total_points);
+        };
+        const getMin = (pid: number) => {
+          const r = gwStats.get(pid);
+          return r ? nVal(r.minutes) : 0;
+        };
+
+        const humanCapMin = getMin(lk.captainId);
+        const effectiveHumanCapId = humanCapMin > 0 ? lk.captainId : lk.viceCaptainId;
+        const humanCaptainPts = getPts(effectiveHumanCapId);
+        const humanXiActualPts =
+          (lk.starterIds || []).reduce((s, id) => s + getPts(id), 0) + humanCaptainPts;
+
+        const modelCaptainPts = getPts(lk.modelCaptainId);
+        const modelXiActualPts =
+          (lk.modelXiIds || []).reduce((s, id) => s + getPts(id), 0) + modelCaptainPts;
+
+        return {
+          gw: lk.gw,
+          lockedAt: lk.lockedAt,
+          humanCaptainName,
+          modelCaptainName,
+          humanCaptainPts,
+          modelCaptainPts,
+          humanXiActualPts,
+          modelXiActualPts,
+          deltaPts: Number((humanXiActualPts - modelXiActualPts).toFixed(1)),
+          status: 'evaluated',
+          notes: lk.notes || '',
+        };
+      });
+
+      res.json({ comparisons });
+    } catch (err) {
+      res.status(500).json({
+        error: 'HUMAN_VS_MODEL_FAILED',
+        message: err instanceof Error ? err.message : 'Failed to evaluate Human vs Model picks',
       });
     }
   });
@@ -1946,7 +2041,9 @@ async function createServer() {
   });
 }
 
-createServer().catch((err) => {
-  console.error('Server boot failed:', err);
-  process.exit(1);
-});
+if (process.env.FPL_NO_LISTEN !== '1') {
+  createServer().catch((err) => {
+    console.error('Server boot failed:', err);
+    process.exit(1);
+  });
+}

@@ -248,7 +248,7 @@ export function DashboardView({
   );
 
   const captainXp = captain ? calcPlayerXp(captain, rankMode) : 0;
-  const captainRange = captain ? calcFloorCeiling(captain, rankMode) : { floor: 0, ceiling: 0 };
+  const captainRange = captain ? calcFloorCeiling(captain, rankMode) : { floor: 0, ceiling: 0, ceilingPts: 0 };
 
   return (
     <div className="space-y-4">
@@ -507,7 +507,7 @@ export function DashboardView({
                     <div className="num font-black text-base text-[var(--accent)]">xP {xp}</div>
                     <div className="text-[10.5px] text-[var(--muted)] num">
                       {p.prediction
-                        ? `P(5+): ${Math.round(p.prediction.monteCarlo.p5Plus * 100)}% · P10–90: ${rng.floor}–${rng.ceiling}`
+                        ? `P(5+): ${Math.round(p.prediction.monteCarlo.p5Plus * 100)}% · Cap ${p.prediction.captainScore.toFixed(1)} · Rel ${Math.round(p.prediction.reliabilityScore)}`
                         : `نطاق ${rng.floor}–${rng.ceiling}`}
                     </div>
                   </div>
@@ -567,8 +567,18 @@ export function DashboardView({
               <p className="text-xs text-[var(--muted)] mt-1 leading-5">
                 xP <b className="num text-white">{captainXp}</b> (مضاعف{' '}
                 <b className="num text-[var(--accent)]">{(captainXp * 2).toFixed(1)}</b>) · السقف{' '}
-                <span className="num">{captainRange.ceiling}</span>
+                <span className="num text-[var(--gold)] font-bold">{captainRange.ceilingPts}</span>
+                {captain.prediction && (
+                  <>
+                    {' '}· Captain <b className="num text-white">{captain.prediction.captainScore.toFixed(1)}</b>
+                  </>
+                )}
               </p>
+              {captain.prediction?.tacticalMatchup && (
+                <p className="text-[11px] text-[var(--muted)] mt-1 truncate">
+                  {captain.prediction.tacticalMatchup.styleSummary}
+                </p>
+              )}
               <button
                 onClick={() => onNavigate('team')}
                 className="btn-ghost px-3 py-2 text-xs mt-3 w-full"

@@ -23,7 +23,7 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
-import type { FormationString, RankMode } from './types/fpl';
+import type { FormationString, HumanPredictionLock, RankMode } from './types/fpl';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -361,6 +361,112 @@ export async function deleteCloudFplAccount(
   const docPath = `users/${userId}/accounts/${safeId}`;
   try {
     await deleteDoc(doc(db, 'users', userId, 'accounts', safeId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, docPath);
+  }
+}
+
+export function makeHumanPickDocId(gw: number, accountId: string): string {
+  const safeGw = Math.max(1, Math.min(38, Math.round(Number(gw) || 1)));
+  return `gw_${safeGw}_${sanitizeAccountId(accountId)}`.slice(0, 128);
+}
+
+export async function loadCloudHumanPicks(userId: string): Promise<HumanPredictionLock[]> {
+  const colPath = `users/${userId}/humanPicks`;
+  try {
+    const q = query(
+      collection(db, 'users', userId, 'humanPicks'),
+      where('ownerId', '==', userId),
+      limit(38)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          gw: Math.max(1, Math.min(38, Math.round(Number(data.gw) || 1))),
+          accountId: String(data.accountId || 'primary').slice(0, 64),
+          accountLabel: String(data.accountLabel || 'فريقي').slice(0, 80),
+          captainId: Math.max(0, Math.round(Number(data.captainId) || 0)),
+          viceCaptainId: Math.max(0, Math.round(Number(data.viceCaptainId) || 0)),
+          starterIds: Array.isArray(data.starterIds) ? coerceIntArray(data.starterIds, 11) : [],
+          benchIds: Array.isArray(data.benchIds) ? coerceIntArray(data.benchIds, 4) : [],
+          notes: String(data.notes || '').slice(0, 300),
+          lockedAt: String(data.lockedAt || new Date().toISOString()).slice(0, 64),
+          modelCaptainId: Math.max(0, Math.round(Number(data.modelCaptainId) || 0)),
+          modelXiIds: Array.isArray(data.modelXiIds) ? coerceIntArray(data.modelXiIds, 11) : [],
+          modelXiExpectedXp: Math.max(0, Math.min(400, Number(data.modelXiExpectedXp) || 0)),
+          humanXiExpectedXp: Math.max(0, Math.min(400, Number(data.humanXiExpectedXp) || 0)),
+        };
+      })
+      .sort((a, b) => b.gw - a.gw);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, colPath);
+  }
+}
+
+export async function saveCloudHumanPick(
+  user: User,
+  pick: HumanPredictionLock
+): Promise<void> {
+  const safeGw = Math.max(1, Math.min(38, Math.round(Number(pick.gw) || 1)));
+  const safeAccountId = sanitizeAccountId(pick.accountId || 'primary');
+  const pickId = makeHumanPickDocId(safeGw, safeAccountId);
+  const docPath = `users/${user.uid}/humanPicks/${pickId}`;
+  const docRef = doc(db, 'users', user.uid, 'humanPicks', pickId);
+
+  const starterIds = coerceIntArray(pick.starterIds, 11);
+  const benchIds = coerceIntArray(pick.benchIds, 4);
+  const modelXiIds = coerceIntArray(pick.modelXiIds, 11);
+  if (
+    starterIds.length !== 11 ||
+    benchIds.length !== 4 ||
+    modelXiIds.length !== 11 ||
+    starterIds[0] === 0 ||
+    benchIds[0] === 0 ||
+    modelXiIds[0] === 0
+  ) {
+    return;
+  }
+
+  let opType: OperationTypeValue = OperationType.CREATE;
+  try {
+    const existingSnap = await getDoc(docRef);
+    opType = existingSnap.exists() ? OperationType.UPDATE : OperationType.CREATE;
+    const payload = {
+      id: pickId,
+      ownerId: user.uid,
+      gw: safeGw,
+      accountId: safeAccountId,
+      accountLabel: (pick.accountLabel || 'فريقي').trim().slice(0, 80) || 'فريقي',
+      captainId: Math.max(0, Math.round(Number(pick.captainId) || 0)),
+      viceCaptainId: Math.max(0, Math.round(Number(pick.viceCaptainId) || 0)),
+      starterIds,
+      benchIds,
+      notes: (pick.notes || '').trim().slice(0, 300),
+      lockedAt: (pick.lockedAt || new Date().toISOString()).slice(0, 64),
+      modelCaptainId: Math.max(0, Math.round(Number(pick.modelCaptainId) || 0)),
+      modelXiIds,
+      modelXiExpectedXp: Math.max(0, Math.min(400, Number(pick.modelXiExpectedXp) || 0)),
+      humanXiExpectedXp: Math.max(0, Math.min(400, Number(pick.humanXiExpectedXp) || 0)),
+      createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(docRef, payload);
+  } catch (err) {
+    handleFirestoreError(err, opType, docPath);
+  }
+}
+
+export async function deleteCloudHumanPick(
+  userId: string,
+  gw: number,
+  accountId: string
+): Promise<void> {
+  const pickId = makeHumanPickDocId(gw, accountId);
+  const docPath = `users/${userId}/humanPicks/${pickId}`;
+  try {
+    await deleteDoc(doc(db, 'users', userId, 'humanPicks', pickId));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, docPath);
   }

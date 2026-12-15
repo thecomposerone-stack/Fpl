@@ -12,8 +12,18 @@ import type {
   Player,
   PlayerPrediction,
   PositionCode,
+  TacticalMatchupAdjustment,
   TeamInfo,
 } from '../src/types/fpl.ts';
+import {
+  applyIsotonicCalibrator,
+  buildLeakFreeTeamTacticalMap,
+  buildOptaByPlayerGw,
+  computePlayerTacticalMatchup,
+  type IsotonicCalibrator,
+  type PlayerMatchOptaRow,
+  type TeamTacticalSummary,
+} from './tacticalEngine.ts';
 
 export interface HistoricalMatchRecord {
   gw: number;
@@ -21,6 +31,8 @@ export interface HistoricalMatchRecord {
   awayTeamId: number;
   homeGoals: number;
   awayGoals: number;
+  homeXg?: number | null;
+  awayXg?: number | null;
 }
 
 export interface PlayerGwSnapshotFeature {
@@ -42,7 +54,138 @@ export interface PlayerGwSnapshotFeature {
   totalPoints: number;
   defCon: number | null;
   shots: number | null;
+  shotsOnTarget: number | null;
+  xgot: number | null;
+  touchesInBox: number | null;
   chancesCreated: number | null;
+  finalThirdPasses: number | null;
+  dribbles: number | null;
+  aerialWon: number | null;
+  goalsPrevented: number | null;
+}
+
+export interface ProbabilityCalibrators {
+  p2?: IsotonicCalibrator | null;
+  p5?: IsotonicCalibrator | null;
+  p10?: IsotonicCalibrator | null;
+}
+
+export interface CumulativeSeasonPrior {
+  minutes: number;
+  starts: number;
+  xg: number;
+  xa: number;
+  saves: number;
+  bps: number;
+  yellowCards: number;
+  redCards: number;
+}
+
+/**
+ * Extracts strictly pre-GW (< maxGwExclusive) per-GW player features directly from
+ * Core Insights `player_gameweek_stats.csv` rows (which ALREADY store per-GW values, NOT cumulative!).
+ * Also fuses strictly < maxGwExclusive granular Opta metrics from `playermatchstats.csv`.
+ */
+export function buildPerGwHistoryFeatures(params: {
+  playerId: number;
+  statRows: Array<Record<string, string>>;
+  maxGwExclusive: number;
+  optaByPlayerGw?: Map<string, PlayerMatchOptaRow>;
+  defConByPlayerGw?: Map<string, number>;
+}): {
+  history: PlayerGwSnapshotFeature[];
+  cumulative: CumulativeSeasonPrior;
+  maxHistoryGwUsed: number;
+} {
+  const { playerId, statRows, maxGwExclusive, optaByPlayerGw, defConByPlayerGw } = params;
+  const sorted = [...statRows]
+    .filter((r) => Number(r.gw || 0) > 0 && Number(r.gw || 0) < maxGwExclusive)
+    .sort((a, b) => Number(a.gw || 0) - Number(b.gw || 0));
+
+  const history: PlayerGwSnapshotFeature[] = [];
+  const cumulative: CumulativeSeasonPrior = {
+    minutes: 0,
+    starts: 0,
+    xg: 0,
+    xa: 0,
+    saves: 0,
+    bps: 0,
+    yellowCards: 0,
+    redCards: 0,
+  };
+  let maxHistoryGwUsed = 0;
+
+  for (const cur of sorted) {
+    const gw = Math.round(Number(cur.gw || 0));
+    if (gw <= 0 || gw >= maxGwExclusive) continue;
+    if (gw > maxHistoryGwUsed) maxHistoryGwUsed = gw;
+
+    const min = Math.max(0, Number(cur.minutes || 0));
+    const starts = Math.max(0, Number(cur.starts || 0));
+    const goalsScored = Math.max(0, Number(cur.goals_scored || 0));
+    const assists = Math.max(0, Number(cur.assists || 0));
+    const cleanSheets = Math.max(0, Number(cur.clean_sheets || 0));
+    const goalsConceded = Math.max(0, Number(cur.goals_conceded || 0));
+    const saves = Math.max(0, Number(cur.saves || 0));
+    const bonus = Math.max(0, Number(cur.bonus || 0));
+    const bps = Math.max(0, Number(cur.bps || 0));
+    const yellowCards = Math.max(0, Number(cur.yellow_cards || 0));
+    const redCards = Math.max(0, Number(cur.red_cards || 0));
+    const xg = Math.max(0, Number(cur.expected_goals || 0));
+    const xa = Math.max(0, Number(cur.expected_assists || 0));
+    const xgc = Math.max(0, Number(cur.expected_goals_conceded || 0));
+    const pts =
+      cur.event_points !== '' && cur.event_points !== undefined
+        ? Number(cur.event_points)
+        : Number(cur.total_points || 0);
+
+    const opta = optaByPlayerGw?.get(`${playerId}_${gw}`);
+    const rowDefCon =
+      cur.defensive_contribution !== '' && cur.defensive_contribution !== undefined
+        ? Number(cur.defensive_contribution)
+        : null;
+    const defCon = opta?.defCon ?? rowDefCon ?? defConByPlayerGw?.get(`${playerId}_${gw}`) ?? null;
+
+    cumulative.minutes += min;
+    cumulative.starts += starts;
+    cumulative.xg += xg;
+    cumulative.xa += xa;
+    cumulative.saves += saves;
+    cumulative.bps += bps;
+    cumulative.yellowCards += yellowCards;
+    cumulative.redCards += redCards;
+
+    history.push({
+      gw,
+      minutes: min,
+      starts,
+      goalsScored,
+      assists,
+      cleanSheets,
+      goalsConceded,
+      saves,
+      bonus,
+      bps,
+      yellowCards,
+      redCards,
+      xg,
+      xa,
+      xgc,
+      totalPoints: pts,
+      defCon,
+      shots: opta ? opta.shots : null,
+      shotsOnTarget: opta ? opta.shotsOnTarget : null,
+      xgot: opta ? opta.xgot : null,
+      touchesInBox: opta ? opta.touchesInBox : null,
+      chancesCreated: opta ? opta.chancesCreated : null,
+      finalThirdPasses: opta ? opta.finalThirdPasses : null,
+      dribbles: opta ? opta.successfulDribbles : null,
+      aerialWon: opta ? opta.aerialWon : null,
+      goalsPrevented: opta ? opta.goalsPrevented : null,
+    });
+  }
+
+  return { history, cumulative, maxHistoryGwUsed };
 }
 
 export interface DixonColesFit {
@@ -161,14 +304,23 @@ export function fitDixonColesModel(
 
   const weighted = finishedMatches.map((m) => {
     const age = Math.max(0, referenceGw - m.gw);
-    const w = Math.exp(-0.045 * age);
-    totalGoals += (m.homeGoals + m.awayGoals) * w;
-    homeGoalsW += m.homeGoals * w;
-    awayGoalsW += m.awayGoals * w;
+    const w = Math.exp(-0.055 * age);
+    // Blend 72% actual goals + 28% match xG (when available) to dampen early-season finish variance
+    const effHome =
+      m.homeXg !== null && m.homeXg !== undefined && Number.isFinite(m.homeXg)
+        ? m.homeGoals * 0.72 + clamp(m.homeXg, 0, 5.5) * 0.28
+        : m.homeGoals;
+    const effAway =
+      m.awayXg !== null && m.awayXg !== undefined && Number.isFinite(m.awayXg)
+        ? m.awayGoals * 0.72 + clamp(m.awayXg, 0, 5.5) * 0.28
+        : m.awayGoals;
+    totalGoals += (effHome + effAway) * w;
+    homeGoalsW += effHome * w;
+    awayGoalsW += effAway * w;
     totalWeight += w;
     matchesUsedByTeam.set(m.homeTeamId, (matchesUsedByTeam.get(m.homeTeamId) || 0) + 1);
     matchesUsedByTeam.set(m.awayTeamId, (matchesUsedByTeam.get(m.awayTeamId) || 0) + 1);
-    return { ...m, w };
+    return { ...m, effHome, effAway, w };
   });
 
   const avgTeamGoals = clamp(totalGoals / Math.max(1e-6, 2 * totalWeight), 1.05, 1.75);
@@ -180,7 +332,7 @@ export function fitDixonColesModel(
   );
 
   // Regularized Multiplicative Poisson / Log-Linear Iterative Fitting
-  const priorWeight = 3.2; // Shrinkage strength toward prior (Bayesian regularization)
+  const priorWeight = 4.6; // Shrinkage strength toward prior (prevents 1-match spikes pushing lambda > 3.2)
   const priorAtk = new Map(attack);
   const priorDef = new Map(defense);
 
@@ -193,15 +345,15 @@ export function fitDixonColesModel(
       for (const m of weighted) {
         if (m.homeTeamId === t.id) {
           const defAway = defense.get(m.awayTeamId) || 0;
-          obsGoals += m.w * m.homeGoals;
+          obsGoals += m.w * m.effHome;
           expDenom += m.w * Math.exp(mu + homeAdv + defAway);
         } else if (m.awayTeamId === t.id) {
           const defHome = defense.get(m.homeTeamId) || 0;
-          obsGoals += m.w * m.awayGoals;
+          obsGoals += m.w * m.effAway;
           expDenom += m.w * Math.exp(mu + defHome);
         }
       }
-      const nextAtk = clamp(Math.log(Math.max(0.25, obsGoals / Math.max(1e-6, expDenom))), -0.75, 0.75);
+      const nextAtk = clamp(Math.log(Math.max(0.25, obsGoals / Math.max(1e-6, expDenom))), -0.58, 0.58);
       attack.set(t.id, nextAtk);
     }
 
@@ -220,18 +372,18 @@ export function fitDixonColesModel(
       for (const m of weighted) {
         if (m.homeTeamId === t.id) {
           const atkAway = attack.get(m.awayTeamId) || 0;
-          obsConceded += m.w * m.awayGoals;
+          obsConceded += m.w * m.effAway;
           expDenom += m.w * Math.exp(mu + atkAway);
         } else if (m.awayTeamId === t.id) {
           const atkHome = attack.get(m.homeTeamId) || 0;
-          obsConceded += m.w * m.homeGoals;
+          obsConceded += m.w * m.effHome;
           expDenom += m.w * Math.exp(mu + homeAdv + atkHome);
         }
       }
       const nextDef = clamp(
         Math.log(Math.max(0.25, obsConceded / Math.max(1e-6, expDenom))),
-        -0.75,
-        0.75
+        -0.58,
+        0.58
       );
       defense.set(t.id, nextDef);
     }
@@ -252,9 +404,9 @@ export function fitDixonColesModel(
       const defA = defense.get(m.awayTeamId) || 0;
       const atkA = attack.get(m.awayTeamId) || 0;
       const defH = defense.get(m.homeTeamId) || 0;
-      hObs += m.w * m.homeGoals;
+      hObs += m.w * m.effHome;
       hPred += m.w * Math.exp(atkH + defA);
-      aObs += m.w * m.awayGoals;
+      aObs += m.w * m.effAway;
       aPred += m.w * Math.exp(atkA + defH);
     }
     const baseAwayRate = clamp(aObs / Math.max(1e-6, aPred), 0.7, 1.9);
@@ -422,7 +574,7 @@ export function estimateFixtureStrength(
 }
 
 /**
- * Priority #1: Independent Probabilistic Playing-Time Model
+ * Priority #1: Calibrated Playing-Time & Starting Probability Engine
  */
 export function predictPlayingTime(
   player: {
@@ -459,22 +611,23 @@ export function predictPlayingTime(
     };
   }
 
-  // Chronological recent GW features
-  const recent = history.slice(-6);
+  // Evaluate over last 8 GWs + conditional active window since first appearance
+  const recent8 = history.slice(-8);
   let wStartSum = 0;
   let wAppSum = 0;
   let wTotal = 0;
   let w60GivenStartNum = 0;
   let w60GivenStartDen = 0;
   let wMinWhenStartNum = 0;
+  let wMinWhenStartDen = 0;
   let wSubMinNum = 0;
   let wSubCount = 0;
 
-  for (let i = 0; i < recent.length; i++) {
-    const r = recent[i];
-    const age = recent.length - 1 - i;
-    const w = Math.exp(-0.28 * age);
-    const started = r.starts > 0 || r.minutes >= 58;
+  for (let i = 0; i < recent8.length; i++) {
+    const r = recent8[i];
+    const age = recent8.length - 1 - i;
+    const w = Math.exp(-0.34 * age); // Emphasize last 3–5 GWs strongly while preserving 8-GW memory
+    const started = r.starts > 0 || r.minutes >= 55;
     const played = r.minutes > 0;
     wStartSum += w * (started ? 1 : 0);
     wAppSum += w * (played ? 1 : 0);
@@ -483,49 +636,87 @@ export function predictPlayingTime(
     if (started) {
       w60GivenStartNum += w * (r.minutes >= 60 ? 1 : 0);
       w60GivenStartDen += w;
-      wMinWhenStartNum += w * clamp(r.minutes, 45, 90);
+      wMinWhenStartNum += w * clamp(r.minutes, 46, 90);
+      wMinWhenStartDen += w;
     } else if (played) {
-      wSubMinNum += w * clamp(r.minutes, 1, 45);
+      wSubMinNum += w * clamp(r.minutes, 1, 44);
       wSubCount += w;
     }
   }
 
-  // Season baseline with Empirical Bayes prior
-  const totalGwsPlayed = Math.max(1, history.length);
-  const seasonStartRate = clamp(player.starts / totalGwsPlayed, 0, 1);
+  // Season active rate (from first GW with minutes so newly transferred/returning players aren't dragged down)
+  const firstActiveIdx = history.findIndex((h) => h.minutes > 0);
+  const activeSpan =
+    firstActiveIdx >= 0 ? Math.max(1, history.length - firstActiveIdx) : Math.max(1, history.length);
+  const seasonStartRate = clamp(player.starts / activeSpan, 0, 1);
   const seasonAppRate = clamp(
-    history.filter((h) => h.minutes > 0).length / totalGwsPlayed,
+    history.filter((h) => h.minutes > 0).length / activeSpan,
     seasonStartRate,
     1
   );
 
-  // If no history rows (fallback on official bootstrap), derive from minutes & starts
+  // Recent starts streak & consecutive 0-min DNP detector
+  let consecutiveZero = 0;
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].minutes === 0) consecutiveZero++;
+    else break;
+  }
+  let consecutiveStarts = 0;
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].starts > 0 || history[i].minutes >= 55) consecutiveStarts++;
+    else break;
+  }
+
+  const sampleRegress = history.length <= 2 ? 0.58 : 0.14;
   let baseStartProb =
     wTotal > 0
-      ? (wStartSum + 2.2 * seasonStartRate) / (wTotal + 2.2)
+      ? (wStartSum + 1.15 * seasonStartRate + sampleRegress * 0.68) /
+        (wTotal + 1.15 + sampleRegress)
       : player.starts > 0
-      ? clamp(player.minutes / Math.max(90, totalGwsPlayed * 78), 0.15, 0.94)
+      ? clamp(player.minutes / Math.max(90, activeSpan * 78), 0.15, 0.94)
       : player.minutes >= 30
       ? 0.25
-      : 0.08;
+      : 0.05;
 
   let baseAppProb =
     wTotal > 0
-      ? (wAppSum + 2.0 * seasonAppRate) / (wTotal + 2.0)
+      ? (wAppSum + 1.1 * seasonAppRate + sampleRegress * 0.78) /
+        (wTotal + 1.1 + sampleRegress)
       : player.minutes >= 90
       ? Math.max(baseStartProb + 0.08, 0.6)
-      : 0.2;
+      : 0.12;
 
-  // Apply injury/doubt availability + realistic PL surprise rotation / illness ceiling
-  const maxStartCap = player.pos === 'GKP' ? 0.975 : 0.94;
-  const maxAppCap = player.pos === 'GKP' ? 0.985 : 0.965;
-  baseStartProb = clamp(baseStartProb * availProb, 0, maxStartCap);
+  // Sharpen extremes: nailed consecutive starters vs immediate last-GW benchings & multi-week DNPs
+  const lastRow = history.length > 0 ? history[history.length - 1] : null;
+  if (consecutiveStarts >= 4) {
+    baseStartProb = clamp(baseStartProb * 0.68 + 0.32 * 0.975, baseStartProb, 0.985);
+    baseAppProb = Math.max(baseAppProb, baseStartProb + 0.012);
+  }
+  if (lastRow && lastRow.minutes === 0) {
+    baseStartProb *= 0.62;
+    baseAppProb *= 0.78;
+  } else if (lastRow && lastRow.minutes < 40 && lastRow.starts === 0) {
+    baseStartProb *= 0.72;
+  } else if (lastRow && lastRow.minutes < 65 && player.pos !== 'GKP') {
+    baseStartProb *= 0.80;
+  }
+  if (consecutiveZero >= 2) {
+    const zeroDecay = Math.pow(0.45, Math.min(4, consecutiveZero - 1));
+    baseStartProb *= zeroDecay;
+    baseAppProb *= Math.pow(0.62, Math.min(4, consecutiveZero - 1));
+  }
+
+  // Flagged doubt penalty (e.g., 75% players carry extra early-sub/miss risk outside nailed 60+' core)
+  const doubtPenalty =
+    player.chanceOfPlaying !== null && player.chanceOfPlaying < 95 ? 0.84 : 1.0;
+
+  const maxStartCap = player.pos === 'GKP' ? 0.99 : consecutiveStarts >= 4 ? 0.985 : 0.968;
+  const maxAppCap = player.pos === 'GKP' ? 0.992 : consecutiveStarts >= 4 ? 0.988 : 0.978;
+  baseStartProb = clamp(baseStartProb * availProb * doubtPenalty, 0, maxStartCap);
   baseAppProb = clamp(Math.max(baseStartProb, baseAppProb * availProb), baseStartProb, maxAppCap);
 
-  // Fixture congestion / 2nd DGW fixture rotation adjustment
   let congestionFactor = 1.0;
   if (fixtureIndexInGw > 0) {
-    // Second match in DGW carries real rotation risk for outfield players
     congestionFactor = player.pos === 'GKP' ? 0.97 : 0.87;
   } else if (recoveryDaysGap !== null && recoveryDaysGap <= 3) {
     congestionFactor = player.pos === 'GKP' ? 0.98 : 0.92;
@@ -540,33 +731,31 @@ export function predictPlayingTime(
   );
   const pNoPlay = clamp(1 - pStart - pSub, 0, 1);
 
-  // Conditional >=60 completion probability given a start
   const posLatePrior =
-    player.pos === 'GKP' ? 0.975 : player.pos === 'DEF' ? 0.875 : player.pos === 'MID' ? 0.785 : 0.75;
-  const lateMaxCap = player.pos === 'GKP' ? 0.985 : 0.945;
+    player.pos === 'GKP' ? 0.98 : player.pos === 'DEF' ? 0.90 : player.pos === 'MID' ? 0.81 : 0.78;
+  const lateMaxCap = player.pos === 'GKP' ? 0.992 : 0.975;
   const pLateSubGivenStart = clamp(
-    (w60GivenStartNum + 3.0 * posLatePrior) / (w60GivenStartDen + 3.0),
+    (w60GivenStartNum + 2.0 * posLatePrior) / (w60GivenStartDen + 2.0),
     0.45,
     lateMaxCap
   );
-  const pEarlySubGivenStart = clamp(1 - pLateSubGivenStart, 0.015, 0.55);
+  const pEarlySubGivenStart = clamp(1 - pLateSubGivenStart, 0.008, 0.55);
 
   const avgStartMin =
-    w60GivenStartDen > 0
-      ? clamp(wMinWhenStartNum / w60GivenStartDen, 60, 88.5)
+    wMinWhenStartDen > 0
+      ? clamp(wMinWhenStartNum / wMinWhenStartDen, 62, 90)
       : player.pos === 'GKP'
-      ? 89.0
+      ? 89.5
       : player.pos === 'DEF'
-      ? 83.5
-      : 77.5;
+      ? 85.0
+      : 79.0;
 
-  const avgSubMin = wSubCount > 0 ? clamp(wSubMinNum / wSubCount, 10, 32) : 19;
+  const avgSubMin = wSubCount > 0 ? clamp(wSubMinNum / wSubCount, 8, 30) : 17;
 
-  // Split into discrete time buckets summing to 1.0
   const m0 = pNoPlay;
-  const m1_29 = pSub * 0.78;
-  const m30_59 = pSub * 0.22 + pStart * pEarlySubGivenStart;
-  const share80Plus = clamp((avgStartMin - 68) / 21, 0.2, 0.9);
+  const m1_29 = pSub * 0.80;
+  const m30_59 = pSub * 0.20 + pStart * pEarlySubGivenStart;
+  const share80Plus = clamp((avgStartMin - 65) / 23.0, 0.24, 0.96);
   const m80_90 = pStart * pLateSubGivenStart * share80Plus;
   const m60_79 = pStart * pLateSubGivenStart * (1 - share80Plus);
 
@@ -574,11 +763,12 @@ export function predictPlayingTime(
   const pEarlySub = clamp(pStart * pEarlySubGivenStart, 0, 1);
   const pLateSub = clamp(pStart * pLateSubGivenStart, 0, 1);
 
+  const m80_90_exp = clamp(Math.max(85.0, avgStartMin), 85, 89.2);
   const expectedMinutes = clamp(
-    m1_29 * Math.min(26, avgSubMin) +
-      m30_59 * 44 +
-      m60_79 * 69 +
-      m80_90 * 87,
+    m1_29 * Math.min(24, avgSubMin) +
+      m30_59 * 45 +
+      m60_79 * 70 +
+      m80_90 * m80_90_exp,
     0,
     90
   );
@@ -602,7 +792,7 @@ export function predictPlayingTime(
 }
 
 /**
- * Computes Bayesian-shrunk per-90 attacking/defensive rates for a player from historical stats.
+ * Bayesian-shrunk per-90 attacking, creation, defensive, Opta quality, and momentum rates.
  */
 interface PlayerPosteriorRates {
   npxg90: number;
@@ -613,6 +803,13 @@ interface PlayerPosteriorRates {
   yc90: number;
   rc90: number;
   bpsBase90: number;
+  momentumFactor: number;
+  momentumIndex: number;
+  roleAdjustedThreat: number;
+  boxTouches90: number;
+  chancesCreated90: number;
+  dribbles90: number;
+  aerialWon90: number;
 }
 
 function computePlayerPosteriorRates(
@@ -636,92 +833,181 @@ function computePlayerPosteriorRates(
   const totalMin = Math.max(0, player.minutes);
   const n90 = totalMin / 90;
 
-  // Recent 5-GW recency-weighted xG & xA per 90
-  const recent = history.slice(-5);
-  let recMin = 0;
-  let recXg = 0;
-  let recXa = 0;
-  let recDefCon = 0;
-  let recDefConMin = 0;
-  let recShots = 0;
-  let recChances = 0;
+  // Aggregate recent 3 / 5 / 8 GW windows strictly from pre-GW history
+  const calcWindowStats = (rows: PlayerGwSnapshotFeature[], decayRate: number) => {
+    let wMin = 0;
+    let wXg = 0;
+    let wXa = 0;
+    let wXgot = 0;
+    let wXgotMin = 0;
+    let wShots = 0;
+    let wSot = 0;
+    let wBoxT = 0;
+    let wChances = 0;
+    let wF3p = 0;
+    let wDrib = 0;
+    let wAer = 0;
+    let wOptaMin = 0;
+    let wDefCon = 0;
+    let wDefConMin = 0;
 
-  for (let i = 0; i < recent.length; i++) {
-    const r = recent[i];
-    if (r.minutes <= 0) continue;
-    const w = Math.exp(-0.2 * (recent.length - 1 - i));
-    recMin += r.minutes * w;
-    recXg += r.xg * w;
-    recXa += r.xa * w;
-    if (r.defCon !== null) {
-      recDefCon += r.defCon * w;
-      recDefConMin += r.minutes * w;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (r.minutes <= 0) continue;
+      const w = Math.exp(-decayRate * (rows.length - 1 - i));
+      wMin += r.minutes * w;
+      wXg += r.xg * w;
+      wXa += r.xa * w;
+      if (r.defCon !== null) {
+        wDefCon += r.defCon * w;
+        wDefConMin += r.minutes * w;
+      }
+      if (r.shots !== null) {
+        wShots += r.shots * w;
+        wOptaMin += r.minutes * w;
+      }
+      if (r.shotsOnTarget !== null) wSot += r.shotsOnTarget * w;
+      if (r.xgot !== null) {
+        wXgot += r.xgot * w;
+        wXgotMin += r.minutes * w;
+      }
+      if (r.touchesInBox !== null) wBoxT += r.touchesInBox * w;
+      if (r.chancesCreated !== null) wChances += r.chancesCreated * w;
+      if (r.finalThirdPasses !== null) wF3p += r.finalThirdPasses * w;
+      if (r.dribbles !== null) wDrib += r.dribbles * w;
+      if (r.aerialWon !== null) wAer += r.aerialWon * w;
     }
-    if (r.shots !== null) recShots += r.shots * w;
-    if (r.chancesCreated !== null) recChances += r.chancesCreated * w;
-  }
+    return {
+      n90: wMin / 90,
+      xg: wXg,
+      xa: wXa,
+      xgot: wXgot,
+      xgotN90: wXgotMin / 90,
+      shots: wShots,
+      sot: wSot,
+      boxT: wBoxT,
+      chances: wChances,
+      f3p: wF3p,
+      drib: wDrib,
+      aer: wAer,
+      optaN90: wOptaMin / 90,
+      defCon: wDefCon,
+      defConN90: wDefConMin / 90,
+    };
+  };
 
-  // Separate estimated historical penalty xG from non-penalty xG (~0.78 per penalty taken)
+  const w3 = calcWindowStats(history.slice(-3), 0.15);
+  const w5 = calcWindowStats(history.slice(-5), 0.18);
+  const w8 = calcWindowStats(history.slice(-8), 0.14);
+  const wAll = calcWindowStats(history, 0.03);
+
   const isPrimaryPen = player.penaltiesOrder === 1;
-  const estSeasonPenXg = isPrimaryPen ? Math.min(player.xg * 0.45, n90 * 0.1) : 0;
+  const estSeasonPenXg = isPrimaryPen ? Math.min(player.xg * 0.42, n90 * 0.1) : 0;
   const seasonNpxg = Math.max(0, player.xg - estSeasonPenXg);
 
-  // Shrinkage prior weight in 90-minute equivalents: requires substantial sample before trusting raw rate
-  const priorKGoals = player.pos === 'FWD' ? 8.5 : player.pos === 'MID' ? 9.5 : 12.0;
+  // Empirical Bayes baseline npXG/90 (preserve genuine elite separation without over-compressing stars)
+  const priorKGoals = player.pos === 'FWD' ? 5.2 : player.pos === 'MID' ? 6.2 : 9.0;
   const posPriorXg = POS_NPXG_PRIOR[player.pos];
   const seasonPostNpxg90 = (seasonNpxg + priorKGoals * posPriorXg) / (n90 + priorKGoals);
 
-  const recN90 = recMin / 90;
+  // Recency-shrunk 5GW npXG/90
   const recPostNpxg90 =
-    recN90 > 0.5
-      ? (Math.max(0, recXg - (isPrimaryPen ? recN90 * 0.08 : 0)) + 4.5 * seasonPostNpxg90) /
-        (recN90 + 4.5)
+    w5.n90 > 0.5
+      ? (Math.max(0, w5.xg - (isPrimaryPen ? w5.n90 * 0.08 : 0)) + 2.8 * seasonPostNpxg90) /
+        (w5.n90 + 2.8)
       : seasonPostNpxg90;
 
-  // Subtle shot-volume stabilization if granular shot data is available
-  const shotRate90 = recN90 >= 1 ? recShots / recN90 : 0;
-  const shotSignal = shotRate90 > 0 ? clamp(shotRate90 * 0.095, 0.02, 0.55) : seasonPostNpxg90;
+  // Granular Opta box & shot volume stabilization (calibrated without inflating totals)
+  const optaDiv = Math.max(1, wAll.optaN90);
+  const boxTouches90 = wAll.optaN90 >= 1 ? wAll.boxT / optaDiv : player.pos === 'FWD' ? 3.5 : 1.8;
+  const sot90 = wAll.optaN90 >= 1 ? wAll.sot / optaDiv : 0.4;
+  const chancesCreated90 = wAll.optaN90 >= 1 ? wAll.chances / optaDiv : 0.6;
+  const dribbles90 = wAll.optaN90 >= 1 ? wAll.drib / optaDiv : 0.6;
+  const aerialWon90 = wAll.optaN90 >= 1 ? wAll.aer / optaDiv : 0.9;
+  const f3p90 = wAll.optaN90 >= 1 ? wAll.f3p / optaDiv : 6.0;
+
+  // Subtle shrunk finishing-skill delta from xGOT - xG (bounded [0.95, 1.07] multiplier)
+  const xgotSkillDelta90 =
+    wAll.xgotN90 >= 2.5 ? clamp((wAll.xgot - wAll.xg) / (wAll.xgotN90 + 10), -0.05, 0.08) : 0;
+
+  const optaAttackSignal =
+    w5.optaN90 >= 1.2
+      ? clamp((w5.sot / w5.optaN90) * 0.17 + (w5.boxT / w5.optaN90) * 0.034, 0.01, 0.72)
+      : seasonPostNpxg90;
 
   const npxg90 = clamp(
-    seasonPostNpxg90 * 0.62 + recPostNpxg90 * 0.28 + shotSignal * 0.1,
+    (seasonPostNpxg90 * 0.54 + recPostNpxg90 * 0.34 + optaAttackSignal * 0.12) *
+      (1 + xgotSkillDelta90 * 0.5),
     0.001,
-    0.82
+    1.08
   );
 
-  // Penalty contribution per team expected goal (~7.5% of a club's expected goals come from penalties)
   const penGoalsPerTeamGoal =
-    player.penaltiesOrder === 1 ? 0.085 : player.penaltiesOrder === 2 ? 0.012 : 0;
+    player.penaltiesOrder === 1 ? 0.058 : player.penaltiesOrder === 2 ? 0.008 : 0;
 
-  // Bayesian-shrunk xA/90
-  const priorKAssists = 10.5;
+  // Bayesian-shrunk xA/90 + Opta chance-creation & final-third pass stabilization
+  const priorKAssists = 6.8;
   const posPriorXa = POS_XA_PRIOR[player.pos];
   const seasonPostXa90 = (player.xa + priorKAssists * posPriorXa) / (n90 + priorKAssists);
   const recPostXa90 =
-    recN90 > 0.5 ? (recXa + 4.5 * seasonPostXa90) / (recN90 + 4.5) : seasonPostXa90;
+    w5.n90 > 0.5 ? (w5.xa + 2.8 * seasonPostXa90) / (w5.n90 + 2.8) : seasonPostXa90;
 
   const chancesSignal =
-    recN90 >= 1 && recChances > 0 ? clamp((recChances / recN90) * 0.11, 0.02, 0.45) : seasonPostXa90;
+    w5.optaN90 >= 1.2
+      ? clamp((w5.chances / w5.optaN90) * 0.095 + (w5.f3p / w5.optaN90) * 0.004, 0.01, 0.52)
+      : seasonPostXa90;
   const setPieceAssistBoost =
-    (player.cornersOrder === 1 ? 0.032 : 0) + (player.freekicksOrder === 1 ? 0.014 : 0);
+    (player.cornersOrder === 1 ? 0.024 : 0) + (player.freekicksOrder === 1 ? 0.01 : 0);
 
   const xa90 = clamp(
-    seasonPostXa90 * 0.62 + recPostXa90 * 0.25 + chancesSignal * 0.13 + setPieceAssistBoost,
+    seasonPostXa90 * 0.56 + recPostXa90 * 0.29 + chancesSignal * 0.15 + setPieceAssistBoost,
     0.002,
-    0.58
+    0.66
+  );
+
+  // Recent Momentum (3/5/8 GW composite vs season prior, centered so zero net inflation)
+  const w3Xgi90 = w3.n90 >= 0.8 ? (w3.xg + w3.xa) / w3.n90 : seasonPostNpxg90 + seasonPostXa90;
+  const w8Xgi90 = w8.n90 >= 1.5 ? (w8.xg + w8.xa) / w8.n90 : seasonPostNpxg90 + seasonPostXa90;
+  const baseXgi90 = seasonPostNpxg90 + seasonPostXa90;
+  const momentumDiff = (w3Xgi90 - baseXgi90) * 0.55 + (w8Xgi90 - baseXgi90) * 0.45;
+  const momentumFactor = clamp(1 + momentumDiff * 0.18, 0.93, 1.09);
+  const momentumIndex = Math.round(clamp(50 + momentumDiff * 140, 8, 96));
+
+  // Role-Adjusted Threat (0..100 scale normalizing by position)
+  const posScale = player.pos === 'GKP' ? 22 : player.pos === 'DEF' ? 95 : player.pos === 'MID' ? 58 : 48;
+  const roleAdjustedThreat = round2(
+    clamp(
+      (npxg90 * 1.15 + xa90 * 0.9) * posScale +
+        (player.penaltiesOrder === 1 ? 14 : 0) +
+        (player.cornersOrder === 1 ? 5 : 0) +
+        boxTouches90 * 1.8 +
+        chancesCreated90 * 3.5 +
+        sot90 * 5.0 +
+        f3p90 * 0.15,
+      5,
+      99
+    )
   );
 
   // Defensive Contributions (2025/26+ Official FPL Rules: DEF>=10 => +2, MID/FWD>=12 => +2)
   const posDefPrior = POS_DEFCON_PRIOR_90[player.pos];
-  const defN90 = recDefConMin / 90;
+  const defN90 = wAll.defConN90;
+  const defRecN90 = w5.defConN90;
+  const seasonDefPost =
+    defN90 > 0.5 ? (wAll.defCon + 3.2 * posDefPrior) / (defN90 + 3.2) : posDefPrior;
   const defCon90 =
-    defN90 > 0.5
-      ? clamp((recDefCon + 3.5 * posDefPrior) / (defN90 + 3.5), 0.3, 14.5)
-      : posDefPrior;
+    defRecN90 > 0.5
+      ? clamp((w5.defCon + 2.8 * seasonDefPost) / (defRecN90 + 2.8), 0.3, 15.0)
+      : clamp(seasonDefPost, 0.3, 15.0);
 
   // Goalkeeper Saves / 90
+  const gpAdjust =
+    player.pos === 'GKP' && wAll.optaN90 >= 2
+      ? clamp(wAll.xgot / Math.max(1, wAll.optaN90) - 0.1, -0.4, 0.8) * 0.15
+      : 0;
   const saves90 =
     player.pos === 'GKP'
-      ? clamp((player.saves + 4.0 * 3.1) / (n90 + 4.0), 1.6, 5.2)
+      ? clamp((player.saves + 3.5 * 3.15) / (n90 + 3.5) + gpAdjust, 1.6, 5.4)
       : 0;
 
   // Yellow & Red card rates / 90
@@ -748,9 +1034,9 @@ function computePlayerPosteriorRates(
   }
   const nonEventN90 = nonEventMinSum / 90;
   const bpsBase90 = clamp(
-    (nonEventBpsSum + 5.0 * POS_BASE_BPS_90[player.pos]) / (nonEventN90 + 5.0),
+    (nonEventBpsSum + 4.5 * POS_BASE_BPS_90[player.pos]) / (nonEventN90 + 4.5),
     4,
-    18
+    18.5
   );
 
   return {
@@ -762,6 +1048,13 @@ function computePlayerPosteriorRates(
     yc90,
     rc90,
     bpsBase90,
+    momentumFactor,
+    momentumIndex,
+    roleAdjustedThreat,
+    boxTouches90,
+    chancesCreated90,
+    dribbles90,
+    aerialWon90,
   };
 }
 
@@ -812,6 +1105,11 @@ interface FixtureSimPrecomp {
   bpsBase90: number;
 }
 
+export interface SimulationTacticalOptions {
+  teamProfiles?: Map<number, TeamTacticalSummary>;
+  calibrators?: ProbabilityCalibrators;
+}
+
 export function simulatePlayerGameweek(
   player: {
     id: number;
@@ -847,14 +1145,16 @@ export function simulatePlayerGameweek(
   teamId: number,
   targetGw: number,
   ensembleWeights: LearnedEnsembleWeights,
-  trials = 10000
+  trials = 10000,
+  tacticalOpts?: SimulationTacticalOptions
 ): PlayerPrediction {
   const rates = computePlayerPosteriorRates(player, history);
   const gwFixtures = player.upcomingFixtures.filter(
     (f) => f.gw === targetGw && !f.postponedOrCancelled
   );
+  const myTeamProf = tacticalOpts?.teamProfiles?.get(teamId);
 
-  // Estimate future 3GW / 5GW projections analytically from fixture estimates
+  // Estimate future 3GW / 5GW projections analytically from fixture + tactical estimates
   const calcAnalyticalFixture = (
     fix: {
       gw: number;
@@ -876,7 +1176,9 @@ export function simulatePlayerGameweek(
     npxgRateFull90: number;
     penGoalsExpFull90: number;
     xaRateFull90: number;
+    defConRateFull90: number;
     savesRateFull90: number;
+    matchupAdj: TacticalMatchupAdjustment;
   } => {
     const fStr = estimateFixtureStrength(
       fit,
@@ -888,6 +1190,26 @@ export function simulatePlayerGameweek(
       fix.postponedOrCancelled
     );
     const minDist = predictPlayingTime(player, history, totalInGw, fixIdxInGw, gapDays);
+    const matchup = computePlayerTacticalMatchup({
+      pos: player.pos,
+      penaltiesOrder: player.penaltiesOrder,
+      cornersOrder: player.cornersOrder,
+      freekicksOrder: player.freekicksOrder,
+      boxTouches90: rates.boxTouches90,
+      chancesCreated90: rates.chancesCreated90,
+      dribbles90: rates.dribbles90,
+      aerialWon90: rates.aerialWon90,
+      myTeam: myTeamProf,
+      oppTeam: tacticalOpts?.teamProfiles?.get(fix.opponentId),
+      oppShort: fix.opponentShort,
+    });
+    const matchupAdj: TacticalMatchupAdjustment = {
+      matchupFactor: matchup.matchupFactor,
+      csMatchupFactor: matchup.csMatchupFactor,
+      oppVulnerabilityScore: matchup.oppVulnerabilityScore,
+      styleSummary: matchup.styleSummary,
+    };
+
     if (fix.postponedOrCancelled || minDist.expectedMinutes <= 0.01) {
       return {
         fStr,
@@ -896,7 +1218,9 @@ export function simulatePlayerGameweek(
         npxgRateFull90: 0,
         penGoalsExpFull90: 0,
         xaRateFull90: 0,
+        defConRateFull90: 0,
         savesRateFull90: 0,
+        matchupAdj,
         components: {
           appearance: 0,
           goals: 0,
@@ -914,13 +1238,25 @@ export function simulatePlayerGameweek(
         },
       };
     }
-    const minShare = minDist.expectedMinutes / 90;
-    const teamAttackRatio = clamp(fStr.lambdaTeam / fit.leagueAvgGoalsPerTeam, 0.45, 2.2);
-    const oppAttackRatio = clamp(fStr.lambdaOpp / fit.leagueAvgGoalsPerTeam, 0.45, 2.2);
 
-    const npxgRateFull90 = rates.npxg90 * Math.pow(teamAttackRatio, 0.85);
+    const horizonDecay = Math.pow(0.985, Math.max(0, fix.gw - targetGw));
+    const minShare = (minDist.expectedMinutes / 90) * horizonDecay;
+    // Implicit own-club baseline prevents double-counting team attack strength (pure fixture + H/A adjustment)
+    const atkT = fit.attack.get(teamId) || 0;
+    const ownAvgLam = Math.exp(fit.mu + fit.homeAdv * 0.5 + atkT);
+    const clubN90 = Math.max(0, player.minutes) / 90;
+    const clubShare = clamp(clubN90 / (clubN90 + 6.5), 0.15, 0.92);
+    const implicitBaseLam = ownAvgLam * clubShare + fit.leagueAvgGoalsPerTeam * (1 - clubShare);
+    const teamAttackRatio = clamp(fStr.lambdaTeam / Math.max(0.7, implicitBaseLam), 0.58, 1.72);
+    const oppAttackRatio = clamp(fStr.lambdaOpp / fit.leagueAvgGoalsPerTeam, 0.48, 2.15);
+    const momMult = 1 + (rates.momentumFactor - 1) * Math.pow(0.7, Math.max(0, fix.gw - targetGw));
+
+    const npxgRateFull90 =
+      rates.npxg90 * Math.pow(teamAttackRatio, 0.72) * matchup.matchupFactor * momMult;
     const penGoalsExpFull90 = rates.penGoalsPerTeamGoal * fStr.lambdaTeam;
-    const xaRateFull90 = rates.xa90 * Math.pow(teamAttackRatio, 0.82) * 0.92;
+    const xaRateFull90 =
+      rates.xa90 * Math.pow(teamAttackRatio, 0.70) * 0.94 * matchup.matchupFactor * momMult;
+    const defConRateFull90 = rates.defCon90 * matchup.defConMatchupFactor;
     const savesRateFull90 =
       player.pos === 'GKP' ? rates.saves90 * Math.pow(oppAttackRatio, 0.55) : 0;
 
@@ -929,22 +1265,21 @@ export function simulatePlayerGameweek(
     const appPts = minDist.p60Plus * 2 + (1 - minDist.pNoPlay - minDist.p60Plus) * 1;
     const gPts = expG * GOAL_POINTS[player.pos];
     const aPts = expA * 3;
-    const csPts = minDist.p60Plus * fStr.teamCsProb * CS_POINTS[player.pos];
+    const adjCsProb = clamp(fStr.teamCsProb * matchup.csMatchupFactor, 0.04, 0.72);
+    const csPts = minDist.p60Plus * adjCsProb * CS_POINTS[player.pos];
     const expSaves = player.pos === 'GKP' ? savesRateFull90 * minShare : 0;
-    const savePts = player.pos === 'GKP' ? expSaves / 3.15 : 0;
+    const savePts = player.pos === 'GKP' ? expSaves / 3.1 : 0;
 
-    // DefCon threshold probability (+2 if >= 10 DEF, >= 12 MID/FWD)
-    const expDc = rates.defCon90 * minShare;
+    const expDc = defConRateFull90 * minShare;
     const dcThresh = player.pos === 'DEF' ? 10 : 12;
     let dcProb = 0;
     if (player.pos !== 'GKP' && expDc > 0.5) {
       let cdfUnder = 0;
       for (let k = 0; k < dcThresh; k++) cdfUnder += poissonPmf(k, expDc);
-      dcProb = clamp(1 - cdfUnder, 0, 0.85);
+      dcProb = clamp(1 - cdfUnder, 0, 0.88);
     }
     const defConPts = 2 * dcProb;
 
-    // Expected GC deduction (GKP/DEF)
     let gcDeduct = 0;
     if (player.pos === 'GKP' || player.pos === 'DEF') {
       const lamGc = fStr.lambdaOpp * minShare;
@@ -954,14 +1289,14 @@ export function simulatePlayerGameweek(
     }
     const cardDeduct = (rates.yc90 * 1 + rates.rc90 * 3) * minShare;
     const bpsBonusEst = clamp(
-      (expG * 0.72 +
-        expA * 0.42 +
-        minDist.p60Plus * fStr.teamCsProb * (player.pos === 'DEF' || player.pos === 'GKP' ? 0.48 : 0.1) +
+      (expG * 0.75 +
+        expA * 0.44 +
+        minDist.p60Plus * adjCsProb * (player.pos === 'DEF' || player.pos === 'GKP' ? 0.5 : 0.1) +
         savePts * 0.25 +
-        (rates.bpsBase90 - 9) * 0.03) *
+        (rates.bpsBase90 - 9) * 0.035) *
         (1 - minDist.pNoPlay),
       0,
-      1.95
+      2.1
     );
 
     const rawXp = Math.max(
@@ -975,7 +1310,9 @@ export function simulatePlayerGameweek(
       npxgRateFull90,
       penGoalsExpFull90,
       xaRateFull90,
+      defConRateFull90,
       savesRateFull90,
+      matchupAdj,
       components: {
         appearance: round2(appPts),
         goals: round2(gPts),
@@ -1006,12 +1343,15 @@ export function simulatePlayerGameweek(
     const h5Fixtures = player.upcomingFixtures.filter(
       (f) => f.gw >= targetGw && f.gw <= targetGw + 4 && !f.postponedOrCancelled
     );
+    const futureSlope = clamp(ensembleWeights.wRawModel + ensembleWeights.wOfficialEp * 0.5, 0.75, 1.05);
     const h3Raw = h3Fixtures.reduce(
-      (s, fx) => s + calcAnalyticalFixture(fx, 0, 1, null).xp,
+      (s, fx) =>
+        s + Math.max(0, ensembleWeights.bias + futureSlope * calcAnalyticalFixture(fx, 0, 1, null).xp),
       0
     );
     const h5Raw = h5Fixtures.reduce(
-      (s, fx) => s + calcAnalyticalFixture(fx, 0, 1, null).xp,
+      (s, fx) =>
+        s + Math.max(0, ensembleWeights.bias + futureSlope * calcAnalyticalFixture(fx, 0, 1, null).xp),
       0
     );
 
@@ -1071,12 +1411,19 @@ export function simulatePlayerGameweek(
       safeScore: 0,
       balancedScore: 0,
       upsideScore: 0,
+      ceilingScore: 0,
+      ceilingPts: 0,
+      reliabilityScore: 0,
+      roleAdjustedThreat: rates.roleAdjustedThreat,
+      momentumIndex: rates.momentumIndex,
+      captainScore: 0,
     };
   }
 
-  // Build per-fixture simulation precomputations for target GW
+  // Build per-fixture simulation precomputations for target GW (incorporating Opta Tactical Matchups)
   const precomps: FixtureSimPrecomp[] = [];
   const fixtureEstimates: FixtureStrengthEstimate[] = [];
+  let primaryMatchup: TacticalMatchupAdjustment | undefined = undefined;
   let prevKickoffMs: number | null = null;
 
   for (let idx = 0; idx < gwFixtures.length; idx++) {
@@ -1104,21 +1451,67 @@ export function simulatePlayerGameweek(
     fixtureEstimates.push(fStr);
 
     const minDist = predictPlayingTime(player, history, gwFixtures.length, idx, gapDays);
-    const joint = buildDixonColesJointTable(fStr.lambdaTeam, fStr.lambdaOpp, fit.rho);
+    const matchup = computePlayerTacticalMatchup({
+      pos: player.pos,
+      penaltiesOrder: player.penaltiesOrder,
+      cornersOrder: player.cornersOrder,
+      freekicksOrder: player.freekicksOrder,
+      boxTouches90: rates.boxTouches90,
+      chancesCreated90: rates.chancesCreated90,
+      dribbles90: rates.dribbles90,
+      aerialWon90: rates.aerialWon90,
+      myTeam: myTeamProf,
+      oppTeam: tacticalOpts?.teamProfiles?.get(fx.opponentId),
+      oppShort: fx.opponentShort,
+    });
+    if (idx === 0) {
+      primaryMatchup = {
+        matchupFactor: matchup.matchupFactor,
+        csMatchupFactor: matchup.csMatchupFactor,
+        oppVulnerabilityScore: matchup.oppVulnerabilityScore,
+        styleSummary: matchup.styleSummary,
+      };
+    }
 
-    const teamAttackRatio = clamp(fStr.lambdaTeam / fit.leagueAvgGoalsPerTeam, 0.45, 2.2);
-    const oppAttackRatio = clamp(fStr.lambdaOpp / fit.leagueAvgGoalsPerTeam, 0.45, 2.2);
+    const adjTeamLambda = clamp(
+      fStr.lambdaTeam * (player.pos === 'MID' || player.pos === 'FWD' ? 1 : 1),
+      0.35,
+      3.8
+    );
+    const adjOppLambda = clamp(
+      fStr.lambdaOpp * (2 - matchup.csMatchupFactor) * 0.5 + fStr.lambdaOpp * 0.5,
+      0.32,
+      3.8
+    );
+    const joint = buildDixonColesJointTable(adjTeamLambda, adjOppLambda, fit.rho);
+
+    const atkT = fit.attack.get(teamId) || 0;
+    const ownAvgLam = Math.exp(fit.mu + fit.homeAdv * 0.5 + atkT);
+    const clubN90 = Math.max(0, player.minutes) / 90;
+    const clubShare = clamp(clubN90 / (clubN90 + 6.5), 0.15, 0.92);
+    const implicitBaseLam = ownAvgLam * clubShare + fit.leagueAvgGoalsPerTeam * (1 - clubShare);
+    const teamAttackRatio = clamp(fStr.lambdaTeam / Math.max(0.7, implicitBaseLam), 0.58, 1.72);
+    const oppAttackRatio = clamp(fStr.lambdaOpp / fit.leagueAvgGoalsPerTeam, 0.48, 2.15);
 
     precomps.push({
       minutesDist: minDist,
       jointCdf: joint.cdf,
-      lambdaTeam: fStr.lambdaTeam,
-      lambdaOpp: fStr.lambdaOpp,
-      teamCsProb: fStr.teamCsProb,
-      npxgRateFull90: rates.npxg90 * Math.pow(teamAttackRatio, 0.85),
+      lambdaTeam: adjTeamLambda,
+      lambdaOpp: adjOppLambda,
+      teamCsProb: joint.teamCsProb,
+      npxgRateFull90:
+        rates.npxg90 *
+        Math.pow(teamAttackRatio, 0.72) *
+        matchup.matchupFactor *
+        rates.momentumFactor,
       penGoalsExpFull90: rates.penGoalsPerTeamGoal * fStr.lambdaTeam,
-      xaRateFull90: rates.xa90 * Math.pow(teamAttackRatio, 0.82) * 0.92,
-      defConRateFull90: rates.defCon90,
+      xaRateFull90:
+        rates.xa90 *
+        Math.pow(teamAttackRatio, 0.70) *
+        0.94 *
+        matchup.matchupFactor *
+        rates.momentumFactor,
+      defConRateFull90: rates.defCon90 * matchup.defConMatchupFactor,
       savesRateFull90: player.pos === 'GKP' ? rates.saves90 * Math.pow(oppAttackRatio, 0.55) : 0,
       ycRateFull90: rates.yc90,
       rcRateFull90: rates.rc90,
@@ -1197,16 +1590,28 @@ export function simulatePlayerGameweek(
       const minRatio = mins / 90;
       const appPts = mins >= 60 ? 2 : 1;
 
-      // 3. Conditional Goals & Assists coupled positively with gTeam
-      const teamGoalFactor = clamp((0.35 + gTeam) / (0.35 + fx.lambdaTeam), 0.25, 2.8);
-      const gLambda = (fx.npxgRateFull90 * teamGoalFactor + fx.penGoalsExpFull90 * teamGoalFactor) * minRatio;
-      let pGoals = samplePoisson(gLambda, rand);
-      if (pGoals > gTeam) pGoals = gTeam;
-
-      const remainingTeamGoals = Math.max(0, gTeam - pGoals);
-      const assistFactor = clamp((0.35 + remainingTeamGoals) / (0.35 + fx.lambdaTeam), 0.2, 2.7);
-      let pAssists = samplePoisson(fx.xaRateFull90 * assistFactor * minRatio, rand);
-      if (pAssists > remainingTeamGoals) pAssists = remainingTeamGoals;
+      // 3. Exact Poisson thinning for Goals & Assists conditional on team goals gTeam (zero truncation bias)
+      let pGoals = 0;
+      let pAssists = 0;
+      if (gTeam > 0) {
+        const expMatchG = (fx.npxgRateFull90 + fx.penGoalsExpFull90) * minRatio;
+        const goalShare = clamp(expMatchG / Math.max(0.32, fx.lambdaTeam), 0, 0.78);
+        for (let g = 0; g < gTeam; g++) {
+          if (rand() < goalShare) pGoals++;
+        }
+        const remainingTeamGoals = gTeam - pGoals;
+        if (remainingTeamGoals > 0) {
+          const expMatchA = fx.xaRateFull90 * minRatio;
+          const assistShare = clamp(
+            expMatchA / Math.max(0.32, fx.lambdaTeam - expMatchG),
+            0,
+            0.68
+          );
+          for (let g = 0; g < remainingTeamGoals; g++) {
+            if (rand() < assistShare) pAssists++;
+          }
+        }
+      }
 
       // 4. Clean sheet & Goals conceded while on pitch
       // If subbed/played <90, goals conceded while on pitch is proportional binomial thin of gOpp
@@ -1360,50 +1765,134 @@ export function simulatePlayerGameweek(
             24
           )
         )
-      : rawModelXp;
+      : round2(clamp(rawModelXp + ensembleWeights.bias * 0.35, 0, 24));
 
-  // Horizon 3 & 5 GW calibrated projections (next GW uses MC mean + stacking, future GWs use analytical fixture model)
+  // Horizon 3 & 5 GW calibrated projections (next GW uses MC mean + stacking, future GWs use fixture+tactical decay)
   const future3 = player.upcomingFixtures.filter(
     (f) => f.gw > targetGw && f.gw <= targetGw + 2 && !f.postponedOrCancelled
   );
   const future5 = player.upcomingFixtures.filter(
     (f) => f.gw > targetGw && f.gw <= targetGw + 4 && !f.postponedOrCancelled
   );
-  const future3Xp = future3.reduce((s, fx) => s + calcAnalyticalFixture(fx, 0, 1, null).xp, 0);
-  const future5Xp = future5.reduce((s, fx) => s + calcAnalyticalFixture(fx, 0, 1, null).xp, 0);
+  const futureScale =
+    rawModelXp > 0.4
+      ? clamp(1 + ((calibratedXp - rawModelXp) / Math.max(2.6, rawModelXp)) * 0.45, 0.88, 1.12)
+      : 1.0;
+  const futureSlope = clamp(ensembleWeights.wRawModel + ensembleWeights.wOfficialEp * 0.5, 0.75, 1.05);
+  const future3Xp = future3.reduce(
+    (s, fx) =>
+      s +
+      Math.max(
+        0,
+        ensembleWeights.bias + futureSlope * calcAnalyticalFixture(fx, 0, 1, null).xp * futureScale
+      ),
+    0
+  );
+  const future5Xp = future5.reduce(
+    (s, fx) =>
+      s +
+      Math.max(
+        0,
+        ensembleWeights.bias + futureSlope * calcAnalyticalFixture(fx, 0, 1, null).xp * futureScale
+      ),
+    0
+  );
+
+  const rawP2 = round3(c2 / trials);
+  const rawP5 = round3(c5 / trials);
+  const rawP10 = round3(c10 / trials);
+  const calP2 = tacticalOpts?.calibrators?.p2
+    ? applyIsotonicCalibrator(tacticalOpts.calibrators.p2, rawP2)
+    : rawP2;
+  const calP5 = tacticalOpts?.calibrators?.p5
+    ? applyIsotonicCalibrator(tacticalOpts.calibrators.p5, rawP5)
+    : rawP5;
+  const calP10 = tacticalOpts?.calibrators?.p10
+    ? applyIsotonicCalibrator(tacticalOpts.calibrators.p10, rawP10)
+    : rawP10;
+
+  const q10 = quantile(0.1);
+  const q25 = quantile(0.25);
+  const median = quantile(0.5);
+  const q75 = quantile(0.75);
+  const q90 = quantile(0.9);
+  const q95 = quantile(0.95);
 
   const monteCarlo: MonteCarloSummary = {
     trials,
     mean: rawModelXp,
-    median: quantile(0.5),
+    median,
     stdDev: round2(stdDev),
     p0: round3(c0 / trials),
-    p2Plus: round3(c2 / trials),
-    p5Plus: round3(c5 / trials),
-    p10Plus: round3(c10 / trials),
+    p2Plus: calP2,
+    p5Plus: calP5,
+    p10Plus: calP10,
     p15Plus: round3(c15 / trials),
-    q10: quantile(0.1),
-    q25: quantile(0.25),
-    q75: quantile(0.75),
-    q90: quantile(0.9),
+    rawP2Plus: rawP2,
+    rawP5Plus: rawP5,
+    rawP10Plus: rawP10,
+    q10,
+    q25,
+    q75,
+    q90,
+    q95,
     histogram: Array.from(histCounts).map((cnt) => round3(cnt / trials)),
   };
+
+  // Decoupled Sub-Engine Outputs (Priority Phase 2)
+  const reliabilityScore = round2(
+    clamp(
+      primaryMin.pStart * 44 +
+        primaryMin.p60Plus * 36 +
+        Math.min(18, q10 * 5.2) -
+        primaryMin.pNoPlay * 25,
+      2,
+      99
+    )
+  );
+  const ceilingPts = round2(q90 * 0.52 + q95 * 0.48 + monteCarlo.p15Plus * 6.5);
+  const ceilingScore = round2(
+    clamp(
+      (q90 / 16) * 44 +
+        (q95 / 20) * 24 +
+        monteCarlo.p10Plus * 70 +
+        monteCarlo.p15Plus * 120 +
+        (player.penaltiesOrder === 1 ? 5 : 0),
+      4,
+      99
+    )
+  );
+
+  // Captain #1 Score: deterministic goal-talisman & role-threat utility (zero 1600-trial quantile RNG noise)
+  const expGoalsPerMatch = sumExpG / trials;
+  const expAssistsPerMatch = sumExpA / trials;
+  const posCaptainMult =
+    player.pos === 'FWD' ? 1.07 : player.pos === 'MID' ? 1.0 : player.pos === 'DEF' ? 0.72 : 0.65;
+  const captainScore = round2(
+    (calibratedXp * 0.72 +
+      expGoalsPerMatch * 3.8 +
+      expAssistsPerMatch * 1.4 +
+      (rates.roleAdjustedThreat / 100) * 1.6 +
+      (player.penaltiesOrder === 1 ? 0.45 : 0) +
+      (primaryMin.pStart >= 0.85 ? 0.6 : primaryMin.pStart >= 0.68 ? 0 : -1.4)) *
+      posCaptainMult
+  );
 
   // Three Non-Distorting Ranking Utility Scores (do NOT alter calibratedXp!)
   const safeScore = round2(
     calibratedXp * 0.72 +
       primaryMin.p60Plus * 2.4 +
-      monteCarlo.q10 * 0.45 -
+      q10 * 0.45 -
       monteCarlo.p0 * 2.2
   );
   const balancedScore = round2(
-    calibratedXp - 0.1 * stdDev + 0.08 * monteCarlo.median + primaryMin.pStart * 0.4
+    calibratedXp - 0.08 * stdDev + 0.08 * median + primaryMin.pStart * 0.4
   );
   const upsideScore = round2(
-    calibratedXp * 0.55 +
-      monteCarlo.q90 * 0.32 +
+    calibratedXp * 0.5 +
+      ceilingPts * 0.32 +
       monteCarlo.p10Plus * 7.5 +
-      monteCarlo.p15Plus * 8.0 +
+      monteCarlo.p15Plus * 10.0 +
       (player.selectedByPercent < 15 ? 0.45 : 0)
   );
 
@@ -1471,11 +1960,18 @@ export function simulatePlayerGameweek(
             const gT = Math.floor(cIdx / 7);
             const gO = cIdx % 7;
             const mRatio = mins / 90;
-            const tGF = clamp((0.35 + gT) / (0.35 + fStr.lambdaTeam), 0.25, 2.8);
-            const pG = Math.min(gT, samplePoisson((ana.npxgRateFull90 + ana.penGoalsExpFull90) * tGF * mRatio, fRng));
-            const remG = Math.max(0, gT - pG);
-            const aGF = clamp((0.35 + remG) / (0.35 + fStr.lambdaTeam), 0.2, 2.7);
-            const pA = Math.min(remG, samplePoisson(ana.xaRateFull90 * aGF * mRatio, fRng));
+            let pG = 0;
+            let pA = 0;
+            if (gT > 0) {
+              const expMG = (ana.npxgRateFull90 + ana.penGoalsExpFull90) * mRatio;
+              const gSh = clamp(expMG / Math.max(0.32, fStr.lambdaTeam), 0, 0.78);
+              for (let gg = 0; gg < gT; gg++) if (fRng() < gSh) pG++;
+              const remG = gT - pG;
+              if (remG > 0) {
+                const aSh = clamp((ana.xaRateFull90 * mRatio) / Math.max(0.32, fStr.lambdaTeam - expMG), 0, 0.68);
+                for (let gg = 0; gg < remG; gg++) if (fRng() < aSh) pA++;
+              }
+            }
             let gcP = 0;
             if (gO > 0) {
               if (mins >= 86) gcP = gO;
@@ -1518,7 +2014,12 @@ export function simulatePlayerGameweek(
           ? calibratedXp
           : fx.gw === targetGw && gwFixtures.length > 1
           ? round2((calibratedXp / Math.max(0.1, rawModelXp)) * ana.xp)
-          : round2(ana.xp);
+          : round2(
+              Math.max(
+                0,
+                ensembleWeights.bias + futureSlope * ana.xp * futureScale
+              )
+            );
 
         const rotationRisk: 'low' | 'medium' | 'high' =
           md.pStart >= 0.82 && md.pEarlySub <= 0.16 ? 'low' : md.pStart >= 0.6 ? 'medium' : 'high';
@@ -1657,12 +2158,20 @@ export function simulatePlayerGameweek(
     safeScore,
     balancedScore,
     upsideScore,
+    ceilingScore,
+    ceilingPts,
+    reliabilityScore,
+    roleAdjustedThreat: rates.roleAdjustedThreat,
+    momentumIndex: rates.momentumIndex,
+    captainScore,
+    tacticalMatchup: primaryMatchup,
   };
 }
 
 /**
- * Fits constrained Ridge / non-negative stacking weights [wRawModel, wOfficialEp, bias]
- * on out-of-sample (rawModelXp, officialEpNext) -> actualPoints pairs.
+ * Fits constrained Ridge stacking weights [wRawModel, wOfficialEp, bias]
+ * strictly on out-of-sample (rawModelXp, officialEpNext) -> actualPoints pairs,
+ * prioritizing independent modeling (capping official ep_next weight <= 0.32).
  */
 export function fitStackingWeights(
   samples: Array<{ rawXp: number; epNext: number; actual: number }>,
@@ -1671,39 +2180,37 @@ export function fitStackingWeights(
   const valid = samples.filter((s) => s.epNext > 0 && Number.isFinite(s.rawXp) && Number.isFinite(s.actual));
   if (valid.length < 30) {
     return {
-      wRawModel: 0.65,
-      wOfficialEp: 0.35,
+      wRawModel: 0.85,
+      wOfficialEp: 0.15,
       bias: 0,
       trainedSamples: valid.length,
       trainedGws: gwsUsed,
       outOfSampleMae: 0,
-      method: 'Cold-Start Ridge Prior (Insufficient OOS rows)',
+      method: 'Cold-Start Independent Prior (Insufficient OOS rows)',
     };
   }
 
-  // Simplex-near-convex Ridge stacking: keeps w1 + w2 in [0.85, 1.04] and |bias| <= 0.12
-  // so elite ceilings aren't squashed toward a flat intercept
-  let bestW1 = 0.72;
-  let bestW2 = 0.25;
+  let bestW1 = 0.85;
+  let bestW2 = 0.15;
   let bestBias = 0;
   let bestLoss = Infinity;
-  const ridge = 0.03;
+  const ridge = 0.035;
 
-  for (let w1 = 0.35; w1 <= 1.02; w1 += 0.05) {
-    for (let w2 = 0.0; w2 <= 1.04 - w1; w2 += 0.05) {
-      if (w1 + w2 < 0.85) continue;
+  for (let w1 = 0.60; w1 <= 1.06; w1 += 0.04) {
+    for (let w2 = 0.0; w2 <= Math.min(0.32, 1.06 - w1); w2 += 0.04) {
+      if (w1 + w2 < 0.86) continue;
       let meanErr = 0;
       for (const s of valid) {
         meanErr += s.actual - (w1 * s.rawXp + w2 * s.epNext);
       }
-      const bias = clamp(meanErr / valid.length, -0.12, 0.12);
+      const bias = clamp(meanErr / valid.length, -0.22, 0.22);
       let mse = 0;
       for (const s of valid) {
         const pred = Math.max(0, bias + w1 * s.rawXp + w2 * s.epNext);
         const e = pred - s.actual;
         mse += e * e;
       }
-      const loss = mse / valid.length + ridge * (Math.pow(w1 - 0.72, 2) + Math.pow(w2 - 0.25, 2));
+      const loss = mse / valid.length + ridge * (Math.pow(w1 - 0.86, 2) + Math.pow(w2 - 0.14, 2));
       if (loss < bestLoss) {
         bestLoss = loss;
         bestW1 = round3(w1);
@@ -1713,24 +2220,23 @@ export function fitStackingWeights(
     }
   }
 
-  // Fine-tune +/- 0.04 at 0.01 step
   const c1 = bestW1;
   const c2 = bestW2;
-  for (let w1 = Math.max(0.35, c1 - 0.04); w1 <= Math.min(1.02, c1 + 0.04); w1 += 0.01) {
-    for (let w2 = Math.max(0, c2 - 0.04); w2 <= Math.min(1.04 - w1, c2 + 0.04); w2 += 0.01) {
-      if (w1 + w2 < 0.85) continue;
+  for (let w1 = Math.max(0.60, c1 - 0.03); w1 <= Math.min(1.06, c1 + 0.03); w1 += 0.01) {
+    for (let w2 = Math.max(0, c2 - 0.03); w2 <= Math.min(0.32, Math.min(1.06 - w1, c2 + 0.03)); w2 += 0.01) {
+      if (w1 + w2 < 0.86) continue;
       let meanErr = 0;
       for (const s of valid) {
         meanErr += s.actual - (w1 * s.rawXp + w2 * s.epNext);
       }
-      const bias = clamp(meanErr / valid.length, -0.12, 0.12);
+      const bias = clamp(meanErr / valid.length, -0.22, 0.22);
       let mse = 0;
       for (const s of valid) {
         const pred = Math.max(0, bias + w1 * s.rawXp + w2 * s.epNext);
         const e = pred - s.actual;
         mse += e * e;
       }
-      const loss = mse / valid.length + ridge * (Math.pow(w1 - 0.72, 2) + Math.pow(w2 - 0.25, 2));
+      const loss = mse / valid.length + ridge * (Math.pow(w1 - 0.86, 2) + Math.pow(w2 - 0.14, 2));
       if (loss < bestLoss) {
         bestLoss = loss;
         bestW1 = round3(w1);
@@ -1753,22 +2259,27 @@ export function fitStackingWeights(
     trainedSamples: valid.length,
     trainedGws: gwsUsed,
     outOfSampleMae: round3(maeSum / valid.length),
-    method: 'Walk-Forward Non-Negative Ridge Stacking',
+    method: 'Walk-Forward Independent Ridge Stacking (EP Capped <= 32%)',
   };
 }
 
 /**
- * Attaches complete probabilistic 10,000-MC predictions and Dixon-Coles ratings to BootstrapPayload players.
+ * Attaches complete probabilistic 10,000-MC predictions, tactical matchups,
+ * isotonic probability calibration, and Dixon-Coles ratings to BootstrapPayload players.
  */
 export function attachPredictionsToBootstrap(params: {
   teams: TeamInfo[];
+  teamByCode?: Map<number, TeamInfo>;
   players: Player[];
   fixtures: FixtureItem[];
   nextGw: number;
   espnPostponedPairKeys?: Set<string>;
   playerStatHistoryById: Map<number, Array<Record<string, string>>>;
+  matchesByGw?: Map<number, Array<Record<string, string>>>;
+  pmsByGw?: Map<number, Array<Record<string, string>>>;
   defConByPlayerGw?: Map<string, number>;
   learnedWeights: LearnedEnsembleWeights;
+  calibrators?: ProbabilityCalibrators;
   trials?: number;
 }): {
   playersWithPredictions: Player[];
@@ -1776,25 +2287,53 @@ export function attachPredictionsToBootstrap(params: {
 } {
   const {
     teams,
+    teamByCode,
     players,
     fixtures,
     nextGw,
     espnPostponedPairKeys,
     playerStatHistoryById,
+    matchesByGw,
+    pmsByGw,
     defConByPlayerGw,
     learnedWeights,
+    calibrators,
     trials = 10000,
   } = params;
 
+  const resolvedTeamByCode = teamByCode || new Map(teams.map((t) => [t.code, t]));
+
+  // Map (gw:homeId:awayId) -> match xG strictly before nextGw
+  const matchXgLookup = new Map<string, { homeXg: number | null; awayXg: number | null }>();
+  if (matchesByGw) {
+    for (const [gw, mRows] of matchesByGw.entries()) {
+      if (gw >= nextGw) continue;
+      for (const m of mRows) {
+        const ht = resolvedTeamByCode.get(Number(m.home_team || 0));
+        const at = resolvedTeamByCode.get(Number(m.away_team || 0));
+        if (!ht || !at) continue;
+        const hxg = m.home_expected_goals_xg !== '' && m.home_expected_goals_xg !== undefined ? Number(m.home_expected_goals_xg) : null;
+        const axg = m.away_expected_goals_xg !== '' && m.away_expected_goals_xg !== undefined ? Number(m.away_expected_goals_xg) : null;
+        matchXgLookup.set(`${gw}:${ht.id}:${at.id}`, {
+          homeXg: hxg !== null && Number.isFinite(hxg) ? hxg : null,
+          awayXg: axg !== null && Number.isFinite(axg) ? axg : null,
+        });
+      }
+    }
+  }
+
   const finishedMatches: HistoricalMatchRecord[] = [];
   for (const f of fixtures) {
-    if (f.finished && f.event !== null && f.teamHScore !== null && f.teamAScore !== null) {
+    if (f.finished && f.event !== null && f.event < nextGw && f.teamHScore !== null && f.teamAScore !== null) {
+      const mxg = matchXgLookup.get(`${f.event}:${f.teamH}:${f.teamA}`);
       finishedMatches.push({
         gw: f.event,
         homeTeamId: f.teamH,
         awayTeamId: f.teamA,
         homeGoals: f.teamHScore,
         awayGoals: f.teamAScore,
+        homeXg: mxg?.homeXg ?? null,
+        awayXg: mxg?.awayXg ?? null,
       });
     }
   }
@@ -1803,53 +2342,23 @@ export function attachPredictionsToBootstrap(params: {
   const dixonColesRatings = buildDixonColesRatingsList(teams, fit);
   const teamById = new Map(teams.map((t) => [t.id, t]));
 
+  const { map: teamProfiles } = buildLeakFreeTeamTacticalMap({
+    teams,
+    teamByCode: resolvedTeamByCode,
+    matchesByGw,
+    maxGwExclusive: nextGw,
+  });
+  const { map: optaByPlayerGw } = buildOptaByPlayerGw(pmsByGw, nextGw);
+
   const playersWithPredictions = players.map((p) => {
     const rawRows = playerStatHistoryById.get(p.id) || [];
-    const history: PlayerGwSnapshotFeature[] = [];
-    for (let i = 0; i < rawRows.length; i++) {
-      const cur = rawRows[i];
-      const prev = i > 0 ? rawRows[i - 1] : null;
-      const gw = Number(cur.gw || 0);
-      if (gw >= nextGw) continue; // Strictly before target GW
-      const dMin = Math.max(0, Number(cur.minutes || 0) - (prev ? Number(prev.minutes || 0) : 0));
-      const dStarts = Math.max(0, Number(cur.starts || 0) - (prev ? Number(prev.starts || 0) : 0));
-      const dXg = Math.max(
-        0,
-        Number(cur.expected_goals || 0) - (prev ? Number(prev.expected_goals || 0) : 0)
-      );
-      const dXa = Math.max(
-        0,
-        Number(cur.expected_assists || 0) - (prev ? Number(prev.expected_assists || 0) : 0)
-      );
-      const pts =
-        cur.event_points !== '' && cur.event_points !== undefined
-          ? Number(cur.event_points)
-          : Math.max(0, Number(cur.total_points || 0) - (prev ? Number(prev.total_points || 0) : 0));
-      history.push({
-        gw,
-        minutes: dMin,
-        starts: dStarts,
-        goalsScored: Math.max(0, Number(cur.goals_scored || 0) - (prev ? Number(prev.goals_scored || 0) : 0)),
-        assists: Math.max(0, Number(cur.assists || 0) - (prev ? Number(prev.assists || 0) : 0)),
-        cleanSheets: Math.max(0, Number(cur.clean_sheets || 0) - (prev ? Number(prev.clean_sheets || 0) : 0)),
-        goalsConceded: Math.max(0, Number(cur.goals_conceded || 0) - (prev ? Number(prev.goals_conceded || 0) : 0)),
-        saves: Math.max(0, Number(cur.saves || 0) - (prev ? Number(prev.saves || 0) : 0)),
-        bonus: Math.max(0, Number(cur.bonus || 0) - (prev ? Number(prev.bonus || 0) : 0)),
-        bps: Math.max(0, Number(cur.bps || 0) - (prev ? Number(prev.bps || 0) : 0)),
-        yellowCards: Math.max(0, Number(cur.yellow_cards || 0) - (prev ? Number(prev.yellow_cards || 0) : 0)),
-        redCards: Math.max(0, Number(cur.red_cards || 0) - (prev ? Number(prev.red_cards || 0) : 0)),
-        xg: dXg,
-        xa: dXa,
-        xgc: Math.max(
-          0,
-          Number(cur.expected_goals_conceded || 0) - (prev ? Number(prev.expected_goals_conceded || 0) : 0)
-        ),
-        totalPoints: pts,
-        defCon: defConByPlayerGw?.get(`${p.id}_${gw}`) ?? null,
-        shots: null,
-        chancesCreated: null,
-      });
-    }
+    const { history } = buildPerGwHistoryFeatures({
+      playerId: p.id,
+      statRows: rawRows,
+      maxGwExclusive: nextGw,
+      optaByPlayerGw,
+      defConByPlayerGw,
+    });
 
     const enrichedUpcoming = p.upcomingFixtures.map((uf) => {
       const homeId = uf.isHome ? p.teamId : uf.opponentId;
@@ -1867,7 +2376,8 @@ export function attachPredictionsToBootstrap(params: {
       p.teamId,
       nextGw,
       learnedWeights,
-      trials
+      trials,
+      { teamProfiles, calibrators }
     );
 
     return {

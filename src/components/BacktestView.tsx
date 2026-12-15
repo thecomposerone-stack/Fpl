@@ -1,5 +1,5 @@
 // FPL EDGE — Walk-Forward Backtest View
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   CheckCircle2,
@@ -7,15 +7,38 @@ import {
   Lock,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
+  Trash2,
   TrendingUp,
+  UserCheck,
 } from 'lucide-react';
-import type { BacktestReport, CalibrationBin } from '../types/fpl';
+import {
+  deleteCloudHumanPick,
+  loadCloudHumanPicks,
+  saveCloudHumanPick,
+  type User,
+} from '../firebase';
+import { calcPlayerXp } from '../utils/fplEngine';
+import type {
+  BacktestReport,
+  BootstrapPayload,
+  CalibrationBin,
+  HumanPredictionLock,
+  HumanVsModelGwComparison,
+  OptimalSquadResult,
+} from '../types/fpl';
+
+const HUMAN_PICKS_STORAGE_KEY = 'fpl_edge_human_picks_v1';
 
 function CalibrationCurveChart({
   bins,
+  compareBins,
+  compareLabel,
   title,
 }: {
   bins: CalibrationBin[];
+  compareBins?: CalibrationBin[];
+  compareLabel?: string;
   title: string;
 }) {
   const width = 420;
@@ -34,11 +57,24 @@ function CalibrationCurveChart({
     .map((b) => `${toX(b.predictedMeanProb).toFixed(1)},${toY(b.actualHitRate).toFixed(1)}`)
     .join(' ');
 
+  const comparePointsStr = (compareBins || [])
+    .map((b) => `${toX(b.predictedMeanProb).toFixed(1)},${toY(b.actualHitRate).toFixed(1)}`)
+    .join(' ');
+
   return (
     <div className="surface-card p-3.5 sm:p-4 min-w-0">
-      <div className="flex items-center justify-between gap-2 mb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <h3 className="font-bold text-sm">{title}</h3>
-        <span className="text-[11px] text-[var(--muted)] latin">Diagonal = Perfect Calibration</span>
+        <div className="flex items-center gap-3 text-[10.5px] text-[var(--muted)]">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-0.5 bg-[#00E68C] inline-block" /> المنحنى المختار
+          </span>
+          {compareBins && compareBins.length > 1 && (
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-0.5 bg-[#F59E0B] inline-block" /> {compareLabel || 'Raw'}
+            </span>
+          )}
+        </div>
       </div>
       {bins.length === 0 ? (
         <div className="h-[190px] grid place-items-center text-xs text-[var(--muted)]">
@@ -90,7 +126,19 @@ function CalibrationCurveChart({
             strokeDasharray="5 4"
           />
 
-          {/* Empirical Calibration Polyline */}
+          {/* Optional Raw Uncalibrated Comparison Curve */}
+          {compareBins && compareBins.length > 1 && (
+            <polyline
+              fill="none"
+              stroke="#F59E0B"
+              strokeWidth="1.6"
+              strokeDasharray="4 3"
+              opacity={0.75}
+              points={comparePointsStr}
+            />
+          )}
+
+          {/* Primary Calibration Polyline */}
           {bins.length > 1 && (
             <polyline
               fill="none"
@@ -121,11 +169,46 @@ function CalibrationCurveChart({
   );
 }
 
-export function BacktestView() {
+export function BacktestView({
+  bootstrap = null,
+  user = null,
+  activeAccountId = 'primary',
+  activeAccountLabel = 'فريقي الأساسي',
+  starterIds = [],
+  benchIds = [],
+  captainId = 0,
+  viceCaptainId = 0,
+  optimalXi = null,
+}: {
+  bootstrap?: BootstrapPayload | null;
+  user?: User | null;
+  activeAccountId?: string;
+  activeAccountLabel?: string;
+  starterIds?: number[];
+  benchIds?: number[];
+  captainId?: number;
+  viceCaptainId?: number;
+  optimalXi?: OptimalSquadResult | null;
+}) {
   const [report, setReport] = useState<BacktestReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [curveMode, setCurveMode] = useState<'5plus' | '2plus'>('5plus');
+  const [curveMode, setCurveMode] = useState<'5plus' | '5plus_raw' | '2plus'>('5plus');
+
+  const [humanLocks, setHumanLocks] = useState<HumanPredictionLock[]>(() => {
+    try {
+      const raw = localStorage.getItem(HUMAN_PICKS_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as HumanPredictionLock[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [comparisons, setComparisons] = useState<HumanVsModelGwComparison[]>([]);
+  const [evaluatingHuman, setEvaluatingHuman] = useState(false);
+  const [humanNote, setHumanNote] = useState('');
+  const [savingPick, setSavingPick] = useState(false);
 
   const fetchBacktest = () => {
     setLoading(true);
@@ -140,6 +223,120 @@ export function BacktestView() {
   useEffect(() => {
     fetchBacktest();
   }, []);
+
+  // Persist locks locally whenever changed
+  useEffect(() => {
+    try {
+      localStorage.setItem(HUMAN_PICKS_STORAGE_KEY, JSON.stringify(humanLocks));
+    } catch {
+      // Ignore quota issues
+    }
+  }, [humanLocks]);
+
+  // Merge cloud Human Picks when authenticated
+  useEffect(() => {
+    if (!user?.uid) return;
+    let cancelled = false;
+    loadCloudHumanPicks(user.uid)
+      .then((cloudLocks) => {
+        if (cancelled || cloudLocks.length === 0) return;
+        setHumanLocks((prev) => {
+          const byKey = new Map<string, HumanPredictionLock>();
+          for (const lk of prev) byKey.set(`${lk.gw}:${lk.accountId}`, lk);
+          for (const lk of cloudLocks) byKey.set(`${lk.gw}:${lk.accountId}`, lk);
+          return [...byKey.values()].sort((a, b) => b.gw - a.gw);
+        });
+      })
+      .catch(() => {
+        // Keep local picks cleanly if offline or unverified
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
+
+  // Evaluate locked picks against realized GW stats via backend endpoint
+  const evaluateLocks = useCallback(async (locksToEval: HumanPredictionLock[]) => {
+    if (locksToEval.length === 0) {
+      setComparisons([]);
+      return;
+    }
+    setEvaluatingHuman(true);
+    try {
+      const res = await fetch('/api/fpl/human-vs-model/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ locks: locksToEval }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { comparisons?: HumanVsModelGwComparison[] };
+      if (Array.isArray(data.comparisons)) {
+        setComparisons(data.comparisons);
+      }
+    } finally {
+      setEvaluatingHuman(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    evaluateLocks(humanLocks);
+  }, [humanLocks, evaluateLocks]);
+
+  const playerMap = useMemo(
+    () => new Map((bootstrap?.players || []).map((p) => [p.id, p])),
+    [bootstrap?.players]
+  );
+
+  const humanXiExpectedXp = useMemo(() => {
+    if (!bootstrap || starterIds.length === 0) return 0;
+    const sum = starterIds.reduce((s, id) => {
+      const p = playerMap.get(id);
+      return s + (p ? calcPlayerXp(p) : 0);
+    }, 0);
+    const capP = playerMap.get(captainId);
+    return Number((sum + (capP ? calcPlayerXp(capP) : 0)).toFixed(1));
+  }, [bootstrap, starterIds, captainId, playerMap]);
+
+  const handleLockCurrentWeek = async () => {
+    if (!bootstrap || starterIds.length !== 11 || benchIds.length !== 4 || !optimalXi) return;
+    setSavingPick(true);
+    try {
+      const lock: HumanPredictionLock = {
+        gw: bootstrap.nextGw,
+        accountId: activeAccountId || 'primary',
+        accountLabel: activeAccountLabel || 'فريقي الأساسي',
+        captainId,
+        viceCaptainId,
+        starterIds: [...starterIds],
+        benchIds: [...benchIds],
+        notes: humanNote.trim().slice(0, 300),
+        lockedAt: new Date().toISOString(),
+        modelCaptainId: optimalXi.captain.id,
+        modelXiIds: optimalXi.starters.map((p) => p.id),
+        modelXiExpectedXp: optimalXi.totalXp,
+        humanXiExpectedXp,
+      };
+      setHumanLocks((prev) => {
+        const filtered = prev.filter(
+          (lk) => !(lk.gw === lock.gw && lk.accountId === lock.accountId)
+        );
+        return [lock, ...filtered].sort((a, b) => b.gw - a.gw);
+      });
+      setHumanNote('');
+      if (user) {
+        await saveCloudHumanPick(user, lock).catch(() => {});
+      }
+    } finally {
+      setSavingPick(false);
+    }
+  };
+
+  const handleDeleteLock = async (gw: number, accId: string) => {
+    setHumanLocks((prev) => prev.filter((lk) => !(lk.gw === gw && lk.accountId === accId)));
+    if (user?.uid) {
+      await deleteCloudHumanPick(user.uid, gw, accId).catch(() => {});
+    }
+  };
 
   if (loading) {
     return (
@@ -177,6 +374,9 @@ export function BacktestView() {
   const bestSpear = Math.max(...report.models.map((m) => m.spearman));
   const bestBrier5 = Math.min(...report.models.map((m) => m.brier5Plus));
 
+  const humanCaptainNamePreview = playerMap.get(captainId)?.webName || `#${captainId}`;
+  const modelCaptainNamePreview = optimalXi?.captain?.webName || '—';
+
   return (
     <div className="space-y-4">
       {/* Header & Temporal Integrity Guarantee */}
@@ -187,6 +387,18 @@ export function BacktestView() {
             <h2 className="text-base sm:text-lg font-black text-white">
               محرك الاختبار التاريخي الخارجي · Out-of-Sample Walk-Forward Backtest
             </h2>
+            {report.leakageAudit && (
+              <span
+                className={`px-2 py-0.5 rounded text-[10.5px] font-black num inline-flex items-center gap-1 ${
+                  report.leakageAudit.passed
+                    ? 'bg-[var(--accent)]/15 text-[var(--accent)] border border-[var(--accent)]/30'
+                    : 'bg-[var(--red)]/15 text-[var(--red)] border border-[var(--red)]/30'
+                }`}
+              >
+                <ShieldCheck size={12} />
+                {report.leakageAudit.passed ? 'ZERO-LEAKAGE AUDIT PASSED' : 'LEAKAGE ALERT'}
+              </span>
+            )}
           </div>
           <p className="text-xs text-[var(--muted)] leading-5">
             {report.leakageGuarantee}
@@ -215,7 +427,7 @@ export function BacktestView() {
             <span className="text-xs text-[var(--muted)]">vs {epRow?.mae.toFixed(3)}</span>
           </div>
           <div className="text-[11px] text-[var(--muted)] mt-1 num">
-            Raw Model: {rawRow?.mae.toFixed(3)}
+            Raw Model: {rawRow?.mae.toFixed(3)} (Bias {rawRow?.bias.toFixed(3)})
           </div>
         </div>
 
@@ -226,7 +438,7 @@ export function BacktestView() {
             <span className="text-xs text-[var(--muted)]">vs {epRow?.spearman.toFixed(3)}</span>
           </div>
           <div className="text-[11px] text-[var(--muted)] mt-1 num">
-            Pearson r: {calRow?.pearson.toFixed(3)}
+            كابتن #1: {calRow?.captainTop1AvgPts.toFixed(2)} vs EP {epRow?.captainTop1AvgPts.toFixed(2)}
           </div>
         </div>
 
@@ -242,7 +454,7 @@ export function BacktestView() {
         </div>
 
         <div className="surface-card p-3.5 min-w-0">
-          <div className="text-[11px] text-[var(--muted)]">أوزان الدمج المُتعلّمة (Ridge OOS)</div>
+          <div className="text-[11px] text-[var(--muted)]">أوزان الدمج المستقلة (EP ≤ 32%)</div>
           <div className="text-sm font-black text-[var(--blue)] mt-1 num">
             {report.learnedWeights.wRawModel.toFixed(2)}×Model + {report.learnedWeights.wOfficialEp.toFixed(2)}×EP
           </div>
@@ -251,6 +463,96 @@ export function BacktestView() {
           </div>
         </div>
       </div>
+
+      {/* Zero-Leakage Audit Matrix + Breakout OOS Verification Summary */}
+      {(report.leakageAudit || report.breakoutOosSummary) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {report.leakageAudit && (
+            <div className="surface-card p-3.5 sm:p-4 min-w-0 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-bold text-sm flex items-center gap-1.5">
+                  <ShieldCheck size={16} className="text-[var(--accent)]" />
+                  فحص منع التسرب الزمني التلقائي · Automated Zero-Leakage Audit
+                </h3>
+                <span className="text-[11px] font-bold num text-[var(--accent)]">
+                  {report.leakageAudit.checks.reduce((s, c) => s + c.violations, 0)} خروقات
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {report.leakageAudit.checks.map((chk) => (
+                  <div
+                    key={chk.key}
+                    className="surface-sub px-2.5 py-2 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-white truncate">{chk.label}</div>
+                      <div className="text-[10.5px] text-[var(--muted)] truncate">{chk.details}</div>
+                    </div>
+                    <span
+                      className={`shrink-0 num text-[11px] font-black px-2 py-0.5 rounded ${
+                        chk.passed
+                          ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                          : 'bg-[var(--red)]/15 text-[var(--red)]'
+                      }`}
+                    >
+                      {chk.passed ? 'PASS (0)' : `FAIL (${chk.violations})`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {report.breakoutOosSummary && (
+            <div className="surface-card p-3.5 sm:p-4 min-w-0 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-bold text-sm flex items-center gap-1.5">
+                  <Sparkles size={16} className="text-[var(--gold)]" />
+                  تحقق محرك الانفجارات خارج العينة · Breakout Engine OOS Validation
+                </h3>
+                <span className="text-[11px] num text-[var(--muted)]">
+                  GW{report.breakoutOosSummary.evaluatedGws[0]} → GW
+                  {report.breakoutOosSummary.evaluatedGws[
+                    report.breakoutOosSummary.evaluatedGws.length - 1
+                  ]}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                <div className="surface-sub p-2.5">
+                  <div className="text-[10.5px] text-[var(--muted)]">متوسط أفضل 20 Breakout</div>
+                  <div className="num font-black text-lg text-[var(--accent)] mt-0.5">
+                    {report.breakoutOosSummary.top20AvgPts.toFixed(2)} pts
+                  </div>
+                  <div className="text-[10.5px] text-[var(--muted)] num">
+                    مقابل {report.breakoutOosSummary.leagueStarterAvgPts.toFixed(2)} للأساسيين
+                  </div>
+                </div>
+                <div className="surface-sub p-2.5">
+                  <div className="text-[10.5px] text-[var(--muted)]">مضاعف التفوق (Uplift)</div>
+                  <div className="num font-black text-lg text-[var(--gold)] mt-0.5">
+                    {report.breakoutOosSummary.upliftMultiplier.toFixed(2)}×
+                  </div>
+                  <div className="text-[10.5px] text-[var(--muted)] num">
+                    نسبة 5+ (Top 10): {report.breakoutOosSummary.top10HitRate5PlusPct.toFixed(1)}%
+                  </div>
+                </div>
+                <div className="surface-sub p-2.5 col-span-2 sm:col-span-1">
+                  <div className="text-[10.5px] text-[var(--muted)]">معدل الانفجار 10+ نقاط</div>
+                  <div className="num font-black text-lg text-white mt-0.5">
+                    {report.breakoutOosSummary.top20Haul10RatePct.toFixed(1)}%
+                  </div>
+                  <div className="text-[10.5px] text-[var(--muted)] num">
+                    خط الأساس: {report.breakoutOosSummary.baselineHaul10RatePct.toFixed(1)}%
+                  </div>
+                </div>
+              </div>
+              <p className="text-[11px] text-[var(--muted)] leading-5">
+                تحقق زمني صارم لقوة مطابقة السمات البدنية والبيانات الحركية لـ Opta مع هشاشة الخصوم قبل انطلاق كل جولة.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main Model Leaderboard Table */}
       <div className="surface-card overflow-hidden min-w-0">
@@ -302,7 +604,7 @@ export function BacktestView() {
                   </td>
                   <td className="num">{m.brier10Plus.toFixed(4)}</td>
                   <td className="num">{m.logLoss5Plus.toFixed(4)}</td>
-                  <td className="num font-bold text-[var(--gold)]">{m.captainTop1AvgPts.toFixed(1)}</td>
+                  <td className="num font-bold text-[var(--gold)]">{m.captainTop1AvgPts.toFixed(2)}</td>
                   <td className="num font-bold text-white">{m.optimalXiAvgActualPts.toFixed(1)}</td>
                 </tr>
               ))}
@@ -311,28 +613,53 @@ export function BacktestView() {
         </div>
       </div>
 
-      {/* Calibration Curve + Position Breakdown */}
+      {/* Calibration Curve (PAVA vs Raw Toggle) + Position Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div className="space-y-2">
-          <div className="flex gap-1.5">
-            <button
-              onClick={() => setCurveMode('5plus')}
-              className={`btn-ghost px-3 py-1 text-xs ${curveMode === '5plus' ? 'active' : ''}`}
-            >
-              معايرة احتمال 5+ نقاط
-            </button>
-            <button
-              onClick={() => setCurveMode('2plus')}
-              className={`btn-ghost px-3 py-1 text-xs ${curveMode === '2plus' ? 'active' : ''}`}
-            >
-              معايرة احتمال 2+ نقاط
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                onClick={() => setCurveMode('5plus')}
+                className={`btn-ghost px-3 py-1 text-xs ${curveMode === '5plus' ? 'active' : ''}`}
+              >
+                5+ PAVA (المعاير)
+              </button>
+              {report.calibrationCurve5PlusRaw && (
+                <button
+                  onClick={() => setCurveMode('5plus_raw')}
+                  className={`btn-ghost px-3 py-1 text-xs ${curveMode === '5plus_raw' ? 'active' : ''}`}
+                >
+                  5+ Raw (قبل المعايرة)
+                </button>
+              )}
+              <button
+                onClick={() => setCurveMode('2plus')}
+                className={`btn-ghost px-3 py-1 text-xs ${curveMode === '2plus' ? 'active' : ''}`}
+              >
+                2+ المعاير
+              </button>
+            </div>
+            {report.probabilityCalibrationMethod && (
+              <span className="text-[10.5px] text-[var(--muted)] latin truncate">
+                {report.probabilityCalibrationMethod}
+              </span>
+            )}
           </div>
           <CalibrationCurveChart
-            bins={curveMode === '5plus' ? report.calibrationCurve5Plus : report.calibrationCurve2Plus}
+            bins={
+              curveMode === '5plus'
+                ? report.calibrationCurve5Plus
+                : curveMode === '5plus_raw' && report.calibrationCurve5PlusRaw
+                ? report.calibrationCurve5PlusRaw
+                : report.calibrationCurve2Plus
+            }
+            compareBins={curveMode === '5plus' ? report.calibrationCurve5PlusRaw : undefined}
+            compareLabel="Raw قبل PAVA"
             title={
               curveMode === '5plus'
-                ? 'منحنى المعايرة الاحتمالية: P(Points ≥ 5)'
+                ? 'منحنى المعايرة (PAVA Isotonic): P(Points ≥ 5)'
+                : curveMode === '5plus_raw'
+                ? 'منحنى الاحتمال الخام (Uncalibrated): P(Points ≥ 5)'
                 : 'منحنى المعايرة الاحتمالية: P(Points ≥ 2)'
             }
           />
@@ -414,7 +741,7 @@ export function BacktestView() {
                   <tr key={b.bucket}>
                     <td className="font-bold text-white text-xs">{b.bucket}</td>
                     <td className="num text-[var(--muted)]">{b.samples}</td>
-                    <td className="num text-[var(--blue)] font-bold">{b.minutesMae.toFixed(1)}&apos;</td>
+                    <td className="num text-[var(--blue)] font-bold">{b.minutesMae.toFixed(2)}&apos;</td>
                     <td className="num text-xs">
                       {b.meanPredMin.toFixed(0)}&apos; / {b.meanActualMin.toFixed(0)}&apos;
                     </td>
@@ -524,6 +851,149 @@ export function BacktestView() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Human vs Model Live Decision Tracking */}
+      <div className="surface-card p-3.5 sm:p-4 min-w-0 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-bold text-sm flex items-center gap-1.5">
+              <UserCheck size={16} className="text-[var(--blue)]" />
+              مبارزة القرار: اختياراتك مقابل النموذج · Human vs Model Tracking
+            </h3>
+            <p className="text-[11px] text-[var(--muted)] mt-0.5">
+              ثبّت تشكيلتك وقائدك قبل الجولة القادمة لمقارنة نقاطك الفعلية مع توصية النموذج {user ? '(محفوظ سحابياً بحسابك)' : '(محفوظ محلياً)'}
+            </p>
+          </div>
+          {evaluatingHuman && (
+            <span className="text-[11px] text-[var(--muted)]">جاري التقييم...</span>
+          )}
+        </div>
+
+        {bootstrap && optimalXi && starterIds.length === 11 && benchIds.length === 4 && (
+          <div className="surface-sub p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <span>
+                  الجولة المستهدفة: <b className="num text-white">GW{bootstrap.nextGw}</b>
+                </span>
+                <span>
+                  قائدك: <b className="text-[var(--accent)]">{humanCaptainNamePreview}</b> (
+                  <span className="num">{humanXiExpectedXp} xP</span>)
+                </span>
+                <span>
+                  قائد النموذج: <b className="text-[var(--gold)]">{modelCaptainNamePreview}</b> (
+                  <span className="num">{optimalXi.totalXp} xP</span>)
+                </span>
+              </div>
+              <span className="text-[11px] text-[var(--muted)]">{activeAccountLabel}</span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={humanNote}
+                onChange={(e) => setHumanNote(e.target.value)}
+                maxLength={250}
+                placeholder="ملاحظة تكتيكية اختيارية لقرار الجولة (مثال: فضّلت كابتن هالاند على ساكا)..."
+                className="flex-1 bg-black/30 border border-[var(--line)] rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-[var(--muted2)] focus:outline-none focus:border-[var(--accent)]"
+              />
+              <button
+                onClick={handleLockCurrentWeek}
+                disabled={savingPick}
+                className="btn-accent px-4 py-1.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Lock size={13} />
+                {savingPick ? 'جاري التثبيت...' : `تثبيت قرار GW${bootstrap.nextGw}`}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {humanLocks.length === 0 ? (
+          <div className="surface-sub p-3 text-xs text-[var(--muted)]">
+            لم تثبّت أي جولة للمقارنة بعد — اضغط &quot;تثبيت قرار GW{bootstrap?.nextGw ?? report.diagnostics.latestEvaluatedGw + 1}&quot; لتبدأ تتبع أدائك الفعلي أمام النموذج.
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>GW</th>
+                  <th>الحالة</th>
+                  <th>كابتنك vs النموذج</th>
+                  <th className="num">نقاط الكابتن</th>
+                  <th className="num">XI الفعلي (أنت / النموذج)</th>
+                  <th className="num">الفارق (Δ)</th>
+                  <th>ملاحظة</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {humanLocks.map((lk) => {
+                  const cmp = comparisons.find((c) => c.gw === lk.gw);
+                  return (
+                    <tr key={`${lk.gw}-${lk.accountId}`}>
+                      <td className="num font-bold text-white">GW{lk.gw}</td>
+                      <td className="text-xs">
+                        {cmp?.status === 'evaluated' ? (
+                          <span className="text-[var(--accent)] font-bold">مُقيّم</span>
+                        ) : (
+                          <span className="text-[var(--amber)]">بانتظار النتائج</span>
+                        )}
+                      </td>
+                      <td className="text-xs">
+                        <b className="text-white">
+                          {cmp?.humanCaptainName || playerMap.get(lk.captainId)?.webName || `#${lk.captainId}`}
+                        </b>{' '}
+                        <span className="text-[var(--muted)]">vs</span>{' '}
+                        <b className="text-[var(--gold)]">
+                          {cmp?.modelCaptainName || playerMap.get(lk.modelCaptainId)?.webName || `#${lk.modelCaptainId}`}
+                        </b>
+                      </td>
+                      <td className="num text-xs">
+                        {cmp?.status === 'evaluated'
+                          ? `${cmp.humanCaptainPts} vs ${cmp.modelCaptainPts}`
+                          : '—'}
+                      </td>
+                      <td className="num text-xs">
+                        {cmp?.status === 'evaluated'
+                          ? `${cmp.humanXiActualPts} / ${cmp.modelXiActualPts}`
+                          : `xP ${lk.humanXiExpectedXp} / ${lk.modelXiExpectedXp}`}
+                      </td>
+                      <td
+                        className={`num font-black text-xs ${
+                          cmp?.deltaPts === null || cmp?.deltaPts === undefined
+                            ? 'text-[var(--muted)]'
+                            : cmp.deltaPts >= 0
+                            ? 'text-[var(--accent)]'
+                            : 'text-[var(--red)]'
+                        }`}
+                      >
+                        {cmp?.deltaPts !== null && cmp?.deltaPts !== undefined
+                          ? `${cmp.deltaPts >= 0 ? '+' : ''}${cmp.deltaPts}`
+                          : '—'}
+                      </td>
+                      <td className="text-[11px] text-[var(--muted)] max-w-[180px] truncate">
+                        {lk.notes || '—'}
+                      </td>
+                      <td className="text-end">
+                        <button
+                          onClick={() => handleDeleteLock(lk.gw, lk.accountId)}
+                          className="btn-ghost p-1 text-[var(--muted)] hover:text-[var(--red)]"
+                          title="حذف السجل"
+                          aria-label="حذف"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Continuous Post-GW Error Diagnostics */}

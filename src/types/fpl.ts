@@ -86,10 +86,14 @@ export interface MonteCarloSummary {
   p5Plus: number;
   p10Plus: number;
   p15Plus: number;
+  rawP2Plus?: number;
+  rawP5Plus?: number;
+  rawP10Plus?: number;
   q10: number;
   q25: number;
   q75: number;
   q90: number;
+  q95?: number;
   /** Probability histogram for 0..20+ pts (length 21, index 20 = 20+) */
   histogram: number[];
 }
@@ -132,6 +136,13 @@ export interface FixtureMatchForecast {
   };
 }
 
+export interface TacticalMatchupAdjustment {
+  matchupFactor: number;
+  csMatchupFactor: number;
+  oppVulnerabilityScore: number;
+  styleSummary: string;
+}
+
 export interface PlayerPrediction {
   nextGw: number;
   matchesCount: number;
@@ -151,6 +162,13 @@ export interface PlayerPrediction {
   safeScore: number;
   balancedScore: number;
   upsideScore: number;
+  ceilingScore: number;
+  ceilingPts: number;
+  reliabilityScore: number;
+  roleAdjustedThreat: number;
+  momentumIndex: number;
+  captainScore: number;
+  tacticalMatchup?: TacticalMatchupAdjustment;
 }
 
 export interface LearnedEnsembleWeights {
@@ -1032,6 +1050,57 @@ export interface BacktestReport {
   };
   learnedWeights: LearnedEnsembleWeights;
   snapshots: PreDeadlineSnapshotMeta[];
+  probabilityCalibrationMethod?: string;
+  calibrationCurve5PlusRaw?: CalibrationBin[];
+  leakageAudit?: {
+    passed: boolean;
+    checks: Array<{
+      key: string;
+      label: string;
+      passed: boolean;
+      violations: number;
+      details: string;
+    }>;
+  };
+  breakoutOosSummary?: {
+    evaluatedGws: number[];
+    top20AvgPts: number;
+    leagueStarterAvgPts: number;
+    upliftMultiplier: number;
+    top10HitRate5PlusPct: number;
+    top20Haul10RatePct: number;
+    baselineHaul10RatePct: number;
+  };
+}
+
+export interface HumanPredictionLock {
+  gw: number;
+  accountId: string;
+  accountLabel: string;
+  captainId: number;
+  viceCaptainId: number;
+  starterIds: number[];
+  benchIds: number[];
+  notes: string;
+  lockedAt: string;
+  modelCaptainId: number;
+  modelXiIds: number[];
+  modelXiExpectedXp: number;
+  humanXiExpectedXp: number;
+}
+
+export interface HumanVsModelGwComparison {
+  gw: number;
+  lockedAt: string;
+  humanCaptainName: string;
+  modelCaptainName: string;
+  humanCaptainPts: number | null;
+  modelCaptainPts: number | null;
+  humanXiActualPts: number | null;
+  modelXiActualPts: number | null;
+  deltaPts: number | null;
+  status: 'pending' | 'evaluated';
+  notes: string;
 }
 
 export type BreakoutArchetype =

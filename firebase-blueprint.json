@@ -132,6 +132,99 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "HumanPredictionPick": {
+      "title": "HumanPredictionPick",
+      "description": "Locked weekly manager XI & Captain prediction compared against FPL EDGE model recommendations.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "gw": {
+          "type": "integer"
+        },
+        "accountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "accountLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "captainId": {
+          "type": "integer"
+        },
+        "viceCaptainId": {
+          "type": "integer"
+        },
+        "starterIds": {
+          "type": "array"
+        },
+        "benchIds": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "lockedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "modelCaptainId": {
+          "type": "integer"
+        },
+        "modelXiIds": {
+          "type": "array"
+        },
+        "modelXiExpectedXp": {
+          "type": "number"
+        },
+        "humanXiExpectedXp": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "gw",
+        "accountId",
+        "accountLabel",
+        "captainId",
+        "viceCaptainId",
+        "starterIds",
+        "benchIds",
+        "notes",
+        "lockedAt",
+        "modelCaptainId",
+        "modelXiIds",
+        "modelXiExpectedXp",
+        "humanXiExpectedXp",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -142,6 +235,10 @@
     "/users/{userId}/accounts/{accountId}": {
       "schema": { "$ref": "FplAccountProfile" },
       "description": "Per-user saved FPL manager team slots, lineups, watchlists, and strategy modes."
+    },
+    "/users/{userId}/humanPicks/{pickId}": {
+      "schema": { "$ref": "HumanPredictionPick" },
+      "description": "Per-user locked gameweek captain & XI choices for Human vs Model out-of-sample evaluation."
     }
   }
 }

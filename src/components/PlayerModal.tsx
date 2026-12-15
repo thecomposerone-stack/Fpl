@@ -763,7 +763,8 @@ export function PlayerModal({
               </div>
               {player.prediction && (
                 <div className="text-[10px] text-[var(--muted)] num mt-0.5">
-                  وسيط {player.prediction.monteCarlo.median} · SD {player.prediction.monteCarlo.stdDev}
+                  وسيط {player.prediction.monteCarlo.median} · سقف{' '}
+                  {player.prediction.ceilingPts.toFixed(1)} · SD {player.prediction.monteCarlo.stdDev}
                 </div>
               )}
             </div>
@@ -884,6 +885,53 @@ export function PlayerModal({
                         value={`-${player.prediction.components.deductions.toFixed(2)}`}
                       />
                     </div>
+                  </div>
+
+                  {/* Decoupled Engine Signals & Opta Tactical Matchup */}
+                  <div className="surface-sub p-3.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="font-bold text-xs text-[var(--gold)]">
+                        مؤشرات القرار المفصولة والتطابق التكتيكي (Decoupled Signals &amp; Matchup)
+                      </h4>
+                      {player.prediction.tacticalMatchup && (
+                        <span className="num text-[11px] font-bold text-[var(--accent)]">
+                          معامل التطابق ×{player.prediction.tacticalMatchup.matchupFactor.toFixed(2)} · هشاشة الخصم{' '}
+                          {player.prediction.tacticalMatchup.oppVulnerabilityScore}/100
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                      <StatMiniCard
+                        label="الموثوقية (Reliability)"
+                        value={`${Math.round(player.prediction.reliabilityScore)}/99`}
+                      />
+                      <StatMiniCard
+                        label={`السقف (${player.prediction.ceilingPts.toFixed(1)} pts)`}
+                        value={`${Math.round(player.prediction.ceilingScore)}/99`}
+                      />
+                      <StatMiniCard
+                        label="تهديد الدور (Threat)"
+                        value={`${Math.round(player.prediction.roleAdjustedThreat)}/99`}
+                      />
+                      <StatMiniCard
+                        label="الزخم (Momentum)"
+                        value={`${Math.round(player.prediction.momentumIndex)}/99`}
+                      />
+                      <StatMiniCard
+                        label="تقييم القيادة (Captain)"
+                        value={player.prediction.captainScore.toFixed(2)}
+                        highlight
+                      />
+                    </div>
+                    {player.prediction.tacticalMatchup && (
+                      <div className="text-[11px] text-[var(--muted)] bg-black/25 rounded px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
+                        <span>{player.prediction.tacticalMatchup.styleSummary}</span>
+                        <span className="num">
+                          هجومي ×{player.prediction.tacticalMatchup.matchupFactor.toFixed(2)} · شباك ×
+                          {player.prediction.tacticalMatchup.csMatchupFactor.toFixed(2)}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Playing Time Model + Bonus Distribution */}

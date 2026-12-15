@@ -105,4 +105,21 @@ export const DIRTY_DOZEN_CASES = [
     payload: { formation: '9-9-9', rankMode: 'godmode' },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    id: 13,
+    name: 'Cross-user read of /users/userB/humanPicks/gw_15_primary by userA',
+    auth: { uid: 'userA', email_verified: true },
+    op: 'get',
+    path: 'users/userB/humanPicks/gw_15_primary',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 14,
+    name: 'Immutable gw tampering on update /users/userA/humanPicks/gw_15_primary',
+    auth: { uid: 'userA', email_verified: true },
+    op: 'update',
+    path: 'users/userA/humanPicks/gw_15_primary',
+    payload: { gw: 1 },
+    expected: 'PERMISSION_DENIED',
+  },
 ] as const;

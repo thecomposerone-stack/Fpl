@@ -144,6 +144,86 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidHumanPick(data, userId, pickId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'gw',
+          'accountId',
+          'accountLabel',
+          'captainId',
+          'viceCaptainId',
+          'starterIds',
+          'benchIds',
+          'notes',
+          'lockedAt',
+          'modelCaptainId',
+          'modelXiIds',
+          'modelXiExpectedXp',
+          'humanXiExpectedXp',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'gw',
+          'accountId',
+          'accountLabel',
+          'captainId',
+          'viceCaptainId',
+          'starterIds',
+          'benchIds',
+          'notes',
+          'lockedAt',
+          'modelCaptainId',
+          'modelXiIds',
+          'modelXiExpectedXp',
+          'humanXiExpectedXp',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == pickId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.gw is int
+        && data.gw >= 1
+        && data.gw <= 38
+        && isValidId(data.accountId)
+        && data.accountLabel is string
+        && data.accountLabel.size() >= 1
+        && data.accountLabel.size() <= 80
+        && data.captainId is int
+        && data.captainId >= 0
+        && data.viceCaptainId is int
+        && data.viceCaptainId >= 0
+        && data.starterIds is list
+        && data.starterIds.size() == 11
+        && data.starterIds[0] is int
+        && data.benchIds is list
+        && data.benchIds.size() == 4
+        && data.benchIds[0] is int
+        && data.notes is string
+        && data.notes.size() <= 300
+        && data.lockedAt is string
+        && data.lockedAt.size() >= 1
+        && data.lockedAt.size() <= 64
+        && data.modelCaptainId is int
+        && data.modelCaptainId >= 0
+        && data.modelXiIds is list
+        && data.modelXiIds.size() == 11
+        && data.modelXiIds[0] is int
+        && (data.modelXiExpectedXp is int || data.modelXiExpectedXp is float)
+        && data.modelXiExpectedXp >= 0
+        && data.modelXiExpectedXp <= 400
+        && (data.humanXiExpectedXp is int || data.humanXiExpectedXp is float)
+        && data.humanXiExpectedXp >= 0
+        && data.humanXiExpectedXp <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // 4. Collection Rules
     match /users/{userId} {
       allow get: if isValidId(userId) && isSignedIn() && request.auth.uid == userId;
@@ -220,6 +300,58 @@ service cloud.firestore {
         allow delete: if isVerifiedOwner(userId)
           && isValidId(userId)
           && isValidId(accountId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Per-User Locked Human vs Model Evaluation Picks
+      match /humanPicks/{pickId} {
+        allow get: if isValidId(userId)
+          && isValidId(pickId)
+          && isSignedIn()
+          && request.auth.uid == userId
+          && resource.data.ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isSignedIn()
+          && request.auth.uid == userId
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(pickId)
+          && isValidHumanPick(incoming(), userId, pickId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(pickId)
+          && isValidHumanPick(incoming(), userId, pickId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().gw == existing().gw
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'accountId',
+            'accountLabel',
+            'captainId',
+            'viceCaptainId',
+            'starterIds',
+            'benchIds',
+            'notes',
+            'lockedAt',
+            'modelCaptainId',
+            'modelXiIds',
+            'modelXiExpectedXp',
+            'humanXiExpectedXp',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(pickId)
           && existing().ownerId == request.auth.uid;
       }
     }

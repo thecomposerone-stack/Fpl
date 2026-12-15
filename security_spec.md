@@ -7,7 +7,8 @@
 4. Timestamps (`createdAt` on create, `updatedAt` on create/update) must strictly equal `request.time`.
 5. All IDs (`userId`, `accountId`, `uid`, `ownerId`, `activeAccountId`) must match `^[a-zA-Z0-9_-]+$` and be `<= 128` characters.
 6. Strict key allowlists (`hasAll` + `hasOnly` on create; `affectedKeys().hasOnly(...)` on updates) reject shadow fields or privilege escalation attributes (`role`, `isAdmin`, etc.).
-7. Bounded arrays (`starterIds.size() == 11`, `benchIds.size() == 4`, `watchlist.size() <= 60`, `compareIds.size() <= 4`) prevent resource exhaustion attacks.
+7. Bounded arrays (`starterIds.size() == 11`, `benchIds.size() == 4`, `modelXiIds.size() == 11`, `watchlist.size() <= 60`, `compareIds.size() <= 4`) prevent resource exhaustion attacks.
+8. Every document in `/users/{userId}/humanPicks/{pickId}` can ONLY be accessed/written by the verified owner (`ownerId == request.auth.uid == userId`), requires `exists(/users/{userId})`, enforces `gw in [1..38]` and immutable `gw`, and rejects oversized `notes > 300`.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads (Expected: PERMISSION_DENIED)
 1. **Unauthenticated read** of `/users/userA`.
