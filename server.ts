@@ -1257,16 +1257,40 @@ function crc32Buffer(buf: Buffer): number {
 }
 
 function collectExportFiles(rootDir: string, curDir = rootDir, out: string[] = []): string[] {
-  const skipDirs = new Set(['node_modules', 'dist', '.git', '.aistudio']);
-  const skipFiles = new Set(['bun.lock']);
+  const skipDirs = new Set([
+    'node_modules',
+    'dist',
+    '.git',
+    '.aistudio',
+    '.gradle',
+    '.idea',
+    '.cxx',
+    'captures',
+  ]);
+  const skipFiles = new Set(['bun.lock', 'local.properties']);
   for (const entry of fs.readdirSync(curDir, { withFileTypes: true })) {
     const abs = path.join(curDir, entry.name);
     const rel = path.relative(rootDir, abs).replace(/\\/g, '/');
     if (entry.isDirectory()) {
-      if (skipDirs.has(entry.name) || rel === 'public/assets/aistudio') continue;
+      if (
+        skipDirs.has(entry.name) ||
+        rel === 'public/assets/aistudio' ||
+        rel === 'android-app/build' ||
+        rel === 'android-app/app/build' ||
+        rel === 'android-app/app/src/main/assets/web'
+      ) {
+        continue;
+      }
       collectExportFiles(rootDir, abs, out);
     } else if (entry.isFile()) {
-      if (skipFiles.has(entry.name) || entry.name.endsWith('.log')) continue;
+      if (
+        skipFiles.has(entry.name) ||
+        entry.name.endsWith('.log') ||
+        entry.name.endsWith('.apk') ||
+        entry.name.endsWith('.aab')
+      ) {
+        continue;
+      }
       if (entry.name.startsWith('.env') && entry.name !== '.env.example') continue;
       out.push(rel);
     }
@@ -1341,7 +1365,23 @@ function buildProjectZipArchive(rootDir: string): Buffer {
 
 async function createServer() {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '4mb' }));
+
+  // Allow seamless connectivity from Android APK WebView, localhost, and hosted clients
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    res.setHeader('Access-Control-Allow-Origin', origin || '*');
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     const metrics = getProviderMetricsSnapshot();

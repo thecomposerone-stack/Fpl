@@ -21,6 +21,7 @@ import type {
   PositionCode,
   TeamTacticalProfile,
 } from '../types/fpl';
+import { apiFetch } from '../utils/apiClient';
 
 const ARCHETYPE_OPTIONS: Array<{ id: 'all' | BreakoutArchetype; label: string }> = [
   { id: 'all', label: 'كل الأنماط' },
@@ -96,7 +97,7 @@ export function BreakoutEngineView({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/fpl/breakout${forceRefresh ? '?refresh=1' : ''}`);
+      const res = await apiFetch(`/api/fpl/breakout${forceRefresh ? '?refresh=1' : ''}`);
       if (!res.ok) throw new Error('HTTP_' + res.status);
       const data = (await res.json()) as BreakoutReport;
       setReport(data);

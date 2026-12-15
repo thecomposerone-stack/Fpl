@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/bg_oled</item>
+        <item name="android:statusBarColor">@color/bg_oled</item>
+        <item name="android:navigationBarColor">@color/bg_oled</item>
+    </style>
+    <color name="bg_oled">#070B14</color>
+</resources>

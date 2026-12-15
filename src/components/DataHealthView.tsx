@@ -19,6 +19,7 @@ import type {
   FixtureFusionRecord,
   NormalizedMatchStatus,
 } from '../types/fpl';
+import { apiFetch } from '../utils/apiClient';
 
 const STATUS_META: Record<
   NormalizedMatchStatus,
@@ -96,7 +97,7 @@ export function EspnMatchInspectorModal({
     let active = true;
     setLoading(true);
     setError(null);
-    fetch(`/api/fpl/espn/match/${encodeURIComponent(eventId)}`)
+    apiFetch(`/api/fpl/espn/match/${encodeURIComponent(eventId)}`)
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP_${res.status}`);
         return (await res.json()) as EspnMatchSummary;
@@ -406,9 +407,9 @@ export function DataHealthView({
     setError(null);
     try {
       if (withSync) {
-        await fetch('/api/fpl/sources/sync', { method: 'POST' });
+        await apiFetch('/api/fpl/sources/sync', { method: 'POST' });
       }
-      const res = await fetch('/api/data-health');
+      const res = await apiFetch('/api/data-health');
       if (!res.ok) throw new Error(`HTTP_${res.status}`);
       const data = (await res.json()) as DataHealthReport;
       setReport(data);

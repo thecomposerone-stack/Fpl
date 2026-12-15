@@ -19,6 +19,7 @@ import {
   type User,
 } from '../firebase';
 import { calcPlayerXp } from '../utils/fplEngine';
+import { apiFetch } from '../utils/apiClient';
 import type {
   BacktestReport,
   BootstrapPayload,
@@ -213,7 +214,7 @@ export function BacktestView({
   const fetchBacktest = () => {
     setLoading(true);
     setError(null);
-    fetch('/api/fpl/backtest')
+    apiFetch('/api/fpl/backtest')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP_' + r.status))))
       .then((data: BacktestReport) => setReport(data))
       .catch((err) => setError(err instanceof Error ? err.message : 'فشل التحقق التاريخي'))
@@ -263,7 +264,7 @@ export function BacktestView({
     }
     setEvaluatingHuman(true);
     try {
-      const res = await fetch('/api/fpl/human-vs-model/evaluate', {
+      const res = await apiFetch('/api/fpl/human-vs-model/evaluate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ locks: locksToEval }),

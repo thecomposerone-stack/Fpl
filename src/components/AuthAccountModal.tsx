@@ -9,6 +9,7 @@ import {
   LogOut,
   Plus,
   RefreshCw,
+  Server,
   ShieldCheck,
   Trash2,
   UserCheck,
@@ -29,6 +30,7 @@ export function AuthAccountModal({
   onCreateAccountSlot,
   onDeleteAccountSlot,
   onOpenConnectEntryModal,
+  onOpenServerSettings,
   onClose,
 }: {
   user: User | null;
@@ -46,6 +48,7 @@ export function AuthAccountModal({
   }) => Promise<void>;
   onDeleteAccountSlot: (accountId: string) => Promise<void>;
   onOpenConnectEntryModal: () => void;
+  onOpenServerSettings?: () => void;
   onClose: () => void;
 }) {
   const [authBusy, setAuthBusy] = useState(false);
@@ -270,6 +273,15 @@ export function AuthAccountModal({
                   تسجيل الخروج
                 </button>
               </>
+            )}
+            {onOpenServerSettings && (
+              <button
+                onClick={onOpenServerSettings}
+                className="btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Server size={13} />
+                إعدادات الخادم والـ API
+              </button>
             )}
           </div>
         </div>

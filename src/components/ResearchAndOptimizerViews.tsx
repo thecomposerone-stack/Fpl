@@ -25,6 +25,7 @@ import type {
   RankMode,
   SquadUpgradePlan,
 } from '../types/fpl';
+import { apiFetch } from '../utils/apiClient';
 import {
   RANK_MODE_LABELS,
   analyzeSquadWeakLinks,
@@ -850,7 +851,7 @@ export function AnalyticsView({
   >([]);
 
   useEffect(() => {
-    fetch('/api/fpl/epl-table')
+    apiFetch('/api/fpl/epl-table')
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => Array.isArray(rows) && setEplTable(rows))
       .catch(() => {});
@@ -1426,7 +1427,7 @@ export function ConnectAccountModal({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/fpl/entry/${id}`);
+      const res = await apiFetch(`/api/fpl/entry/${id}`);
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.message || 'تعذر جلب البيانات مباشرة.');

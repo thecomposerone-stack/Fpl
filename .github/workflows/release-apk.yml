@@ -1,0 +1,161 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag name (e.g. v1.0.0). Leave empty for automatic tag.'
+        required: false
+        default: ''
+      api_base_url:
+        description: 'Optional remote FPL EDGE server URL (leave empty for built-in standalone mode)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-release-apk:
+    name: Build Signed FPL EDGE APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check & verify build
+        run: npm run lint
+
+      - name: Build production web bundle
+        env:
+          VITE_API_BASE_URL: ${{ inputs.api_base_url || vars.FPL_API_BASE_URL || '' }}
+        run: npm run build
+
+      - name: Generate standalone APK data seeds
+        run: npx tsx scripts/generate-apk-seed.ts
+
+      - name: Bundle web assets & seeds into Android APK
+        run: |
+          rm -rf android-app/app/src/main/assets/web
+          mkdir -p android-app/app/src/main/assets/web
+          cp -r dist/. android-app/app/src/main/assets/web/
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Prepare release signing keystore
+        id: sign
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS_SECRET: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keystore"
+          KS_PATH="$RUNNER_TEMP/keystore/release.jks"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "$KS_PATH"
+            echo "keystore_path=$KS_PATH" >> "$GITHUB_OUTPUT"
+            echo "keystore_password=${KEYSTORE_PASS:-fpledge2026}" >> "$GITHUB_OUTPUT"
+            echo "key_alias=${KEY_ALIAS_SECRET:-fpledge}" >> "$GITHUB_OUTPUT"
+            echo "key_password=${KEY_PASS:-fpledge2026}" >> "$GITHUB_OUTPUT"
+          else
+            keytool -genkeypair -v \
+              -keystore "$KS_PATH" \
+              -alias fpledge \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass fpledge2026 \
+              -keypass fpledge2026 \
+              -dname "CN=FPL EDGE, OU=Mobile, O=FPL EDGE, L=London, ST=UK, C=GB"
+            echo "keystore_path=$KS_PATH" >> "$GITHUB_OUTPUT"
+            echo "keystore_password=fpledge2026" >> "$GITHUB_OUTPUT"
+            echo "key_alias=fpledge" >> "$GITHUB_OUTPUT"
+            echo "key_password=fpledge2026" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Determine release version & tag
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          elif [ -n "${{ inputs.release_tag }}" ]; then
+            TAG="${{ inputs.release_tag }}"
+          else
+            TAG="latest"
+          fi
+          CLEAN_VER="${TAG#v}"
+          if [[ ! "$CLEAN_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            CLEAN_VER="1.0.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$CLEAN_VER" >> "$GITHUB_OUTPUT"
+          echo "version_code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed Release APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.sign.outputs.keystore_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ steps.sign.outputs.keystore_password }}
+          ANDROID_KEY_ALIAS: ${{ steps.sign.outputs.key_alias }}
+          ANDROID_KEY_PASSWORD: ${{ steps.sign.outputs.key_password }}
+          ANDROID_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          ANDROID_VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          FPL_API_BASE_URL: ${{ inputs.api_base_url || vars.FPL_API_BASE_URL || '' }}
+        run: gradle -p android-app assembleRelease --no-daemon --stacktrace
+
+      - name: Package APK asset
+        run: |
+          APK_SRC="android-app/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -s "$APK_SRC" ]; then
+            echo "Release APK not found or empty at $APK_SRC"
+            exit 1
+          fi
+          mkdir -p release-out
+          cp "$APK_SRC" "release-out/FPL-EDGE-${{ steps.meta.outputs.tag }}.apk"
+          ls -lh release-out/
+
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fpl-edge-apk-${{ steps.meta.outputs.tag }}
+          path: release-out/*.apk
+          retention-days: 30
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: FPL EDGE Android APK (${{ steps.meta.outputs.tag }})
+          draft: false
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
+          files: release-out/*.apk

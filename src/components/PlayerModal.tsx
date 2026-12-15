@@ -24,6 +24,7 @@ import {
   calcValueMetric,
   getPredictedMinutes,
 } from '../utils/fplEngine';
+import { apiFetch } from '../utils/apiClient';
 import { PlayerGwBars, ShotMapPitch } from './Charts';
 
 type ModalTab = 'model' | 'matches' | 'attack' | 'pass' | 'dribble' | 'defence' | 'fpl';
@@ -526,7 +527,7 @@ export function PlayerModal({
 
   const loadSummary = (forceRefresh = false) => {
     setLoading(true);
-    fetch(`/api/fpl/player/${player.id}${forceRefresh ? '?refresh=1' : ''}`)
+    apiFetch(`/api/fpl/player/${player.id}${forceRefresh ? '?refresh=1' : ''}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP_' + r.status))))
       .then((data: PlayerSummaryResponse) => {
         setSummary(data);

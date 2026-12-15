@@ -11,6 +11,7 @@ import {
   LogIn,
   RefreshCw,
   Search,
+  Server,
   Sparkles,
   Users,
   Wand2,
@@ -68,6 +69,8 @@ import { BacktestView } from './components/BacktestView';
 import { DataHealthView } from './components/DataHealthView';
 import { PlayerModal } from './components/PlayerModal';
 import { AuthAccountModal } from './components/AuthAccountModal';
+import { ServerSettingsModal } from './components/ServerSettingsModal';
+import { apiFetch } from './utils/apiClient';
 
 const LOCAL_STORAGE_KEY = 'fpl_edge_accounts_v2';
 
@@ -225,6 +228,7 @@ export default function App() {
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [serverModalOpen, setServerModalOpen] = useState(false);
   const [simOutId, setSimOutId] = useState<number | null>(null);
   const [simInId, setSimInId] = useState<number | null>(null);
 
@@ -250,8 +254,8 @@ export default function App() {
     setBootError(null);
     try {
       const [bootRes, srcRes] = await Promise.all([
-        fetch('/api/fpl/bootstrap'),
-        fetch('/api/fpl/sources/status'),
+        apiFetch('/api/fpl/bootstrap'),
+        apiFetch('/api/fpl/sources/status'),
       ]);
       if (!bootRes.ok) {
         throw new Error(`HTTP_${bootRes.status}`);
@@ -391,7 +395,7 @@ export default function App() {
     if (!activeAccount || activeAccount.entryId <= 0) return;
     if (managerBundlesByEntryId[activeAccount.entryId]) return;
     let cancelled = false;
-    fetch(`/api/fpl/entry/${activeAccount.entryId}`)
+    apiFetch(`/api/fpl/entry/${activeAccount.entryId}`)
       .then(async (r) => {
         if (!r.ok) return null;
         return (await r.json()) as ManagerBundle;
@@ -425,10 +429,10 @@ export default function App() {
   const handleFullSync = useCallback(async () => {
     setSyncingSources(true);
     try {
-      const syncRes = await fetch('/api/fpl/sources/sync', { method: 'POST' });
+      const syncRes = await apiFetch('/api/fpl/sources/sync', { method: 'POST' });
       const [bootRes, statusRes] = await Promise.all([
-        fetch('/api/fpl/bootstrap'),
-        syncRes.ok ? Promise.resolve(syncRes) : fetch('/api/fpl/sources/status'),
+        apiFetch('/api/fpl/bootstrap'),
+        syncRes.ok ? Promise.resolve(syncRes) : apiFetch('/api/fpl/sources/status'),
       ]);
       if (bootRes.ok) {
         const nextBoot = (await bootRes.json()) as BootstrapPayload;
@@ -949,7 +953,7 @@ export default function App() {
 
       if (entryId > 0) {
         try {
-          const res = await fetch(`/api/fpl/entry/${entryId}`);
+          const res = await apiFetch(`/api/fpl/entry/${entryId}`);
           if (res.ok) {
             const bundle = (await res.json()) as ManagerBundle;
             setManagerBundlesByEntryId((prev) => ({
@@ -1055,14 +1059,29 @@ export default function App() {
         <div className="surface-card max-w-md w-full p-6 text-center space-y-4">
           <h1 className="text-lg font-black text-white">تعذر الاتصال ببيانات الموسم</h1>
           <p className="text-xs text-[var(--red)]">{bootError || 'خطأ غير معروف'}</p>
-          <button
-            onClick={loadInitialData}
-            className="btn-accent px-5 py-2.5 text-xs inline-flex items-center gap-2"
-          >
-            <RefreshCw size={14} />
-            إعادة المحاولة
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              onClick={loadInitialData}
+              className="btn-accent px-5 py-2.5 text-xs inline-flex items-center gap-2"
+            >
+              <RefreshCw size={14} />
+              إعادة المحاولة
+            </button>
+            <button
+              onClick={() => setServerModalOpen(true)}
+              className="btn-ghost px-4 py-2.5 text-xs inline-flex items-center gap-2"
+            >
+              <Server size={14} />
+              إعدادات الخادم
+            </button>
+          </div>
         </div>
+        {serverModalOpen && (
+          <ServerSettingsModal
+            onSaved={loadInitialData}
+            onClose={() => setServerModalOpen(false)}
+          />
+        )}
       </div>
     );
   }
@@ -1535,7 +1554,18 @@ export default function App() {
           onCreateAccountSlot={handleCreateAccountSlot}
           onDeleteAccountSlot={handleDeleteAccountSlot}
           onOpenConnectEntryModal={() => setConnectModalOpen(true)}
+          onOpenServerSettings={() => {
+            setAuthModalOpen(false);
+            setServerModalOpen(true);
+          }}
           onClose={() => setAuthModalOpen(false)}
+        />
+      )}
+
+      {serverModalOpen && (
+        <ServerSettingsModal
+          onSaved={loadInitialData}
+          onClose={() => setServerModalOpen(false)}
         />
       )}
     </div>
