@@ -34,10 +34,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund --legacy-peer-deps
+          fi
 
       - name: Type-check & verify build
         run: npm run lint
@@ -80,6 +84,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/keystore"
           KS_PATH="$RUNNER_TEMP/keystore/release.jks"
+          rm -f "$KS_PATH"
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 --decode > "$KS_PATH"
             echo "keystore_path=$KS_PATH" >> "$GITHUB_OUTPUT"

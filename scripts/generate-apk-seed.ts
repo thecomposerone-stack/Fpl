@@ -38,18 +38,42 @@ async function fetchAndWrite(endpoint: string, filename: string) {
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
-  const child = spawn(
-    process.platform === 'win32' ? 'npx.cmd' : 'npx',
-    ['tsx', 'server.ts'],
-    {
-      env: {
-        ...process.env,
-        PORT: String(PORT),
-        NODE_ENV: 'production',
-      },
-      stdio: 'inherit',
-    }
+  const localTsx = path.resolve(
+    process.cwd(),
+    'node_modules',
+    '.bin',
+    process.platform === 'win32' ? 'tsx.cmd' : 'tsx'
   );
+  const cmd = fs.existsSync(localTsx)
+    ? localTsx
+    : process.platform === 'win32'
+      ? 'npx.cmd'
+      : 'npx';
+  const args = fs.existsSync(localTsx) ? ['server.ts'] : ['tsx', 'server.ts'];
+
+  const child = spawn(cmd, args, {
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      NODE_ENV: 'production',
+    },
+    detached: process.platform !== 'win32',
+    stdio: 'ignore',
+  });
+
+  const killChild = () => {
+    try {
+      if (child.pid) {
+        if (process.platform !== 'win32') {
+          process.kill(-child.pid, 'SIGKILL');
+        } else {
+          child.kill('SIGKILL');
+        }
+      }
+    } catch {
+      // Already exited
+    }
+  };
 
   try {
     await waitForHealth();
@@ -61,8 +85,9 @@ async function main() {
     await fetchAndWrite('/api/fpl/epl-table', 'epl-table.json');
     console.log('[seed] All standalone APK seed files written to', OUT_DIR);
   } finally {
-    child.kill('SIGTERM');
+    killChild();
   }
+  process.exit(0);
 }
 
 main().catch((err) => {
