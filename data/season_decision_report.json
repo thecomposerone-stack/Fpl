@@ -1,0 +1,1586 @@
+{
+  "generatedAt": "2026-12-15T20:52:51.383Z",
+  "seed": 20261215,
+  "dataSource": "vaastav/Fantasy-Premier-League (2020-21 through 2025-26, 6 full seasons, 222 out-of-sample GWs)",
+  "seasonsEvaluated": [
+    "2020-21",
+    "2021-22",
+    "2022-23",
+    "2023-24",
+    "2024-25",
+    "2025-26"
+  ],
+  "totalEvaluatedGws": 221,
+  "unavailableOrUntestedSources": [
+    "اكتشاف تدقيق التسرب الزمني: عمود xP الحالي في vaastav merged_gw.csv يُظهر ارتباطاً غير واقعي بالنقاط الفعلية (0.659–0.690 في 2020-21 إلى 2024-25) مما يثبت أنه يتضمن تسرباً بعد الجولة؛ لذلك استُخدم xP الجولة السابقة (gw-1) بصرامة كخط أساس خالٍ من التسرب.",
+    "سجل chance_of_playing_next_round و status و news التاريخية غير موجودة في vaastav merged_gw.csv (اختُبر نموذج الدقائق التاريخي فقط خارج العينة).",
+    "توزيع نقاط جميع المديرين (11M+ overall-rank histogram) غير متوفر بمصدر موثق تاريخياً؛ لذا لا تُنشر احتمالات Top 1M/500K/250K/100K/50K/10K وتُعرض توزيعات النقاط فقط.",
+    "بيانات xG/xA متاحة رسمياً فقط من موسم 2022-23 وما بعده، وبيانات المساهمات الدفاعية من 2025-26 فقط.",
+    "المؤتمرات الصحفية والتشكيلات المسربة غير مدخلة لغياب مصدر رسمي مرخص وموثق تاريخياً.",
+    "بناء الـAPK النهائي غير متاح داخل بيئة الخادم الحالية لعدم تثبيت Android SDK/Gradle/JDK."
+  ],
+  "phaseVerdicts": [
+    {
+      "phase": "Phase 1",
+      "title": "تنبؤ الدقائق والتوفر (Minutes & Availability)",
+      "accepted": false,
+      "reason": "فاصل الثقة 95% يشمل الصفر؛ لم يثبت تحسن معنوي كافٍ.",
+      "primaryMetricName": "انخفاض خطأ الدقائق MAE (دقيقة)",
+      "baselineValue": 14.44,
+      "candidateValue": 15.05,
+      "delta": -0.605,
+      "ci95": {
+        "mean": -0.605,
+        "ciLow": -1.807,
+        "ciHigh": 0.058,
+        "stdErr": 0.594,
+        "n": 6,
+        "significantPositive": false,
+        "significantNegative": false
+      }
+    },
+    {
+      "phase": "Phase 2",
+      "title": "تحسين الانتقالات متعدد الجولات (h=3 مقابل h=1)",
+      "accepted": false,
+      "reason": "مرفوض من المسار الافتراضي: فاصل الثقة 95% للفارق بين h=3 و h=1 يشمل الصفر (لا دليل معنوي قاطع عبر المواسم).",
+      "primaryMetricName": "فارق نقاط الموسم (h=3 - h=1)",
+      "baselineValue": 2060.5,
+      "candidateValue": 2073.33,
+      "delta": 12.833,
+      "ci95": {
+        "mean": 12.833,
+        "ciLow": -49.667,
+        "ciHigh": 75,
+        "stdErr": 34.809,
+        "n": 6,
+        "significantPositive": false,
+        "significantNegative": false
+      }
+    },
+    {
+      "phase": "Phase 3",
+      "title": "طبقة الملاءمة التكتيكية فوق الأساس (Tactical Layer)",
+      "accepted": false,
+      "reason": "مرفوض كإضافة منفردة معنوية: فاصل الثقة 95% يشمل الصفر على مستوى المواسم الستة.",
+      "primaryMetricName": "فارق نقاط الموسم (Tactical - Base)",
+      "baselineValue": 2070.33,
+      "candidateValue": 2060.5,
+      "delta": -9.833,
+      "ci95": {
+        "mean": -9.833,
+        "ciLow": -62,
+        "ciHigh": 47.833,
+        "stdErr": 30.5,
+        "n": 6,
+        "significantPositive": false,
+        "significantNegative": false
+      }
+    },
+    {
+      "phase": "Phase 4",
+      "title": "القائد والتفاضليات (ERG مقابل أعلى ملكية)",
+      "accepted": true,
+      "reason": "تحسّن معنوي في متوسط نقاط القائد مقارنة بأعلى ملكية.",
+      "primaryMetricName": "فارق متوسط نقاط القائد/جولة",
+      "baselineValue": 6.08,
+      "candidateValue": 6.91,
+      "delta": 0.836,
+      "ci95": {
+        "mean": 0.836,
+        "ciLow": 0.14,
+        "ciHigh": 1.543,
+        "stdErr": 0.397,
+        "n": 6,
+        "significantPositive": true,
+        "significantNegative": false
+      }
+    },
+    {
+      "phase": "Phase 5",
+      "title": "جدولة الشرائح على مستوى الموسم (BB/TC/FH)",
+      "accepted": false,
+      "reason": "مرفوض كإثبات حتمي: فاصل الثقة 95% يشمل الصفر (6 مواسم فقط تمنح تبايناً عالياً في نتائج الشرائح الفردية).",
+      "primaryMetricName": "فارق مكسب الشرائح الكلي/موسم",
+      "baselineValue": 39.67,
+      "candidateValue": 40.33,
+      "delta": 0.667,
+      "ci95": {
+        "mean": 0.667,
+        "ciLow": -8.5,
+        "ciHigh": 12.333,
+        "stdErr": 5.84,
+        "n": 6,
+        "significantPositive": false,
+        "significantNegative": false
+      }
+    }
+  ],
+  "leaderboard": [
+    {
+      "key": "tactical_h2",
+      "label": "FPL EDGE + Tactical (h=2)",
+      "avgSeasonPts": 2088,
+      "avgGwPts": 56.7,
+      "avgGwStdDev": 18.43,
+      "avgMaxDrawdown": 59.17,
+      "avgHitsCost": 0,
+      "avgTransfers": 34.83,
+      "avgCaptainBonusPts": 7.34,
+      "avgRegretVsHindsight": 102.7,
+      "vsOfficialXpCi": {
+        "mean": 4.199,
+        "ciLow": 2.344,
+        "ciHigh": 6.208,
+        "stdErr": 0.971,
+        "n": 221,
+        "significantPositive": true,
+        "significantNegative": false
+      }
+    },
+    {
+      "key": "tactical_h3",
+      "label": "FPL EDGE + Tactical (h=3)",
+      "avgSeasonPts": 2073.33,
+      "avgGwPts": 56.29,
+      "avgGwStdDev": 18.07,
+      "avgMaxDrawdown": 58.33,
+      "avgHitsCost": 0,
+      "avgTransfers": 34.83,
+      "avgCaptainBonusPts": 7,
+      "avgRegretVsHindsight": 103.1,
+      "vsOfficialXpCi": {
+        "mean": 3.801,
+        "ciLow": 1.738,
+        "ciHigh": 5.887,
+        "stdErr": 1.053,
+        "n": 221,
+        "significantPositive": true,
+        "significantNegative": false
+      }
+    },
+    {
+      "key": "base_h1",
+      "label": "FPL EDGE Base (No Tactical, h=1)",
+      "avgSeasonPts": 2070.33,
+      "avgGwPts": 56.23,
+      "avgGwStdDev": 18.05,
+      "avgMaxDrawdown": 70.17,
+      "avgHitsCost": 0,
+      "avgTransfers": 35.83,
+      "avgCaptainBonusPts": 7.5,
+      "avgRegretVsHindsight": 103.16,
+      "vsOfficialXpCi": {
+        "mean": 3.719,
+        "ciLow": 1.796,
+        "ciHigh": 5.656,
+        "stdErr": 0.979,
+        "n": 221,
+        "significantPositive": true,
+        "significantNegative": false
+      }
+    },
+    {
+      "key": "tactical_h3_erg",
+      "label": "Full Engine (Tactical + h=3 + ERG Cap)",
+      "avgSeasonPts": 2069.67,
+      "avgGwPts": 56.19,
+      "avgGwStdDev": 17.97,
+      "avgMaxDrawdown": 57.17,
+      "avgHitsCost": 0,
+      "avgTransfers": 34.83,
+      "avgCaptainBonusPts": 6.89,
+      "avgRegretVsHindsight": 103.2,
+      "vsOfficialXpCi": {
+        "mean": 3.701,
+        "ciLow": 1.656,
+        "ciHigh": 5.701,
+        "stdErr": 1.04,
+        "n": 221,
+        "significantPositive": true,
+        "significantNegative": false
+      }
+    },
+    {
+      "key": "tactical_h5",
+      "label": "FPL EDGE + Tactical (h=5)",
+      "avgSeasonPts": 2068.17,
+      "avgGwPts": 56.16,
+      "avgGwStdDev": 19.27,
+      "avgMaxDrawdown": 76.17,
+      "avgHitsCost": 0,
+      "avgTransfers": 34,
+      "avgCaptainBonusPts": 7.1,
+      "avgRegretVsHindsight": 103.23,
+      "vsOfficialXpCi": {
+        "mean": 3.661,
+        "ciLow": 1.819,
+        "ciHigh": 5.647,
+        "stdErr": 0.97,
+        "n": 221,
+        "significantPositive": true,
+        "significantNegative": false
+      }
+    },
+    {
+      "key": "tactical_h1",
+      "label": "FPL EDGE + Tactical (h=1)",
+      "avgSeasonPts": 2060.5,
+      "avgGwPts": 55.96,
+      "avgGwStdDev": 17.54,
+      "avgMaxDrawdown": 74.67,
+      "avgHitsCost": 0,
+      "avgTransfers": 35.5,
+      "avgCaptainBonusPts": 7.35,
+      "avgRegretVsHindsight": 103.43,
+      "vsOfficialXpCi": {
+        "mean": 3.452,
+        "ciLow": 1.394,
+        "ciHigh": 5.584,
+        "stdErr": 1.072,
+        "n": 221,
+        "significantPositive": true,
+        "significantNegative": false
+      }
+    },
+    {
+      "key": "highest_form",
+      "label": "Highest Form (Last 3 GW)",
+      "avgSeasonPts": 1962,
+      "avgGwPts": 53.28,
+      "avgGwStdDev": 16.36,
+      "avgMaxDrawdown": 110.17,
+      "avgHitsCost": 0,
+      "avgTransfers": 35.5,
+      "avgCaptainBonusPts": 6.08,
+      "avgRegretVsHindsight": 106.11,
+      "vsOfficialXpCi": {
+        "mean": 0.778,
+        "ciLow": -1.09,
+        "ciHigh": 2.692,
+        "stdErr": 0.963,
+        "n": 221,
+        "significantPositive": false,
+        "significantNegative": false
+      }
+    },
+    {
+      "key": "official_xp",
+      "label": "Official FPL xP (h=1)",
+      "avgSeasonPts": 1933.33,
+      "avgGwPts": 52.5,
+      "avgGwStdDev": 18.04,
+      "avgMaxDrawdown": 155.67,
+      "avgHitsCost": 0,
+      "avgTransfers": 35.83,
+      "avgCaptainBonusPts": 6.35,
+      "avgRegretVsHindsight": 106.89,
+      "vsOfficialXpCi": {
+        "mean": 0,
+        "ciLow": 0,
+        "ciHigh": 0,
+        "stdErr": 0,
+        "n": 221,
+        "significantPositive": false,
+        "significantNegative": false
+      }
+    },
+    {
+      "key": "highest_ownership",
+      "label": "Highest Ownership (Template)",
+      "avgSeasonPts": 1925.5,
+      "avgGwPts": 52.3,
+      "avgGwStdDev": 17.13,
+      "avgMaxDrawdown": 158.5,
+      "avgHitsCost": 0,
+      "avgTransfers": 31.33,
+      "avgCaptainBonusPts": 5.57,
+      "avgRegretVsHindsight": 107.09,
+      "vsOfficialXpCi": {
+        "mean": -0.213,
+        "ciLow": -2.367,
+        "ciHigh": 2.059,
+        "stdErr": 1.145,
+        "n": 221,
+        "significantPositive": false,
+        "significantNegative": false
+      }
+    }
+  ],
+  "seasonBreakdown": [
+    {
+      "season": "2020-21",
+      "evaluatedGws": 37,
+      "minutesMaeV2": {
+        "b0_30": 10.142,
+        "b30_60": 38.292,
+        "b60p": 22.801,
+        "overall": 16.696
+      },
+      "minutesMaeNaive": {
+        "b0_30": 11.267,
+        "b30_60": 39.653,
+        "b60p": 19.097,
+        "overall": 16.616
+      },
+      "predMaeBase": 1.134,
+      "predMaeTactical": 1.129,
+      "predMaeOfficialXp": 1.403,
+      "captainBonusAvg": {
+        "erg": 5.378,
+        "highestOwnership": 4.568,
+        "highestOfficialXp": 5.162,
+        "highestForm": 5.324
+      },
+      "chipSimple": {
+        "totalChipGainPts": 38,
+        "tcGain": 4,
+        "bbGain": 16,
+        "fhGain": 18,
+        "plan": {
+          "strategy": "simple_reference",
+          "tcGw": 19,
+          "bbGw": 24,
+          "fhGw": 29,
+          "wc1Gw": 10,
+          "wc2Gw": 23,
+          "rationale": [
+            "مرجعي بسيط: TC في أول جولة مزدوجة GW19",
+            "BB في ثاني جولة مزدوجة GW24",
+            "FH في أكبر جولة ناقصة GW29"
+          ]
+        }
+      },
+      "chipOpt": {
+        "totalChipGainPts": 32,
+        "tcGain": 4,
+        "bbGain": 10,
+        "fhGain": 18,
+        "plan": {
+          "strategy": "optimized_fixture",
+          "tcGw": 19,
+          "bbGw": 26,
+          "fhGw": 29,
+          "wc1Gw": 8,
+          "wc2Gw": 25,
+          "rationale": [
+            "محسّن: BB في أكبر جولة مزدوجة GW26 (14 فرق)",
+            "TC في ثاني أفضل جولة مزدوجة GW19 (11 فرق)",
+            "FH في أكبر جولة ناقصة GW29 (12 فرق غائبة)",
+            "WC2 قبل GW26 لتجهيز دكة كاملة"
+          ]
+        }
+      },
+      "policies": {
+        "official_xp": {
+          "key": "official_xp",
+          "label": "Official FPL xP (h=1)",
+          "totalSeasonPts": 1853,
+          "avgGwPts": 50.08,
+          "gwStdDev": 17.26,
+          "maxDrawdown": 182,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 6.08,
+          "regretVsHindsightXi": 109.19
+        },
+        "highest_ownership": {
+          "key": "highest_ownership",
+          "label": "Highest Ownership (Template)",
+          "totalSeasonPts": 1807,
+          "avgGwPts": 48.84,
+          "gwStdDev": 17.63,
+          "maxDrawdown": 235,
+          "totalHitsCost": 0,
+          "totalTransfers": 34,
+          "avgCaptainBonusPts": 3.97,
+          "regretVsHindsightXi": 110.43
+        },
+        "highest_form": {
+          "key": "highest_form",
+          "label": "Highest Form (Last 3 GW)",
+          "totalSeasonPts": 1943,
+          "avgGwPts": 52.51,
+          "gwStdDev": 16.31,
+          "maxDrawdown": 92,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 5.3,
+          "regretVsHindsightXi": 106.76
+        },
+        "base_h1": {
+          "key": "base_h1",
+          "label": "FPL EDGE Base (No Tactical, h=1)",
+          "totalSeasonPts": 2038,
+          "avgGwPts": 55.08,
+          "gwStdDev": 17.16,
+          "maxDrawdown": 67,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 6,
+          "regretVsHindsightXi": 104.19
+        },
+        "tactical_h1": {
+          "key": "tactical_h1",
+          "label": "FPL EDGE + Tactical (h=1)",
+          "totalSeasonPts": 1935,
+          "avgGwPts": 52.3,
+          "gwStdDev": 17.45,
+          "maxDrawdown": 154,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 5.62,
+          "regretVsHindsightXi": 106.97
+        },
+        "tactical_h2": {
+          "key": "tactical_h2",
+          "label": "FPL EDGE + Tactical (h=2)",
+          "totalSeasonPts": 2040,
+          "avgGwPts": 55.14,
+          "gwStdDev": 18.72,
+          "maxDrawdown": 77,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 5.27,
+          "regretVsHindsightXi": 104.14
+        },
+        "tactical_h3": {
+          "key": "tactical_h3",
+          "label": "FPL EDGE + Tactical (h=3)",
+          "totalSeasonPts": 1995,
+          "avgGwPts": 53.92,
+          "gwStdDev": 19.72,
+          "maxDrawdown": 105,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 5.46,
+          "regretVsHindsightXi": 105.35
+        },
+        "tactical_h5": {
+          "key": "tactical_h5",
+          "label": "FPL EDGE + Tactical (h=5)",
+          "totalSeasonPts": 1900,
+          "avgGwPts": 51.35,
+          "gwStdDev": 17.07,
+          "maxDrawdown": 135,
+          "totalHitsCost": 0,
+          "totalTransfers": 35,
+          "avgCaptainBonusPts": 4.81,
+          "regretVsHindsightXi": 107.92
+        },
+        "tactical_h3_erg": {
+          "key": "tactical_h3_erg",
+          "label": "Full Engine (Tactical + h=3 + ERG Cap)",
+          "totalSeasonPts": 1994,
+          "avgGwPts": 53.89,
+          "gwStdDev": 19.58,
+          "maxDrawdown": 102,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 5.43,
+          "regretVsHindsightXi": 105.38
+        }
+      }
+    },
+    {
+      "season": "2021-22",
+      "evaluatedGws": 37,
+      "minutesMaeV2": {
+        "b0_30": 10.062,
+        "b30_60": 38.624,
+        "b60p": 24.758,
+        "overall": 16.907
+      },
+      "minutesMaeNaive": {
+        "b0_30": 11.072,
+        "b30_60": 40.455,
+        "b60p": 21.077,
+        "overall": 16.847
+      },
+      "predMaeBase": 1.132,
+      "predMaeTactical": 1.127,
+      "predMaeOfficialXp": 1.462,
+      "captainBonusAvg": {
+        "erg": 5.919,
+        "highestOwnership": 6.405,
+        "highestOfficialXp": 5.541,
+        "highestForm": 4.703
+      },
+      "chipSimple": {
+        "totalChipGainPts": 24,
+        "tcGain": 21,
+        "bbGain": 11,
+        "fhGain": -8,
+        "plan": {
+          "strategy": "simple_reference",
+          "tcGw": 21,
+          "bbGw": 22,
+          "fhGw": 18,
+          "wc1Gw": 10,
+          "wc2Gw": 21,
+          "rationale": [
+            "مرجعي بسيط: TC في أول جولة مزدوجة GW21",
+            "BB في ثاني جولة مزدوجة GW22",
+            "FH في أكبر جولة ناقصة GW18"
+          ]
+        }
+      },
+      "chipOpt": {
+        "totalChipGainPts": 49,
+        "tcGain": 7,
+        "bbGain": 50,
+        "fhGain": -8,
+        "plan": {
+          "strategy": "optimized_fixture",
+          "tcGw": 28,
+          "bbGw": 36,
+          "fhGw": 18,
+          "wc1Gw": 8,
+          "wc2Gw": 35,
+          "rationale": [
+            "محسّن: BB في أكبر جولة مزدوجة GW36 (12 فرق)",
+            "TC في ثاني أفضل جولة مزدوجة GW28 (8 فرق)",
+            "FH في أكبر جولة ناقصة GW18 (12 فرق غائبة)",
+            "WC2 قبل GW36 لتجهيز دكة كاملة"
+          ]
+        }
+      },
+      "policies": {
+        "official_xp": {
+          "key": "official_xp",
+          "label": "Official FPL xP (h=1)",
+          "totalSeasonPts": 1856,
+          "avgGwPts": 50.16,
+          "gwStdDev": 18.61,
+          "maxDrawdown": 217,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 6.14,
+          "regretVsHindsightXi": 113.76
+        },
+        "highest_ownership": {
+          "key": "highest_ownership",
+          "label": "Highest Ownership (Template)",
+          "totalSeasonPts": 2027,
+          "avgGwPts": 54.78,
+          "gwStdDev": 19.18,
+          "maxDrawdown": 80,
+          "totalHitsCost": 0,
+          "totalTransfers": 34,
+          "avgCaptainBonusPts": 6.38,
+          "regretVsHindsightXi": 109.14
+        },
+        "highest_form": {
+          "key": "highest_form",
+          "label": "Highest Form (Last 3 GW)",
+          "totalSeasonPts": 1879,
+          "avgGwPts": 50.78,
+          "gwStdDev": 17.27,
+          "maxDrawdown": 172,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 5.86,
+          "regretVsHindsightXi": 113.14
+        },
+        "base_h1": {
+          "key": "base_h1",
+          "label": "FPL EDGE Base (No Tactical, h=1)",
+          "totalSeasonPts": 1930,
+          "avgGwPts": 52.16,
+          "gwStdDev": 19.5,
+          "maxDrawdown": 122,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 6.43,
+          "regretVsHindsightXi": 111.76
+        },
+        "tactical_h1": {
+          "key": "tactical_h1",
+          "label": "FPL EDGE + Tactical (h=1)",
+          "totalSeasonPts": 1919,
+          "avgGwPts": 51.86,
+          "gwStdDev": 20.29,
+          "maxDrawdown": 174,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 7.35,
+          "regretVsHindsightXi": 112.05
+        },
+        "tactical_h2": {
+          "key": "tactical_h2",
+          "label": "FPL EDGE + Tactical (h=2)",
+          "totalSeasonPts": 1991,
+          "avgGwPts": 53.81,
+          "gwStdDev": 20.51,
+          "maxDrawdown": 151,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 7,
+          "regretVsHindsightXi": 110.11
+        },
+        "tactical_h3": {
+          "key": "tactical_h3",
+          "label": "FPL EDGE + Tactical (h=3)",
+          "totalSeasonPts": 2051,
+          "avgGwPts": 55.43,
+          "gwStdDev": 20.1,
+          "maxDrawdown": 100,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 6.73,
+          "regretVsHindsightXi": 108.49
+        },
+        "tactical_h5": {
+          "key": "tactical_h5",
+          "label": "FPL EDGE + Tactical (h=5)",
+          "totalSeasonPts": 1991,
+          "avgGwPts": 53.81,
+          "gwStdDev": 20.71,
+          "maxDrawdown": 118,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 6.7,
+          "regretVsHindsightXi": 110.11
+        },
+        "tactical_h3_erg": {
+          "key": "tactical_h3_erg",
+          "label": "Full Engine (Tactical + h=3 + ERG Cap)",
+          "totalSeasonPts": 2048,
+          "avgGwPts": 55.35,
+          "gwStdDev": 19.71,
+          "maxDrawdown": 95,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 6.65,
+          "regretVsHindsightXi": 108.57
+        }
+      }
+    },
+    {
+      "season": "2022-23",
+      "evaluatedGws": 36,
+      "minutesMaeV2": {
+        "b0_30": 9.773,
+        "b30_60": 42.024,
+        "b60p": 23.745,
+        "overall": 17.771
+      },
+      "minutesMaeNaive": {
+        "b0_30": 10.282,
+        "b30_60": 24.237,
+        "b60p": 19.941,
+        "overall": 14.206
+      },
+      "predMaeBase": 1.003,
+      "predMaeTactical": 1.002,
+      "predMaeOfficialXp": 1.271,
+      "captainBonusAvg": {
+        "erg": 8.528,
+        "highestOwnership": 6.972,
+        "highestOfficialXp": 4.917,
+        "highestForm": 5.806
+      },
+      "chipSimple": {
+        "totalChipGainPts": 42,
+        "tcGain": 2,
+        "bbGain": 24,
+        "fhGain": 16,
+        "plan": {
+          "strategy": "simple_reference",
+          "tcGw": 19,
+          "bbGw": 20,
+          "fhGw": 28,
+          "wc1Gw": 10,
+          "wc2Gw": 20,
+          "rationale": [
+            "مرجعي بسيط: TC في أول جولة مزدوجة GW19",
+            "BB في ثاني جولة مزدوجة GW20",
+            "FH في أكبر جولة ناقصة GW28"
+          ]
+        }
+      },
+      "chipOpt": {
+        "totalChipGainPts": 24,
+        "tcGain": 4,
+        "bbGain": 4,
+        "fhGain": 16,
+        "plan": {
+          "strategy": "optimized_fixture",
+          "tcGw": 34,
+          "bbGw": 29,
+          "fhGw": 28,
+          "wc1Gw": 8,
+          "wc2Gw": 27,
+          "rationale": [
+            "محسّن: BB في أكبر جولة مزدوجة GW29 (12 فرق)",
+            "TC في ثاني أفضل جولة مزدوجة GW34 (6 فرق)",
+            "FH في أكبر جولة ناقصة GW28 (6 فرق غائبة)",
+            "WC2 قبل GW29 لتجهيز دكة كاملة"
+          ]
+        }
+      },
+      "policies": {
+        "official_xp": {
+          "key": "official_xp",
+          "label": "Official FPL xP (h=1)",
+          "totalSeasonPts": 1972,
+          "avgGwPts": 54.78,
+          "gwStdDev": 19.43,
+          "maxDrawdown": 87,
+          "totalHitsCost": 0,
+          "totalTransfers": 35,
+          "avgCaptainBonusPts": 7.36,
+          "regretVsHindsightXi": 103.33
+        },
+        "highest_ownership": {
+          "key": "highest_ownership",
+          "label": "Highest Ownership (Template)",
+          "totalSeasonPts": 2042,
+          "avgGwPts": 56.72,
+          "gwStdDev": 17.22,
+          "maxDrawdown": 91,
+          "totalHitsCost": 0,
+          "totalTransfers": 21,
+          "avgCaptainBonusPts": 6.83,
+          "regretVsHindsightXi": 101.39
+        },
+        "highest_form": {
+          "key": "highest_form",
+          "label": "Highest Form (Last 3 GW)",
+          "totalSeasonPts": 2030,
+          "avgGwPts": 56.39,
+          "gwStdDev": 18.16,
+          "maxDrawdown": 62,
+          "totalHitsCost": 0,
+          "totalTransfers": 33,
+          "avgCaptainBonusPts": 6.94,
+          "regretVsHindsightXi": 101.72
+        },
+        "base_h1": {
+          "key": "base_h1",
+          "label": "FPL EDGE Base (No Tactical, h=1)",
+          "totalSeasonPts": 2190,
+          "avgGwPts": 60.83,
+          "gwStdDev": 16.82,
+          "maxDrawdown": 18,
+          "totalHitsCost": 0,
+          "totalTransfers": 35,
+          "avgCaptainBonusPts": 7.56,
+          "regretVsHindsightXi": 97.28
+        },
+        "tactical_h1": {
+          "key": "tactical_h1",
+          "label": "FPL EDGE + Tactical (h=1)",
+          "totalSeasonPts": 2130,
+          "avgGwPts": 59.17,
+          "gwStdDev": 18.29,
+          "maxDrawdown": 40,
+          "totalHitsCost": 0,
+          "totalTransfers": 34,
+          "avgCaptainBonusPts": 8.14,
+          "regretVsHindsightXi": 98.94
+        },
+        "tactical_h2": {
+          "key": "tactical_h2",
+          "label": "FPL EDGE + Tactical (h=2)",
+          "totalSeasonPts": 2099,
+          "avgGwPts": 58.31,
+          "gwStdDev": 19.32,
+          "maxDrawdown": 34,
+          "totalHitsCost": 0,
+          "totalTransfers": 31,
+          "avgCaptainBonusPts": 9,
+          "regretVsHindsightXi": 99.81
+        },
+        "tactical_h3": {
+          "key": "tactical_h3",
+          "label": "FPL EDGE + Tactical (h=3)",
+          "totalSeasonPts": 2034,
+          "avgGwPts": 56.5,
+          "gwStdDev": 18.55,
+          "maxDrawdown": 64,
+          "totalHitsCost": 0,
+          "totalTransfers": 31,
+          "avgCaptainBonusPts": 8.19,
+          "regretVsHindsightXi": 101.61
+        },
+        "tactical_h5": {
+          "key": "tactical_h5",
+          "label": "FPL EDGE + Tactical (h=5)",
+          "totalSeasonPts": 2070,
+          "avgGwPts": 57.5,
+          "gwStdDev": 23.02,
+          "maxDrawdown": 82,
+          "totalHitsCost": 0,
+          "totalTransfers": 30,
+          "avgCaptainBonusPts": 7.78,
+          "regretVsHindsightXi": 100.61
+        },
+        "tactical_h3_erg": {
+          "key": "tactical_h3_erg",
+          "label": "Full Engine (Tactical + h=3 + ERG Cap)",
+          "totalSeasonPts": 2012,
+          "avgGwPts": 55.89,
+          "gwStdDev": 18.07,
+          "maxDrawdown": 65,
+          "totalHitsCost": 0,
+          "totalTransfers": 31,
+          "avgCaptainBonusPts": 7.58,
+          "regretVsHindsightXi": 102.22
+        }
+      }
+    },
+    {
+      "season": "2023-24",
+      "evaluatedGws": 37,
+      "minutesMaeV2": {
+        "b0_30": 7.256,
+        "b30_60": 34.869,
+        "b60p": 20.78,
+        "overall": 12.855
+      },
+      "minutesMaeNaive": {
+        "b0_30": 8.125,
+        "b30_60": 36.633,
+        "b60p": 17.489,
+        "overall": 12.966
+      },
+      "predMaeBase": 0.901,
+      "predMaeTactical": 0.893,
+      "predMaeOfficialXp": 1.13,
+      "captainBonusAvg": {
+        "erg": 5.892,
+        "highestOwnership": 6,
+        "highestOfficialXp": 5.703,
+        "highestForm": 5
+      },
+      "chipSimple": {
+        "totalChipGainPts": 34,
+        "tcGain": 4,
+        "bbGain": 10,
+        "fhGain": 20,
+        "plan": {
+          "strategy": "simple_reference",
+          "tcGw": 25,
+          "bbGw": 28,
+          "fhGw": 29,
+          "wc1Gw": 10,
+          "wc2Gw": 27,
+          "rationale": [
+            "مرجعي بسيط: TC في أول جولة مزدوجة GW25",
+            "BB في ثاني جولة مزدوجة GW28",
+            "FH في أكبر جولة ناقصة GW29"
+          ]
+        }
+      },
+      "chipOpt": {
+        "totalChipGainPts": 40,
+        "tcGain": 14,
+        "bbGain": 6,
+        "fhGain": 20,
+        "plan": {
+          "strategy": "optimized_fixture",
+          "tcGw": 37,
+          "bbGw": 34,
+          "fhGw": 29,
+          "wc1Gw": 8,
+          "wc2Gw": 33,
+          "rationale": [
+            "محسّن: BB في أكبر جولة مزدوجة GW34 (7 فرق)",
+            "TC في ثاني أفضل جولة مزدوجة GW37 (6 فرق)",
+            "FH في أكبر جولة ناقصة GW29 (12 فرق غائبة)",
+            "WC2 قبل GW34 لتجهيز دكة كاملة"
+          ]
+        }
+      },
+      "policies": {
+        "official_xp": {
+          "key": "official_xp",
+          "label": "Official FPL xP (h=1)",
+          "totalSeasonPts": 2041,
+          "avgGwPts": 55.16,
+          "gwStdDev": 20.84,
+          "maxDrawdown": 156,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 6.35,
+          "regretVsHindsightXi": 106.73
+        },
+        "highest_ownership": {
+          "key": "highest_ownership",
+          "label": "Highest Ownership (Template)",
+          "totalSeasonPts": 2077,
+          "avgGwPts": 56.14,
+          "gwStdDev": 17.83,
+          "maxDrawdown": 48,
+          "totalHitsCost": 0,
+          "totalTransfers": 34,
+          "avgCaptainBonusPts": 6.86,
+          "regretVsHindsightXi": 105.76
+        },
+        "highest_form": {
+          "key": "highest_form",
+          "label": "Highest Form (Last 3 GW)",
+          "totalSeasonPts": 1928,
+          "avgGwPts": 52.11,
+          "gwStdDev": 18.2,
+          "maxDrawdown": 170,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 5.27,
+          "regretVsHindsightXi": 109.78
+        },
+        "base_h1": {
+          "key": "base_h1",
+          "label": "FPL EDGE Base (No Tactical, h=1)",
+          "totalSeasonPts": 2031,
+          "avgGwPts": 54.89,
+          "gwStdDev": 18.72,
+          "maxDrawdown": 120,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 7.86,
+          "regretVsHindsightXi": 107
+        },
+        "tactical_h1": {
+          "key": "tactical_h1",
+          "label": "FPL EDGE + Tactical (h=1)",
+          "totalSeasonPts": 2077,
+          "avgGwPts": 56.14,
+          "gwStdDev": 17.63,
+          "maxDrawdown": 54,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 7.57,
+          "regretVsHindsightXi": 105.76
+        },
+        "tactical_h2": {
+          "key": "tactical_h2",
+          "label": "FPL EDGE + Tactical (h=2)",
+          "totalSeasonPts": 2169,
+          "avgGwPts": 58.62,
+          "gwStdDev": 19.97,
+          "maxDrawdown": 43,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 7.19,
+          "regretVsHindsightXi": 103.27
+        },
+        "tactical_h3": {
+          "key": "tactical_h3",
+          "label": "FPL EDGE + Tactical (h=3)",
+          "totalSeasonPts": 2128,
+          "avgGwPts": 57.51,
+          "gwStdDev": 18.18,
+          "maxDrawdown": 54,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 6.54,
+          "regretVsHindsightXi": 104.38
+        },
+        "tactical_h5": {
+          "key": "tactical_h5",
+          "label": "FPL EDGE + Tactical (h=5)",
+          "totalSeasonPts": 2201,
+          "avgGwPts": 59.49,
+          "gwStdDev": 21.82,
+          "maxDrawdown": 75,
+          "totalHitsCost": 0,
+          "totalTransfers": 35,
+          "avgCaptainBonusPts": 7.84,
+          "regretVsHindsightXi": 102.41
+        },
+        "tactical_h3_erg": {
+          "key": "tactical_h3_erg",
+          "label": "Full Engine (Tactical + h=3 + ERG Cap)",
+          "totalSeasonPts": 2123,
+          "avgGwPts": 57.38,
+          "gwStdDev": 18.26,
+          "maxDrawdown": 46,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 6.41,
+          "regretVsHindsightXi": 104.51
+        }
+      }
+    },
+    {
+      "season": "2024-25",
+      "evaluatedGws": 37,
+      "minutesMaeV2": {
+        "b0_30": 7.962,
+        "b30_60": 33.924,
+        "b60p": 19.873,
+        "overall": 13.638
+      },
+      "minutesMaeNaive": {
+        "b0_30": 8.759,
+        "b30_60": 34.111,
+        "b60p": 16.46,
+        "overall": 13.458
+      },
+      "predMaeBase": 0.933,
+      "predMaeTactical": 0.929,
+      "predMaeOfficialXp": 1.158,
+      "captainBonusAvg": {
+        "erg": 9.784,
+        "highestOwnership": 7.757,
+        "highestOfficialXp": 7.838,
+        "highestForm": 7.432
+      },
+      "chipSimple": {
+        "totalChipGainPts": 66,
+        "tcGain": 29,
+        "bbGain": 9,
+        "fhGain": 28,
+        "plan": {
+          "strategy": "simple_reference",
+          "tcGw": 24,
+          "bbGw": 25,
+          "fhGw": 29,
+          "wc1Gw": 10,
+          "wc2Gw": 24,
+          "rationale": [
+            "مرجعي بسيط: TC في أول جولة مزدوجة GW24",
+            "BB في ثاني جولة مزدوجة GW25",
+            "FH في أكبر جولة ناقصة GW29"
+          ]
+        }
+      },
+      "chipOpt": {
+        "totalChipGainPts": 65,
+        "tcGain": 27,
+        "bbGain": 10,
+        "fhGain": 28,
+        "plan": {
+          "strategy": "optimized_fixture",
+          "tcGw": 32,
+          "bbGw": 33,
+          "fhGw": 29,
+          "wc1Gw": 8,
+          "wc2Gw": 31,
+          "rationale": [
+            "محسّن: BB في أكبر جولة مزدوجة GW33 (4 فرق)",
+            "TC في ثاني أفضل جولة مزدوجة GW32 (2 فرق)",
+            "FH في أكبر جولة ناقصة GW29 (4 فرق غائبة)",
+            "WC2 قبل GW33 لتجهيز دكة كاملة"
+          ]
+        }
+      },
+      "policies": {
+        "official_xp": {
+          "key": "official_xp",
+          "label": "Official FPL xP (h=1)",
+          "totalSeasonPts": 2086,
+          "avgGwPts": 56.38,
+          "gwStdDev": 16.4,
+          "maxDrawdown": 33,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 8.78,
+          "regretVsHindsightXi": 99.46
+        },
+        "highest_ownership": {
+          "key": "highest_ownership",
+          "label": "Highest Ownership (Template)",
+          "totalSeasonPts": 1821,
+          "avgGwPts": 49.22,
+          "gwStdDev": 14.21,
+          "maxDrawdown": 214,
+          "totalHitsCost": 0,
+          "totalTransfers": 33,
+          "avgCaptainBonusPts": 4.97,
+          "regretVsHindsightXi": 106.62
+        },
+        "highest_form": {
+          "key": "highest_form",
+          "label": "Highest Form (Last 3 GW)",
+          "totalSeasonPts": 2114,
+          "avgGwPts": 57.14,
+          "gwStdDev": 14.38,
+          "maxDrawdown": 0,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 8.41,
+          "regretVsHindsightXi": 98.7
+        },
+        "base_h1": {
+          "key": "base_h1",
+          "label": "FPL EDGE Base (No Tactical, h=1)",
+          "totalSeasonPts": 2215,
+          "avgGwPts": 59.86,
+          "gwStdDev": 18.85,
+          "maxDrawdown": 0,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 9.76,
+          "regretVsHindsightXi": 95.97
+        },
+        "tactical_h1": {
+          "key": "tactical_h1",
+          "label": "FPL EDGE + Tactical (h=1)",
+          "totalSeasonPts": 2180,
+          "avgGwPts": 58.92,
+          "gwStdDev": 17.97,
+          "maxDrawdown": 0,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 8.73,
+          "regretVsHindsightXi": 96.92
+        },
+        "tactical_h2": {
+          "key": "tactical_h2",
+          "label": "FPL EDGE + Tactical (h=2)",
+          "totalSeasonPts": 2179,
+          "avgGwPts": 58.89,
+          "gwStdDev": 17.19,
+          "maxDrawdown": 0,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 9.14,
+          "regretVsHindsightXi": 96.95
+        },
+        "tactical_h3": {
+          "key": "tactical_h3",
+          "label": "FPL EDGE + Tactical (h=3)",
+          "totalSeasonPts": 2113,
+          "avgGwPts": 57.11,
+          "gwStdDev": 18.07,
+          "maxDrawdown": 0,
+          "totalHitsCost": 0,
+          "totalTransfers": 35,
+          "avgCaptainBonusPts": 9.14,
+          "regretVsHindsightXi": 98.73
+        },
+        "tactical_h5": {
+          "key": "tactical_h5",
+          "label": "FPL EDGE + Tactical (h=5)",
+          "totalSeasonPts": 2153,
+          "avgGwPts": 58.19,
+          "gwStdDev": 19.36,
+          "maxDrawdown": 20,
+          "totalHitsCost": 0,
+          "totalTransfers": 34,
+          "avgCaptainBonusPts": 9.14,
+          "regretVsHindsightXi": 97.65
+        },
+        "tactical_h3_erg": {
+          "key": "tactical_h3_erg",
+          "label": "Full Engine (Tactical + h=3 + ERG Cap)",
+          "totalSeasonPts": 2124,
+          "avgGwPts": 57.41,
+          "gwStdDev": 18.44,
+          "maxDrawdown": 8,
+          "totalHitsCost": 0,
+          "totalTransfers": 35,
+          "avgCaptainBonusPts": 9.43,
+          "regretVsHindsightXi": 98.43
+        }
+      }
+    },
+    {
+      "season": "2025-26",
+      "evaluatedGws": 37,
+      "minutesMaeV2": {
+        "b0_30": 6.95,
+        "b30_60": 33.677,
+        "b60p": 19.797,
+        "overall": 12.418
+      },
+      "minutesMaeNaive": {
+        "b0_30": 7.774,
+        "b30_60": 36.061,
+        "b60p": 16.338,
+        "overall": 12.561
+      },
+      "predMaeBase": 0.91,
+      "predMaeTactical": 0.909,
+      "predMaeOfficialXp": 1.17,
+      "captainBonusAvg": {
+        "erg": 5.973,
+        "highestOwnership": 4.757,
+        "highestOfficialXp": 1.351,
+        "highestForm": 4.811
+      },
+      "chipSimple": {
+        "totalChipGainPts": 34,
+        "tcGain": 7,
+        "bbGain": 4,
+        "fhGain": 23,
+        "plan": {
+          "strategy": "simple_reference",
+          "tcGw": 26,
+          "bbGw": 33,
+          "fhGw": 34,
+          "wc1Gw": 10,
+          "wc2Gw": 32,
+          "rationale": [
+            "مرجعي بسيط: TC في أول جولة مزدوجة GW26",
+            "BB في ثاني جولة مزدوجة GW33",
+            "FH في أكبر جولة ناقصة GW34"
+          ]
+        }
+      },
+      "chipOpt": {
+        "totalChipGainPts": 32,
+        "tcGain": 5,
+        "bbGain": 4,
+        "fhGain": 23,
+        "plan": {
+          "strategy": "optimized_fixture",
+          "tcGw": 36,
+          "bbGw": 33,
+          "fhGw": 34,
+          "wc1Gw": 8,
+          "wc2Gw": 32,
+          "rationale": [
+            "محسّن: BB في أكبر جولة مزدوجة GW33 (6 فرق)",
+            "TC في ثاني أفضل جولة مزدوجة GW36 (2 فرق)",
+            "FH في أكبر جولة ناقصة GW34 (6 فرق غائبة)",
+            "WC2 قبل GW33 لتجهيز دكة كاملة"
+          ]
+        }
+      },
+      "policies": {
+        "official_xp": {
+          "key": "official_xp",
+          "label": "Official FPL xP (h=1)",
+          "totalSeasonPts": 1792,
+          "avgGwPts": 48.43,
+          "gwStdDev": 15.67,
+          "maxDrawdown": 259,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 3.38,
+          "regretVsHindsightXi": 108.86
+        },
+        "highest_ownership": {
+          "key": "highest_ownership",
+          "label": "Highest Ownership (Template)",
+          "totalSeasonPts": 1779,
+          "avgGwPts": 48.08,
+          "gwStdDev": 16.71,
+          "maxDrawdown": 283,
+          "totalHitsCost": 0,
+          "totalTransfers": 32,
+          "avgCaptainBonusPts": 4.43,
+          "regretVsHindsightXi": 109.22
+        },
+        "highest_form": {
+          "key": "highest_form",
+          "label": "Highest Form (Last 3 GW)",
+          "totalSeasonPts": 1878,
+          "avgGwPts": 50.76,
+          "gwStdDev": 13.82,
+          "maxDrawdown": 165,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 4.7,
+          "regretVsHindsightXi": 106.54
+        },
+        "base_h1": {
+          "key": "base_h1",
+          "label": "FPL EDGE Base (No Tactical, h=1)",
+          "totalSeasonPts": 2018,
+          "avgGwPts": 54.54,
+          "gwStdDev": 17.24,
+          "maxDrawdown": 94,
+          "totalHitsCost": 0,
+          "totalTransfers": 36,
+          "avgCaptainBonusPts": 7.38,
+          "regretVsHindsightXi": 102.76
+        },
+        "tactical_h1": {
+          "key": "tactical_h1",
+          "label": "FPL EDGE + Tactical (h=1)",
+          "totalSeasonPts": 2122,
+          "avgGwPts": 57.35,
+          "gwStdDev": 13.61,
+          "maxDrawdown": 26,
+          "totalHitsCost": 0,
+          "totalTransfers": 35,
+          "avgCaptainBonusPts": 6.7,
+          "regretVsHindsightXi": 99.95
+        },
+        "tactical_h2": {
+          "key": "tactical_h2",
+          "label": "FPL EDGE + Tactical (h=2)",
+          "totalSeasonPts": 2050,
+          "avgGwPts": 55.41,
+          "gwStdDev": 14.85,
+          "maxDrawdown": 50,
+          "totalHitsCost": 0,
+          "totalTransfers": 34,
+          "avgCaptainBonusPts": 6.41,
+          "regretVsHindsightXi": 101.89
+        },
+        "tactical_h3": {
+          "key": "tactical_h3",
+          "label": "FPL EDGE + Tactical (h=3)",
+          "totalSeasonPts": 2119,
+          "avgGwPts": 57.27,
+          "gwStdDev": 13.79,
+          "maxDrawdown": 27,
+          "totalHitsCost": 0,
+          "totalTransfers": 35,
+          "avgCaptainBonusPts": 5.92,
+          "regretVsHindsightXi": 100.03
+        },
+        "tactical_h5": {
+          "key": "tactical_h5",
+          "label": "FPL EDGE + Tactical (h=5)",
+          "totalSeasonPts": 2094,
+          "avgGwPts": 56.59,
+          "gwStdDev": 13.61,
+          "maxDrawdown": 27,
+          "totalHitsCost": 0,
+          "totalTransfers": 34,
+          "avgCaptainBonusPts": 6.32,
+          "regretVsHindsightXi": 100.7
+        },
+        "tactical_h3_erg": {
+          "key": "tactical_h3_erg",
+          "label": "Full Engine (Tactical + h=3 + ERG Cap)",
+          "totalSeasonPts": 2117,
+          "avgGwPts": 57.22,
+          "gwStdDev": 13.76,
+          "maxDrawdown": 27,
+          "totalHitsCost": 0,
+          "totalTransfers": 35,
+          "avgCaptainBonusPts": 5.86,
+          "regretVsHindsightXi": 100.08
+        }
+      }
+    }
+  ],
+  "monteCarloSensitivity": {
+    "conservative": {
+      "label": "متحفّظ (إصابات وتدوير أعلى)",
+      "trials": 10000,
+      "seed": 20261215,
+      "currentPoints": 720,
+      "remainingGws": 22,
+      "mean": 1962.23,
+      "median": 1962.39,
+      "stdDev": 72.21,
+      "q05": 1843.47,
+      "q25": 1913.72,
+      "q50": 1962.39,
+      "q75": 2010.97,
+      "q95": 2079.55,
+      "avgMaxDrawdown": 64.98,
+      "assumptions": {
+        "label": "متحفّظ (إصابات وتدوير أعلى)",
+        "injuryProbPerGw": 0.045,
+        "rotationProbPerGw": 0.1,
+        "recoveryProbPerGw": 0.28,
+        "gwVarianceScale": 1.15,
+        "transferDriftGainPerGw": 0.15
+      },
+      "histogram": [
+        {
+          "bucket": "1600–1654",
+          "prob": 0.0001
+        },
+        {
+          "bucket": "1654–1708",
+          "prob": 0.0003
+        },
+        {
+          "bucket": "1708–1763",
+          "prob": 0.003
+        },
+        {
+          "bucket": "1763–1817",
+          "prob": 0.0199
+        },
+        {
+          "bucket": "1817–1871",
+          "prob": 0.0759
+        },
+        {
+          "bucket": "1871–1925",
+          "prob": 0.2031
+        },
+        {
+          "bucket": "1925–1979",
+          "prob": 0.2916
+        },
+        {
+          "bucket": "1979–2033",
+          "prob": 0.2428
+        },
+        {
+          "bucket": "2033–2088",
+          "prob": 0.1232
+        },
+        {
+          "bucket": "2088–2142",
+          "prob": 0.0325
+        },
+        {
+          "bucket": "2142–2196",
+          "prob": 0.0065
+        },
+        {
+          "bucket": "2196–2250",
+          "prob": 0.0011
+        }
+      ],
+      "rankProbabilitiesAvailable": false,
+      "rankUnavailableReason": "لا يتوفر توزيع تاريخي موثّق لنقاط جميع المديرين (11M+ overall-rank histogram) في بيانات vaastav/FPL-Core-Insights؛ لذا تُعرض توزيعات النقاط فقط بدون اختلاق احتمالات ترتيب."
+    },
+    "baseline": {
+      "label": "أساسي (افتراضات متوازنة)",
+      "trials": 10000,
+      "seed": 20261215,
+      "currentPoints": 720,
+      "remainingGws": 22,
+      "mean": 1986.96,
+      "median": 1986.73,
+      "stdDev": 62.33,
+      "q05": 1882.81,
+      "q25": 1945.92,
+      "q50": 1986.73,
+      "q75": 2028.75,
+      "q95": 2088.86,
+      "avgMaxDrawdown": 45.52,
+      "assumptions": {
+        "label": "أساسي (افتراضات متوازنة)",
+        "injuryProbPerGw": 0.03,
+        "rotationProbPerGw": 0.06,
+        "recoveryProbPerGw": 0.35,
+        "gwVarianceScale": 1,
+        "transferDriftGainPerGw": 0.35
+      },
+      "histogram": [
+        {
+          "bucket": "1750–1788",
+          "prob": 0.0004
+        },
+        {
+          "bucket": "1788–1825",
+          "prob": 0.0034
+        },
+        {
+          "bucket": "1825–1863",
+          "prob": 0.0207
+        },
+        {
+          "bucket": "1863–1900",
+          "prob": 0.0588
+        },
+        {
+          "bucket": "1900–1938",
+          "prob": 0.1263
+        },
+        {
+          "bucket": "1938–1975",
+          "prob": 0.2141
+        },
+        {
+          "bucket": "1975–2013",
+          "prob": 0.2389
+        },
+        {
+          "bucket": "2013–2050",
+          "prob": 0.182
+        },
+        {
+          "bucket": "2050–2088",
+          "prob": 0.1027
+        },
+        {
+          "bucket": "2088–2125",
+          "prob": 0.0382
+        },
+        {
+          "bucket": "2125–2163",
+          "prob": 0.0118
+        },
+        {
+          "bucket": "2163–2200",
+          "prob": 0.0027
+        }
+      ],
+      "rankProbabilitiesAvailable": false,
+      "rankUnavailableReason": "لا يتوفر توزيع تاريخي موثّق لنقاط جميع المديرين (11M+ overall-rank histogram) في بيانات vaastav/FPL-Core-Insights؛ لذا تُعرض توزيعات النقاط فقط بدون اختلاق احتمالات ترتيب."
+    },
+    "aggressive": {
+      "label": "هجومي (إصابات أقل + انتقالات نشطة)",
+      "trials": 10000,
+      "seed": 20261215,
+      "currentPoints": 720,
+      "remainingGws": 22,
+      "mean": 2004.86,
+      "median": 2004.9,
+      "stdDev": 56.26,
+      "q05": 1913.64,
+      "q25": 1966.25,
+      "q50": 2004.9,
+      "q75": 2043.48,
+      "q95": 2097.26,
+      "avgMaxDrawdown": 33.16,
+      "assumptions": {
+        "label": "هجومي (إصابات أقل + انتقالات نشطة)",
+        "injuryProbPerGw": 0.02,
+        "rotationProbPerGw": 0.04,
+        "recoveryProbPerGw": 0.42,
+        "gwVarianceScale": 0.9,
+        "transferDriftGainPerGw": 0.65
+      },
+      "histogram": [
+        {
+          "bucket": "1800–1838",
+          "prob": 0.0012
+        },
+        {
+          "bucket": "1838–1875",
+          "prob": 0.0084
+        },
+        {
+          "bucket": "1875–1913",
+          "prob": 0.0383
+        },
+        {
+          "bucket": "1913–1950",
+          "prob": 0.1193
+        },
+        {
+          "bucket": "1950–1988",
+          "prob": 0.2132
+        },
+        {
+          "bucket": "1988–2025",
+          "prob": 0.2598
+        },
+        {
+          "bucket": "2025–2063",
+          "prob": 0.2063
+        },
+        {
+          "bucket": "2063–2100",
+          "prob": 0.1086
+        },
+        {
+          "bucket": "2100–2138",
+          "prob": 0.0364
+        },
+        {
+          "bucket": "2138–2175",
+          "prob": 0.0072
+        },
+        {
+          "bucket": "2175–2213",
+          "prob": 0.0012
+        },
+        {
+          "bucket": "2213–2250",
+          "prob": 0.0001
+        }
+      ],
+      "rankProbabilitiesAvailable": false,
+      "rankUnavailableReason": "لا يتوفر توزيع تاريخي موثّق لنقاط جميع المديرين (11M+ overall-rank histogram) في بيانات vaastav/FPL-Core-Insights؛ لذا تُعرض توزيعات النقاط فقط بدون اختلاق احتمالات ترتيب."
+    }
+  }
+}

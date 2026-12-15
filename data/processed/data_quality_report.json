@@ -1,0 +1,235 @@
+{
+  "canonicalTeams": 36,
+  "totalMatches": 4710,
+  "qualityBySeason": [
+    {
+      "season": "2014-15",
+      "split": "warmup",
+      "matches": 380,
+      "expectedMatches": 380,
+      "duplicates": 0,
+      "crossSourceVerified": 380,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": []
+    },
+    {
+      "season": "2015-16",
+      "split": "warmup",
+      "matches": 380,
+      "expectedMatches": 380,
+      "duplicates": 0,
+      "crossSourceVerified": 380,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": [
+        "BOU",
+        "NOR",
+        "WAT"
+      ]
+    },
+    {
+      "season": "2016-17",
+      "split": "dev",
+      "matches": 380,
+      "expectedMatches": 380,
+      "duplicates": 0,
+      "crossSourceVerified": 380,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": [
+        "BUR",
+        "HUL",
+        "MID"
+      ]
+    },
+    {
+      "season": "2017-18",
+      "split": "dev",
+      "matches": 380,
+      "expectedMatches": 380,
+      "duplicates": 0,
+      "crossSourceVerified": 380,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": [
+        "BHA",
+        "HUD",
+        "NEW"
+      ]
+    },
+    {
+      "season": "2018-19",
+      "split": "dev",
+      "matches": 380,
+      "expectedMatches": 380,
+      "duplicates": 0,
+      "crossSourceVerified": 380,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": [
+        "CAR",
+        "FUL",
+        "WOL"
+      ]
+    },
+    {
+      "season": "2019-20",
+      "split": "dev",
+      "matches": 380,
+      "expectedMatches": 380,
+      "duplicates": 0,
+      "crossSourceVerified": 380,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": [
+        "AVL",
+        "NOR",
+        "SHU"
+      ]
+    },
+    {
+      "season": "2020-21",
+      "split": "dev",
+      "matches": 380,
+      "expectedMatches": 380,
+      "duplicates": 0,
+      "crossSourceVerified": 380,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": [
+        "FUL",
+        "LEE",
+        "WBA"
+      ]
+    },
+    {
+      "season": "2021-22",
+      "split": "dev",
+      "matches": 380,
+      "expectedMatches": 380,
+      "duplicates": 0,
+      "crossSourceVerified": 380,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": [
+        "BRE",
+        "NOR",
+        "WAT"
+      ]
+    },
+    {
+      "season": "2022-23",
+      "split": "dev",
+      "matches": 380,
+      "expectedMatches": 380,
+      "duplicates": 0,
+      "crossSourceVerified": 380,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": [
+        "BOU",
+        "FUL",
+        "NFO"
+      ]
+    },
+    {
+      "season": "2023-24",
+      "split": "dev",
+      "matches": 380,
+      "expectedMatches": 380,
+      "duplicates": 0,
+      "crossSourceVerified": 380,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": [
+        "BUR",
+        "LUT",
+        "SHU"
+      ]
+    },
+    {
+      "season": "2024-25",
+      "split": "sealed",
+      "matches": 380,
+      "expectedMatches": 380,
+      "duplicates": 0,
+      "crossSourceVerified": 380,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": [
+        "IPS",
+        "LEI",
+        "SOU"
+      ]
+    },
+    {
+      "season": "2025-26",
+      "split": "sealed",
+      "matches": 380,
+      "expectedMatches": 380,
+      "duplicates": 0,
+      "crossSourceVerified": 353,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": [
+        "BUR",
+        "LEE",
+        "SUN"
+      ]
+    },
+    {
+      "season": "2026-27",
+      "split": "live",
+      "matches": 150,
+      "expectedMatches": null,
+      "duplicates": 0,
+      "crossSourceVerified": 0,
+      "crossSourceConflicts": 0,
+      "shotsPct": 100,
+      "closingOddsPct": 100,
+      "preClosingOddsPct": 100,
+      "promotedTeams": [
+        "COV",
+        "HUL",
+        "IPS"
+      ]
+    }
+  ],
+  "anomalies": [
+    {
+      "season": "2019-20",
+      "type": "calendar_gap",
+      "detail": "100-day gap between 2020-03-09 and 2020-06-17"
+    },
+    {
+      "season": "2022-23",
+      "type": "calendar_gap",
+      "detail": "43-day gap between 2022-11-13 and 2022-12-26"
+    }
+  ]
+}

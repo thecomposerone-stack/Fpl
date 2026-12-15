@@ -66,6 +66,7 @@ import {
 } from './components/ResearchAndOptimizerViews';
 import { BreakoutEngineView } from './components/BreakoutEngineView';
 import { BacktestView } from './components/BacktestView';
+import { SeasonDecisionView } from './components/SeasonDecisionView';
 import { DataHealthView } from './components/DataHealthView';
 import { PlayerModal } from './components/PlayerModal';
 import { AuthAccountModal } from './components/AuthAccountModal';
@@ -1092,6 +1093,7 @@ export default function App() {
     { id: 'players', label: 'اللاعبون', icon: <Search size={15} /> },
     { id: 'optimizer', label: 'المُحسِّن', icon: <Wand2 size={15} /> },
     { id: 'breakout', label: 'الاختراق', icon: <Flame size={15} /> },
+    { id: 'season', label: 'قرار الموسم', icon: <Sparkles size={15} /> },
     { id: 'analytics', label: 'التحليلات والمصادر', icon: <BarChart3 size={15} /> },
   ];
 
@@ -1444,6 +1446,8 @@ export default function App() {
             }}
           />
         )}
+
+        {activeTab === 'season' && <SeasonDecisionView />}
 
         {activeTab === 'analytics' && (
           <AnalyticsView

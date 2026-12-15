@@ -1,0 +1,2729 @@
+{
+  "schemaVersion": "1.0.0",
+  "seed": 20261215,
+  "bootstrapIterations": 1500,
+  "devSeasons": [
+    "2016-17",
+    "2017-18",
+    "2018-19",
+    "2019-20",
+    "2020-21",
+    "2021-22",
+    "2022-23",
+    "2023-24"
+  ],
+  "sealedSeasonsUntouched": [
+    "2024-25",
+    "2025-26",
+    "2026-27"
+  ],
+  "overall": {
+    "home_base_rate": {
+      "matches": 3040,
+      "rps": {
+        "mean": 0.23305,
+        "ciLow": 0.23045,
+        "ciHigh": 0.23571,
+        "n": 3040,
+        "iterations": 1500
+      },
+      "logLoss": {
+        "mean": 1.06058,
+        "ciLow": 1.05167,
+        "ciHigh": 1.06918,
+        "n": 3040,
+        "iterations": 1500
+      },
+      "brier": {
+        "mean": 0.64122,
+        "ciLow": 0.63483,
+        "ciHigh": 0.64734,
+        "n": 3040,
+        "iterations": 1500
+      },
+      "ece": 0.0084,
+      "maeGoalDiff": 1.5165,
+      "calibrationCurve": [
+        {
+          "bin": "20-30%",
+          "avgProb": 0.2517,
+          "avgActual": 0.2413,
+          "count": 3660
+        },
+        {
+          "bin": "30-40%",
+          "avgProb": 0.3114,
+          "avgActual": 0.3215,
+          "count": 2420
+        },
+        {
+          "bin": "40-50%",
+          "avgProb": 0.4491,
+          "avgActual": 0.4536,
+          "count": 3040
+        }
+      ]
+    },
+    "elo": {
+      "matches": 3040,
+      "rps": {
+        "mean": 0.19885,
+        "ciLow": 0.19372,
+        "ciHigh": 0.20399,
+        "n": 3040,
+        "iterations": 1500
+      },
+      "logLoss": {
+        "mean": 0.96333,
+        "ciLow": 0.94604,
+        "ciHigh": 0.98063,
+        "n": 3040,
+        "iterations": 1500
+      },
+      "brier": {
+        "mean": 0.57076,
+        "ciLow": 0.5588,
+        "ciHigh": 0.58328,
+        "n": 3040,
+        "iterations": 1500
+      },
+      "ece": 0.00825,
+      "maeGoalDiff": 1.3433,
+      "calibrationCurve": [
+        {
+          "bin": "0-10%",
+          "avgProb": 0.07,
+          "avgActual": 0.0901,
+          "count": 344
+        },
+        {
+          "bin": "10-20%",
+          "avgProb": 0.1536,
+          "avgActual": 0.1465,
+          "count": 1509
+        },
+        {
+          "bin": "20-30%",
+          "avgProb": 0.2581,
+          "avgActual": 0.2539,
+          "count": 3596
+        },
+        {
+          "bin": "30-40%",
+          "avgProb": 0.3502,
+          "avgActual": 0.3495,
+          "count": 1093
+        },
+        {
+          "bin": "40-50%",
+          "avgProb": 0.4504,
+          "avgActual": 0.4726,
+          "count": 931
+        },
+        {
+          "bin": "50-60%",
+          "avgProb": 0.5457,
+          "avgActual": 0.5355,
+          "count": 691
+        },
+        {
+          "bin": "60-70%",
+          "avgProb": 0.6485,
+          "avgActual": 0.666,
+          "count": 497
+        },
+        {
+          "bin": "70-80%",
+          "avgProb": 0.7454,
+          "avgActual": 0.7333,
+          "count": 315
+        },
+        {
+          "bin": "80-90%",
+          "avgProb": 0.8312,
+          "avgActual": 0.8403,
+          "count": 144
+        }
+      ]
+    },
+    "simple_dixon_coles": {
+      "matches": 3040,
+      "rps": {
+        "mean": 0.19762,
+        "ciLow": 0.19271,
+        "ciHigh": 0.20214,
+        "n": 3040,
+        "iterations": 1500
+      },
+      "logLoss": {
+        "mean": 0.95955,
+        "ciLow": 0.94317,
+        "ciHigh": 0.9766,
+        "n": 3040,
+        "iterations": 1500
+      },
+      "brier": {
+        "mean": 0.56825,
+        "ciLow": 0.55707,
+        "ciHigh": 0.57929,
+        "n": 3040,
+        "iterations": 1500
+      },
+      "ece": 0.01422,
+      "maeGoalDiff": 1.3315,
+      "calibrationCurve": [
+        {
+          "bin": "0-10%",
+          "avgProb": 0.0714,
+          "avgActual": 0.0819,
+          "count": 354
+        },
+        {
+          "bin": "10-20%",
+          "avgProb": 0.1576,
+          "avgActual": 0.1396,
+          "count": 1268
+        },
+        {
+          "bin": "20-30%",
+          "avgProb": 0.2551,
+          "avgActual": 0.2428,
+          "count": 3423
+        },
+        {
+          "bin": "30-40%",
+          "avgProb": 0.3413,
+          "avgActual": 0.3442,
+          "count": 1534
+        },
+        {
+          "bin": "40-50%",
+          "avgProb": 0.4484,
+          "avgActual": 0.4671,
+          "count": 1017
+        },
+        {
+          "bin": "50-60%",
+          "avgProb": 0.545,
+          "avgActual": 0.5467,
+          "count": 675
+        },
+        {
+          "bin": "60-70%",
+          "avgProb": 0.6456,
+          "avgActual": 0.6996,
+          "count": 476
+        },
+        {
+          "bin": "70-80%",
+          "avgProb": 0.7432,
+          "avgActual": 0.7729,
+          "count": 273
+        },
+        {
+          "bin": "80-90%",
+          "avgProb": 0.8379,
+          "avgActual": 0.8632,
+          "count": 95
+        },
+        {
+          "bin": "90-100%",
+          "avgProb": 0.9212,
+          "avgActual": 1,
+          "count": 5
+        }
+      ]
+    },
+    "closing_odds_ref": {
+      "matches": 3040,
+      "rps": {
+        "mean": 0.19088,
+        "ciLow": 0.18591,
+        "ciHigh": 0.19579,
+        "n": 3040,
+        "iterations": 1500
+      },
+      "logLoss": {
+        "mean": 0.93817,
+        "ciLow": 0.91998,
+        "ciHigh": 0.95659,
+        "n": 3040,
+        "iterations": 1500
+      },
+      "brier": {
+        "mean": 0.5535,
+        "ciLow": 0.54135,
+        "ciHigh": 0.5667,
+        "n": 3040,
+        "iterations": 1500
+      },
+      "ece": 0.01193,
+      "maeGoalDiff": 1.2961,
+      "calibrationCurve": [
+        {
+          "bin": "0-10%",
+          "avgProb": 0.0715,
+          "avgActual": 0.0572,
+          "count": 507
+        },
+        {
+          "bin": "10-20%",
+          "avgProb": 0.1556,
+          "avgActual": 0.1591,
+          "count": 1571
+        },
+        {
+          "bin": "20-30%",
+          "avgProb": 0.2575,
+          "avgActual": 0.2457,
+          "count": 3114
+        },
+        {
+          "bin": "30-40%",
+          "avgProb": 0.3404,
+          "avgActual": 0.3372,
+          "count": 1364
+        },
+        {
+          "bin": "40-50%",
+          "avgProb": 0.4462,
+          "avgActual": 0.4434,
+          "count": 866
+        },
+        {
+          "bin": "50-60%",
+          "avgProb": 0.5511,
+          "avgActual": 0.5855,
+          "count": 678
+        },
+        {
+          "bin": "60-70%",
+          "avgProb": 0.6457,
+          "avgActual": 0.6871,
+          "count": 457
+        },
+        {
+          "bin": "70-80%",
+          "avgProb": 0.7475,
+          "avgActual": 0.7382,
+          "count": 382
+        },
+        {
+          "bin": "80-90%",
+          "avgProb": 0.8384,
+          "avgActual": 0.8713,
+          "count": 171
+        },
+        {
+          "bin": "90-100%",
+          "avgProb": 0.9077,
+          "avgActual": 1,
+          "count": 10
+        }
+      ]
+    }
+  },
+  "bySeason": {
+    "home_base_rate": {
+      "2016-17": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.22876,
+          "ciLow": 0.22141,
+          "ciHigh": 0.23601,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 1.04713,
+          "ciLow": 1.02437,
+          "ciHigh": 1.07049,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.63109,
+          "ciLow": 0.61466,
+          "ciHigh": 0.64782,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.03422,
+        "maeGoalDiff": 1.5107,
+        "calibrationCurve": [
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2669,
+            "avgActual": 0.242,
+            "count": 500
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.304,
+            "avgActual": 0.2769,
+            "count": 260
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4408,
+            "avgActual": 0.4921,
+            "count": 380
+          }
+        ]
+      },
+      "2017-18": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.22593,
+          "ciLow": 0.21791,
+          "ciHigh": 0.23357,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 1.06738,
+          "ciLow": 1.04188,
+          "ciHigh": 1.09309,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.64478,
+          "ciLow": 0.62705,
+          "ciHigh": 0.66293,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.01231,
+        "maeGoalDiff": 1.4575,
+        "calibrationCurve": [
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2717,
+            "avgActual": 0.28,
+            "count": 700
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3003,
+            "avgActual": 0.1833,
+            "count": 60
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4522,
+            "avgActual": 0.4553,
+            "count": 380
+          }
+        ]
+      },
+      "2018-19": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.23746,
+          "ciLow": 0.22903,
+          "ciHigh": 0.24548,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 1.04409,
+          "ciLow": 1.01889,
+          "ciHigh": 1.06933,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.63036,
+          "ciLow": 0.61279,
+          "ciHigh": 0.64773,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02283,
+        "maeGoalDiff": 1.5487,
+        "calibrationCurve": [
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2625,
+            "avgActual": 0.2393,
+            "count": 560
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3015,
+            "avgActual": 0.325,
+            "count": 200
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4544,
+            "avgActual": 0.4763,
+            "count": 380
+          }
+        ]
+      },
+      "2019-20": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.23003,
+          "ciLow": 0.22208,
+          "ciHigh": 0.23781,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 1.06488,
+          "ciLow": 1.03792,
+          "ciHigh": 1.09059,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.64363,
+          "ciLow": 0.62355,
+          "ciHigh": 0.66266,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.0025,
+        "maeGoalDiff": 1.4802,
+        "calibrationCurve": [
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2401,
+            "avgActual": 0.2421,
+            "count": 380
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3035,
+            "avgActual": 0.3053,
+            "count": 380
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4564,
+            "avgActual": 0.4526,
+            "count": 380
+          }
+        ]
+      },
+      "2020-21": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.24486,
+          "ciLow": 0.23681,
+          "ciHigh": 0.25266,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 1.08615,
+          "ciLow": 1.06192,
+          "ciHigh": 1.11103,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.66092,
+          "ciLow": 0.64382,
+          "ciHigh": 0.67719,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.06131,
+        "maeGoalDiff": 1.5039,
+        "calibrationCurve": [
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2386,
+            "avgActual": 0.2184,
+            "count": 380
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3107,
+            "avgActual": 0.4026,
+            "count": 380
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4507,
+            "avgActual": 0.3789,
+            "count": 380
+          }
+        ]
+      },
+      "2021-22": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.23502,
+          "ciLow": 0.22796,
+          "ciHigh": 0.24239,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 1.06996,
+          "ciLow": 1.04515,
+          "ciHigh": 1.09585,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.64808,
+          "ciLow": 0.63082,
+          "ciHigh": 0.66564,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.01384,
+        "maeGoalDiff": 1.5556,
+        "calibrationCurve": [
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2374,
+            "avgActual": 0.2316,
+            "count": 380
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3187,
+            "avgActual": 0.3395,
+            "count": 380
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4439,
+            "avgActual": 0.4289,
+            "count": 380
+          }
+        ]
+      },
+      "2022-23": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.22849,
+          "ciLow": 0.22145,
+          "ciHigh": 0.23582,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 1.0506,
+          "ciLow": 1.02549,
+          "ciHigh": 1.0779,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.6336,
+          "ciLow": 0.61598,
+          "ciHigh": 0.65129,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02581,
+        "maeGoalDiff": 1.4675,
+        "calibrationCurve": [
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2361,
+            "avgActual": 0.2289,
+            "count": 380
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3184,
+            "avgActual": 0.2868,
+            "count": 380
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4455,
+            "avgActual": 0.4842,
+            "count": 380
+          }
+        ]
+      },
+      "2023-24": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.23384,
+          "ciLow": 0.22678,
+          "ciHigh": 0.24138,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 1.0544,
+          "ciLow": 1.03016,
+          "ciHigh": 1.07966,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.63731,
+          "ciLow": 0.61882,
+          "ciHigh": 0.65514,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.01204,
+        "maeGoalDiff": 1.6081,
+        "calibrationCurve": [
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2339,
+            "avgActual": 0.2158,
+            "count": 380
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3174,
+            "avgActual": 0.3237,
+            "count": 380
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4487,
+            "avgActual": 0.4605,
+            "count": 380
+          }
+        ]
+      }
+    },
+    "elo": {
+      "2016-17": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.19131,
+          "ciLow": 0.17938,
+          "ciHigh": 0.20539,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.93972,
+          "ciLow": 0.89369,
+          "ciHigh": 0.98721,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.55403,
+          "ciLow": 0.52282,
+          "ciHigh": 0.58824,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.03805,
+        "maeGoalDiff": 1.3356,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0767,
+            "avgActual": 0.0909,
+            "count": 33
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1548,
+            "avgActual": 0.1018,
+            "count": 167
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2586,
+            "avgActual": 0.2427,
+            "count": 478
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3506,
+            "avgActual": 0.3217,
+            "count": 143
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4504,
+            "avgActual": 0.5197,
+            "count": 127
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.544,
+            "avgActual": 0.6163,
+            "count": 86
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6481,
+            "avgActual": 0.7167,
+            "count": 60
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7401,
+            "avgActual": 0.8,
+            "count": 35
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8256,
+            "avgActual": 0.7273,
+            "count": 11
+          }
+        ]
+      },
+      "2017-18": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.19093,
+          "ciLow": 0.17752,
+          "ciHigh": 0.20605,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.9646,
+          "ciLow": 0.91198,
+          "ciHigh": 1.01631,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.57239,
+          "ciLow": 0.53502,
+          "ciHigh": 0.60892,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.01788,
+        "maeGoalDiff": 1.2872,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0713,
+            "avgActual": 0.0656,
+            "count": 61
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1518,
+            "avgActual": 0.1602,
+            "count": 181
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2594,
+            "avgActual": 0.2705,
+            "count": 451
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3513,
+            "avgActual": 0.322,
+            "count": 118
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4521,
+            "avgActual": 0.4634,
+            "count": 123
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5421,
+            "avgActual": 0.5062,
+            "count": 81
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6435,
+            "avgActual": 0.6731,
+            "count": 52
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7546,
+            "avgActual": 0.6863,
+            "count": 51
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8304,
+            "avgActual": 0.8636,
+            "count": 22
+          }
+        ]
+      },
+      "2018-19": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.19162,
+          "ciLow": 0.17732,
+          "ciHigh": 0.20666,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.91241,
+          "ciLow": 0.86116,
+          "ciHigh": 0.9658,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.5345,
+          "ciLow": 0.49983,
+          "ciHigh": 0.5719,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02508,
+        "maeGoalDiff": 1.3119,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0683,
+            "avgActual": 0.082,
+            "count": 61
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1502,
+            "avgActual": 0.119,
+            "count": 210
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2581,
+            "avgActual": 0.25,
+            "count": 424
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3491,
+            "avgActual": 0.3545,
+            "count": 110
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4501,
+            "avgActual": 0.4872,
+            "count": 117
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5472,
+            "avgActual": 0.4938,
+            "count": 81
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6562,
+            "avgActual": 0.7119,
+            "count": 59
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7485,
+            "avgActual": 0.7917,
+            "count": 48
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8275,
+            "avgActual": 0.9333,
+            "count": 30
+          }
+        ]
+      },
+      "2019-20": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.20128,
+          "ciLow": 0.18689,
+          "ciHigh": 0.21611,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.97909,
+          "ciLow": 0.92997,
+          "ciHigh": 1.03154,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.58252,
+          "ciLow": 0.54821,
+          "ciHigh": 0.61693,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.01398,
+        "maeGoalDiff": 1.3299,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0623,
+            "avgActual": 0.0513,
+            "count": 39
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1528,
+            "avgActual": 0.16,
+            "count": 175
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2575,
+            "avgActual": 0.2696,
+            "count": 460
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3507,
+            "avgActual": 0.3245,
+            "count": 151
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4534,
+            "avgActual": 0.453,
+            "count": 117
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5454,
+            "avgActual": 0.5412,
+            "count": 85
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.648,
+            "avgActual": 0.5968,
+            "count": 62
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7466,
+            "avgActual": 0.75,
+            "count": 32
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8406,
+            "avgActual": 0.8947,
+            "count": 19
+          }
+        ]
+      },
+      "2020-21": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.2246,
+          "ciLow": 0.20915,
+          "ciHigh": 0.24103,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 1.03896,
+          "ciLow": 0.99021,
+          "ciHigh": 1.09332,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.61918,
+          "ciLow": 0.58442,
+          "ciHigh": 0.65517,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02445,
+        "maeGoalDiff": 1.3726,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0774,
+            "avgActual": 0.2353,
+            "count": 34
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1578,
+            "avgActual": 0.1803,
+            "count": 183
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2579,
+            "avgActual": 0.2633,
+            "count": 452
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3519,
+            "avgActual": 0.3642,
+            "count": 162
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4514,
+            "avgActual": 0.4245,
+            "count": 106
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5475,
+            "avgActual": 0.4948,
+            "count": 97
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6487,
+            "avgActual": 0.6333,
+            "count": 60
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7458,
+            "avgActual": 0.7297,
+            "count": 37
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8289,
+            "avgActual": 0.3333,
+            "count": 9
+          }
+        ]
+      },
+      "2021-22": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.19855,
+          "ciLow": 0.18455,
+          "ciHigh": 0.2125,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.96535,
+          "ciLow": 0.91648,
+          "ciHigh": 1.01798,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.57356,
+          "ciLow": 0.54088,
+          "ciHigh": 0.60823,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02483,
+        "maeGoalDiff": 1.3716,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0699,
+            "avgActual": 0.075,
+            "count": 40
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1534,
+            "avgActual": 0.1692,
+            "count": 201
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.26,
+            "avgActual": 0.2454,
+            "count": 436
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3496,
+            "avgActual": 0.3662,
+            "count": 142
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4478,
+            "avgActual": 0.5,
+            "count": 122
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.551,
+            "avgActual": 0.5135,
+            "count": 74
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6454,
+            "avgActual": 0.6094,
+            "count": 64
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.738,
+            "avgActual": 0.6744,
+            "count": 43
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8309,
+            "avgActual": 0.9444,
+            "count": 18
+          }
+        ]
+      },
+      "2022-23": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.19975,
+          "ciLow": 0.18596,
+          "ciHigh": 0.21364,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.9688,
+          "ciLow": 0.9207,
+          "ciHigh": 1.01847,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.57641,
+          "ciLow": 0.54202,
+          "ciHigh": 0.61072,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02335,
+        "maeGoalDiff": 1.3347,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0718,
+            "avgActual": 0.1282,
+            "count": 39
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1551,
+            "avgActual": 0.125,
+            "count": 184
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2567,
+            "avgActual": 0.2505,
+            "count": 455
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3471,
+            "avgActual": 0.3926,
+            "count": 135
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4492,
+            "avgActual": 0.431,
+            "count": 116
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5419,
+            "avgActual": 0.5833,
+            "count": 96
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6516,
+            "avgActual": 0.6667,
+            "count": 66
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7451,
+            "avgActual": 0.6667,
+            "count": 33
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8299,
+            "avgActual": 0.8125,
+            "count": 16
+          }
+        ]
+      },
+      "2023-24": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.19272,
+          "ciLow": 0.17887,
+          "ciHigh": 0.2071,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.93775,
+          "ciLow": 0.88622,
+          "ciHigh": 0.98856,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.55349,
+          "ciLow": 0.51745,
+          "ciHigh": 0.58771,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02025,
+        "maeGoalDiff": 1.4031,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0642,
+            "avgActual": 0.027,
+            "count": 37
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1535,
+            "avgActual": 0.1538,
+            "count": 208
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2569,
+            "avgActual": 0.2386,
+            "count": 440
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.351,
+            "avgActual": 0.3485,
+            "count": 132
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4484,
+            "avgActual": 0.4951,
+            "count": 103
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5471,
+            "avgActual": 0.5275,
+            "count": 91
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6463,
+            "avgActual": 0.7162,
+            "count": 74
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7406,
+            "avgActual": 0.7778,
+            "count": 36
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8343,
+            "avgActual": 0.8421,
+            "count": 19
+          }
+        ]
+      }
+    },
+    "simple_dixon_coles": {
+      "2016-17": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.193,
+          "ciLow": 0.18181,
+          "ciHigh": 0.20484,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.94318,
+          "ciLow": 0.902,
+          "ciHigh": 0.98584,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.55805,
+          "ciLow": 0.52893,
+          "ciHigh": 0.58789,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.05034,
+        "maeGoalDiff": 1.3209,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.082,
+            "avgActual": 0.1154,
+            "count": 26
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1594,
+            "avgActual": 0.1037,
+            "count": 135
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2572,
+            "avgActual": 0.2116,
+            "count": 449
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3422,
+            "avgActual": 0.3391,
+            "count": 230
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4482,
+            "avgActual": 0.5433,
+            "count": 127
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5436,
+            "avgActual": 0.6444,
+            "count": 90
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6417,
+            "avgActual": 0.7358,
+            "count": 53
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7412,
+            "avgActual": 0.7931,
+            "count": 29
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8221,
+            "avgActual": 1,
+            "count": 1
+          }
+        ]
+      },
+      "2017-18": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.19009,
+          "ciLow": 0.1768,
+          "ciHigh": 0.2033,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.95859,
+          "ciLow": 0.9116,
+          "ciHigh": 1.00752,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.56937,
+          "ciLow": 0.53655,
+          "ciHigh": 0.60351,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.0186,
+        "maeGoalDiff": 1.2703,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0738,
+            "avgActual": 0.0714,
+            "count": 56
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1587,
+            "avgActual": 0.1386,
+            "count": 166
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2547,
+            "avgActual": 0.2692,
+            "count": 390
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.339,
+            "avgActual": 0.3241,
+            "count": 216
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4504,
+            "avgActual": 0.45,
+            "count": 120
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.548,
+            "avgActual": 0.5,
+            "count": 80
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6408,
+            "avgActual": 0.6731,
+            "count": 52
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7459,
+            "avgActual": 0.7959,
+            "count": 49
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8353,
+            "avgActual": 0.9091,
+            "count": 11
+          }
+        ]
+      },
+      "2018-19": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.18635,
+          "ciLow": 0.17289,
+          "ciHigh": 0.20093,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.896,
+          "ciLow": 0.84657,
+          "ciHigh": 0.94696,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.52334,
+          "ciLow": 0.48874,
+          "ciHigh": 0.55677,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02414,
+        "maeGoalDiff": 1.2755,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0665,
+            "avgActual": 0.0441,
+            "count": 68
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1528,
+            "avgActual": 0.107,
+            "count": 187
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2552,
+            "avgActual": 0.2506,
+            "count": 391
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3388,
+            "avgActual": 0.3273,
+            "count": 165
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4477,
+            "avgActual": 0.4609,
+            "count": 115
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.541,
+            "avgActual": 0.5526,
+            "count": 76
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6516,
+            "avgActual": 0.7083,
+            "count": 72
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7466,
+            "avgActual": 0.8571,
+            "count": 42
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8421,
+            "avgActual": 0.9545,
+            "count": 22
+          },
+          {
+            "bin": "90-100%",
+            "avgProb": 0.9178,
+            "avgActual": 1,
+            "count": 2
+          }
+        ]
+      },
+      "2019-20": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.19978,
+          "ciLow": 0.18687,
+          "ciHigh": 0.21388,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.97351,
+          "ciLow": 0.92781,
+          "ciHigh": 1.02181,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.57814,
+          "ciLow": 0.54364,
+          "ciHigh": 0.6104,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.01921,
+        "maeGoalDiff": 1.3249,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0689,
+            "avgActual": 0.0667,
+            "count": 45
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1563,
+            "avgActual": 0.1544,
+            "count": 149
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2565,
+            "avgActual": 0.2523,
+            "count": 444
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3425,
+            "avgActual": 0.3405,
+            "count": 185
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4515,
+            "avgActual": 0.5,
+            "count": 136
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5421,
+            "avgActual": 0.443,
+            "count": 79
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6518,
+            "avgActual": 0.6949,
+            "count": 59
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7397,
+            "avgActual": 0.72,
+            "count": 25
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8385,
+            "avgActual": 0.9412,
+            "count": 17
+          },
+          {
+            "bin": "90-100%",
+            "avgProb": 0.9347,
+            "avgActual": 1,
+            "count": 1
+          }
+        ]
+      },
+      "2020-21": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.21639,
+          "ciLow": 0.20274,
+          "ciHigh": 0.23166,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 1.01839,
+          "ciLow": 0.96977,
+          "ciHigh": 1.06567,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.60609,
+          "ciLow": 0.57188,
+          "ciHigh": 0.63943,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02669,
+        "maeGoalDiff": 1.3736,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0716,
+            "avgActual": 0.2424,
+            "count": 33
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1611,
+            "avgActual": 0.1667,
+            "count": 150
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2554,
+            "avgActual": 0.2422,
+            "count": 446
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3397,
+            "avgActual": 0.3511,
+            "count": 188
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4468,
+            "avgActual": 0.4234,
+            "count": 137
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5449,
+            "avgActual": 0.5816,
+            "count": 98
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6478,
+            "avgActual": 0.7037,
+            "count": 54
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7465,
+            "avgActual": 0.5714,
+            "count": 28
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.863,
+            "avgActual": 0.6667,
+            "count": 6
+          }
+        ]
+      },
+      "2021-22": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.19574,
+          "ciLow": 0.1825,
+          "ciHigh": 0.20878,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.95722,
+          "ciLow": 0.91205,
+          "ciHigh": 1.00154,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.56704,
+          "ciLow": 0.53507,
+          "ciHigh": 0.6004,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02351,
+        "maeGoalDiff": 1.3415,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0744,
+            "avgActual": 0.0408,
+            "count": 49
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1597,
+            "avgActual": 0.1419,
+            "count": 155
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2551,
+            "avgActual": 0.2619,
+            "count": 420
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3427,
+            "avgActual": 0.3398,
+            "count": 206
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4483,
+            "avgActual": 0.425,
+            "count": 120
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.549,
+            "avgActual": 0.4819,
+            "count": 83
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.641,
+            "avgActual": 0.7458,
+            "count": 59
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7405,
+            "avgActual": 0.8611,
+            "count": 36
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8376,
+            "avgActual": 0.8333,
+            "count": 12
+          }
+        ]
+      },
+      "2022-23": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.20929,
+          "ciLow": 0.19601,
+          "ciHigh": 0.22342,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.99801,
+          "ciLow": 0.95243,
+          "ciHigh": 1.04453,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.59516,
+          "ciLow": 0.56342,
+          "ciHigh": 0.62585,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.03124,
+        "maeGoalDiff": 1.3684,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0727,
+            "avgActual": 0.1111,
+            "count": 36
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1567,
+            "avgActual": 0.1769,
+            "count": 147
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2548,
+            "avgActual": 0.2259,
+            "count": 456
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3402,
+            "avgActual": 0.3943,
+            "count": 175
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4461,
+            "avgActual": 0.4748,
+            "count": 139
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.545,
+            "avgActual": 0.5376,
+            "count": 93
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6488,
+            "avgActual": 0.6154,
+            "count": 52
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.743,
+            "avgActual": 0.7333,
+            "count": 30
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.826,
+            "avgActual": 0.6667,
+            "count": 12
+          }
+        ]
+      },
+      "2023-24": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.19036,
+          "ciLow": 0.17677,
+          "ciHigh": 0.20411,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.93151,
+          "ciLow": 0.88252,
+          "ciHigh": 0.97891,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.54878,
+          "ciLow": 0.51539,
+          "ciHigh": 0.58347,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02206,
+        "maeGoalDiff": 1.3767,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0674,
+            "avgActual": 0.0488,
+            "count": 41
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.157,
+            "avgActual": 0.1341,
+            "count": 179
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2515,
+            "avgActual": 0.2342,
+            "count": 427
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3452,
+            "avgActual": 0.3432,
+            "count": 169
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4487,
+            "avgActual": 0.4553,
+            "count": 123
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5461,
+            "avgActual": 0.6184,
+            "count": 76
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6408,
+            "avgActual": 0.7067,
+            "count": 75
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7399,
+            "avgActual": 0.7647,
+            "count": 34
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8336,
+            "avgActual": 0.8571,
+            "count": 14
+          },
+          {
+            "bin": "90-100%",
+            "avgProb": 0.9179,
+            "avgActual": 1,
+            "count": 2
+          }
+        ]
+      }
+    },
+    "closing_odds_ref": {
+      "2016-17": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.18087,
+          "ciLow": 0.16767,
+          "ciHigh": 0.19498,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.90649,
+          "ciLow": 0.85626,
+          "ciHigh": 0.95862,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.53237,
+          "ciLow": 0.49585,
+          "ciHigh": 0.56987,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.0336,
+        "maeGoalDiff": 1.2693,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0754,
+            "avgActual": 0.0469,
+            "count": 64
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1556,
+            "avgActual": 0.1517,
+            "count": 211
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2592,
+            "avgActual": 0.2158,
+            "count": 380
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3379,
+            "avgActual": 0.3395,
+            "count": 162
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4464,
+            "avgActual": 0.5294,
+            "count": 102
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.553,
+            "avgActual": 0.6471,
+            "count": 85
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6403,
+            "avgActual": 0.6667,
+            "count": 63
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.754,
+            "avgActual": 0.7586,
+            "count": 58
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.833,
+            "avgActual": 0.8667,
+            "count": 15
+          }
+        ]
+      },
+      "2017-18": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.18479,
+          "ciLow": 0.17034,
+          "ciHigh": 0.19878,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.94053,
+          "ciLow": 0.88898,
+          "ciHigh": 0.99547,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.55692,
+          "ciLow": 0.52259,
+          "ciHigh": 0.59243,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02112,
+        "maeGoalDiff": 1.2396,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0717,
+            "avgActual": 0.0526,
+            "count": 95
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1563,
+            "avgActual": 0.1875,
+            "count": 192
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2596,
+            "avgActual": 0.2455,
+            "count": 330
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3356,
+            "avgActual": 0.3491,
+            "count": 212
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4429,
+            "avgActual": 0.4167,
+            "count": 96
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5458,
+            "avgActual": 0.5195,
+            "count": 77
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6489,
+            "avgActual": 0.7174,
+            "count": 46
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7545,
+            "avgActual": 0.7377,
+            "count": 61
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8376,
+            "avgActual": 0.8387,
+            "count": 31
+          }
+        ]
+      },
+      "2018-19": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.18492,
+          "ciLow": 0.17049,
+          "ciHigh": 0.2002,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.89066,
+          "ciLow": 0.83775,
+          "ciHigh": 0.94355,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.52077,
+          "ciLow": 0.48713,
+          "ciHigh": 0.5557,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02422,
+        "maeGoalDiff": 1.268,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0692,
+            "avgActual": 0.0455,
+            "count": 88
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1504,
+            "avgActual": 0.1357,
+            "count": 199
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2603,
+            "avgActual": 0.2529,
+            "count": 348
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3407,
+            "avgActual": 0.3214,
+            "count": 196
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4464,
+            "avgActual": 0.4211,
+            "count": 95
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5537,
+            "avgActual": 0.6143,
+            "count": 70
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6477,
+            "avgActual": 0.7544,
+            "count": 57
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7476,
+            "avgActual": 0.75,
+            "count": 52
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8415,
+            "avgActual": 0.9375,
+            "count": 32
+          },
+          {
+            "bin": "90-100%",
+            "avgProb": 0.9037,
+            "avgActual": 1,
+            "count": 3
+          }
+        ]
+      },
+      "2019-20": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.19836,
+          "ciLow": 0.18447,
+          "ciHigh": 0.21397,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.97215,
+          "ciLow": 0.92157,
+          "ciHigh": 1.02485,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.57443,
+          "ciLow": 0.53959,
+          "ciHigh": 0.61057,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.01458,
+        "maeGoalDiff": 1.3015,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0692,
+            "avgActual": 0.1053,
+            "count": 57
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1514,
+            "avgActual": 0.1389,
+            "count": 180
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2569,
+            "avgActual": 0.2686,
+            "count": 417
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3418,
+            "avgActual": 0.3313,
+            "count": 163
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4456,
+            "avgActual": 0.4153,
+            "count": 118
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5465,
+            "avgActual": 0.5412,
+            "count": 85
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6508,
+            "avgActual": 0.6735,
+            "count": 49
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7398,
+            "avgActual": 0.74,
+            "count": 50
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8505,
+            "avgActual": 0.8333,
+            "count": 18
+          },
+          {
+            "bin": "90-100%",
+            "avgProb": 0.9146,
+            "avgActual": 1,
+            "count": 3
+          }
+        ]
+      },
+      "2020-21": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.21106,
+          "ciLow": 0.19601,
+          "ciHigh": 0.2259,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.99705,
+          "ciLow": 0.94992,
+          "ciHigh": 1.04633,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.59214,
+          "ciLow": 0.55874,
+          "ciHigh": 0.62697,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.03144,
+        "maeGoalDiff": 1.3238,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.075,
+            "avgActual": 0.1111,
+            "count": 36
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1574,
+            "avgActual": 0.1793,
+            "count": 184
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2575,
+            "avgActual": 0.2426,
+            "count": 437
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3392,
+            "avgActual": 0.3806,
+            "count": 155
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4447,
+            "avgActual": 0.4094,
+            "count": 127
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5518,
+            "avgActual": 0.5275,
+            "count": 91
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6426,
+            "avgActual": 0.7419,
+            "count": 62
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7398,
+            "avgActual": 0.6111,
+            "count": 36
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8378,
+            "avgActual": 0.8333,
+            "count": 12
+          }
+        ]
+      },
+      "2021-22": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.18904,
+          "ciLow": 0.17599,
+          "ciHigh": 0.20311,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.93673,
+          "ciLow": 0.88668,
+          "ciHigh": 0.98804,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.55433,
+          "ciLow": 0.51925,
+          "ciHigh": 0.58678,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02609,
+        "maeGoalDiff": 1.3226,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0707,
+            "avgActual": 0.0323,
+            "count": 62
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1567,
+            "avgActual": 0.1726,
+            "count": 197
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2594,
+            "avgActual": 0.2603,
+            "count": 388
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3416,
+            "avgActual": 0.2865,
+            "count": 178
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4496,
+            "avgActual": 0.5179,
+            "count": 112
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5528,
+            "avgActual": 0.5789,
+            "count": 76
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6447,
+            "avgActual": 0.6,
+            "count": 60
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7439,
+            "avgActual": 0.7561,
+            "count": 41
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8366,
+            "avgActual": 0.8846,
+            "count": 26
+          }
+        ]
+      },
+      "2022-23": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.1975,
+          "ciLow": 0.18512,
+          "ciHigh": 0.21205,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.96215,
+          "ciLow": 0.91634,
+          "ciHigh": 1.00854,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.57118,
+          "ciLow": 0.53879,
+          "ciHigh": 0.60566,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.01547,
+        "maeGoalDiff": 1.3129,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0743,
+            "avgActual": 0.0488,
+            "count": 41
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1595,
+            "avgActual": 0.1633,
+            "count": 196
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2565,
+            "avgActual": 0.2482,
+            "count": 419
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3418,
+            "avgActual": 0.3602,
+            "count": 161
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4459,
+            "avgActual": 0.4159,
+            "count": 113
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5513,
+            "avgActual": 0.6,
+            "count": 95
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6457,
+            "avgActual": 0.6515,
+            "count": 66
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.7456,
+            "avgActual": 0.7222,
+            "count": 36
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8391,
+            "avgActual": 0.8333,
+            "count": 12
+          },
+          {
+            "bin": "90-100%",
+            "avgProb": 0.9009,
+            "avgActual": 1,
+            "count": 1
+          }
+        ]
+      },
+      "2023-24": {
+        "matches": 380,
+        "rps": {
+          "mean": 0.18046,
+          "ciLow": 0.16709,
+          "ciHigh": 0.19508,
+          "n": 380,
+          "iterations": 1500
+        },
+        "logLoss": {
+          "mean": 0.89955,
+          "ciLow": 0.84975,
+          "ciHigh": 0.95219,
+          "n": 380,
+          "iterations": 1500
+        },
+        "brier": {
+          "mean": 0.52585,
+          "ciLow": 0.49254,
+          "ciHigh": 0.56205,
+          "n": 380,
+          "iterations": 1500
+        },
+        "ece": 0.02769,
+        "maeGoalDiff": 1.3312,
+        "calibrationCurve": [
+          {
+            "bin": "0-10%",
+            "avgProb": 0.0699,
+            "avgActual": 0.0469,
+            "count": 64
+          },
+          {
+            "bin": "10-20%",
+            "avgProb": 0.1571,
+            "avgActual": 0.1462,
+            "count": 212
+          },
+          {
+            "bin": "20-30%",
+            "avgProb": 0.2513,
+            "avgActual": 0.2304,
+            "count": 395
+          },
+          {
+            "bin": "30-40%",
+            "avgProb": 0.3472,
+            "avgActual": 0.3358,
+            "count": 137
+          },
+          {
+            "bin": "40-50%",
+            "avgProb": 0.4485,
+            "avgActual": 0.4272,
+            "count": 103
+          },
+          {
+            "bin": "50-60%",
+            "avgProb": 0.5535,
+            "avgActual": 0.6465,
+            "count": 99
+          },
+          {
+            "bin": "60-70%",
+            "avgProb": 0.6472,
+            "avgActual": 0.7037,
+            "count": 54
+          },
+          {
+            "bin": "70-80%",
+            "avgProb": 0.749,
+            "avgActual": 0.7917,
+            "count": 48
+          },
+          {
+            "bin": "80-90%",
+            "avgProb": 0.8318,
+            "avgActual": 0.88,
+            "count": 25
+          },
+          {
+            "bin": "90-100%",
+            "avgProb": 0.9071,
+            "avgActual": 1,
+            "count": 3
+          }
+        ]
+      }
+    }
+  },
+  "powerAnalysis": {
+    "alphaTwoSided": 0.05,
+    "power": 0.8,
+    "empiricalPairedRpsStdDev": 0.04666,
+    "minDetectableDiffDevAll3040": 0.00237,
+    "minDetectableDiffSingleSeason380": 0.00671,
+    "minDetectableDiffSealed760": 0.00474,
+    "pairedDcMinusEloCi95": {
+      "mean": -0.00122,
+      "ciLow": -0.00293,
+      "ciHigh": 0.00041,
+      "n": 3040,
+      "iterations": 1500
+    }
+  }
+}

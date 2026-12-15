@@ -19,6 +19,7 @@ export type TabId =
   | 'players'
   | 'optimizer'
   | 'breakout'
+  | 'season'
   | 'analytics';
 
 export interface MinutesDistribution {

@@ -2040,6 +2040,26 @@ async function createServer() {
     }
   });
 
+  app.get('/api/season-decision/report', (_req, res) => {
+    try {
+      const reportPath = path.join(__dirname, 'data', 'season_decision_report.json');
+      if (!fs.existsSync(reportPath)) {
+        return res.status(404).json({
+          error: 'REPORT_NOT_FOUND',
+          message: 'Run npx tsx scripts/run-season-study.ts to generate the 6-season report.',
+        });
+      }
+      const raw = fs.readFileSync(reportPath, 'utf8');
+      res.setHeader('Content-Type', 'application/json');
+      res.send(raw);
+    } catch (err) {
+      res.status(500).json({
+        error: 'SEASON_DECISION_REPORT_FAILED',
+        message: err instanceof Error ? err.message : 'Failed to load season decision report',
+      });
+    }
+  });
+
   app.get('/api/project-export.zip', (_req, res) => {
     try {
       const zipBuf = buildProjectZipArchive(__dirname);
