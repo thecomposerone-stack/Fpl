@@ -44,6 +44,8 @@ import {
   fitStackingWeights,
   type ProbabilityCalibrators,
 } from './server/predictionEngine.ts';
+import { EplOracleSystem } from './match-oracle/oraclePipeline.ts';
+import type { PredictionEvalStatus } from './match-oracle/contracts.ts';
 import {
   computeEspnLiveMatchOverlays,
   computeOfficialFplPointsBreakdown,
@@ -2056,6 +2058,161 @@ async function createServer() {
       res.status(500).json({
         error: 'SEASON_DECISION_REPORT_FAILED',
         message: err instanceof Error ? err.message : 'Failed to load season decision report',
+      });
+    }
+  });
+
+  // ============================================================================
+  // EPL ORACLE FINAL — Decoupled Match Prediction, History & Analytics APIs
+  // ============================================================================
+  const oracleSystem = new EplOracleSystem(__dirname);
+  let oracleLiveSyncedOnce = false;
+
+  app.get('/api/oracle/overview', async (req, res) => {
+    try {
+      oracleSystem.bootstrapAndSeedIfNeeded(false);
+      if (!oracleLiveSyncedOnce || req.query.sync === '1') {
+        try {
+          const bundle = await getBootstrap(false);
+          oracleSystem.syncLiveAndPredictUpcoming({
+            seasonLabel: bundle.bootstrap.seasonLabel,
+            teams: bundle.bootstrap.teams,
+            fixtures: bundle.bootstrap.fixtures,
+          });
+          oracleLiveSyncedOnce = true;
+        } catch {
+          // Keep serving persisted historical/DB overview even if live feed is slow
+        }
+      }
+      res.json(oracleSystem.getOverview());
+    } catch (err) {
+      res.status(500).json({
+        error: 'ORACLE_OVERVIEW_FAILED',
+        message: err instanceof Error ? err.message : 'Failed to load EPL Oracle overview',
+      });
+    }
+  });
+
+  app.post('/api/oracle/sync', async (_req, res) => {
+    try {
+      const bundle = await getBootstrap(false);
+      const result = oracleSystem.syncLiveAndPredictUpcoming({
+        seasonLabel: bundle.bootstrap.seasonLabel,
+        teams: bundle.bootstrap.teams,
+        fixtures: bundle.bootstrap.fixtures,
+      });
+      oracleLiveSyncedOnce = true;
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(500).json({
+        error: 'ORACLE_SYNC_FAILED',
+        message: err instanceof Error ? err.message : 'Failed to sync EPL Oracle fixtures',
+      });
+    }
+  });
+
+  app.get('/api/oracle/history', (req, res) => {
+    try {
+      const season = typeof req.query.season === 'string' && req.query.season ? req.query.season : null;
+      const gwRaw = typeof req.query.gw === 'string' && req.query.gw !== '' ? Number(req.query.gw) : null;
+      const gw = gwRaw !== null && Number.isInteger(gwRaw) && gwRaw >= 1 && gwRaw <= 38 ? gwRaw : null;
+      const modelVersion =
+        typeof req.query.modelVersion === 'string' && req.query.modelVersion
+          ? req.query.modelVersion
+          : null;
+      const statusRaw = typeof req.query.status === 'string' ? req.query.status : null;
+      const validStatuses = new Set(['ALL', 'PENDING', 'CORRECT', 'WRONG', 'NO_BET']);
+      const status = (
+        statusRaw && validStatuses.has(statusRaw) ? statusRaw : 'ALL'
+      ) as PredictionEvalStatus | 'ALL';
+      const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 80) : null;
+      const limitRaw = typeof req.query.limit === 'string' ? Number(req.query.limit) : 100;
+      const offsetRaw = typeof req.query.offset === 'string' ? Number(req.query.offset) : 0;
+      const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(400, Math.floor(limitRaw))) : 100;
+      const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
+
+      res.json(
+        oracleSystem.getHistory({
+          season,
+          gw,
+          modelVersion,
+          status,
+          search,
+          limit,
+          offset,
+        })
+      );
+    } catch (err) {
+      res.status(500).json({
+        error: 'ORACLE_HISTORY_FAILED',
+        message: err instanceof Error ? err.message : 'Failed to load EPL Oracle history',
+      });
+    }
+  });
+
+  app.get('/api/oracle/analytics', (req, res) => {
+    try {
+      const season = typeof req.query.season === 'string' && req.query.season ? req.query.season : null;
+      const gwRaw = typeof req.query.gw === 'string' && req.query.gw !== '' ? Number(req.query.gw) : null;
+      const gw = gwRaw !== null && Number.isInteger(gwRaw) && gwRaw >= 1 && gwRaw <= 38 ? gwRaw : null;
+      const modelVersion =
+        typeof req.query.modelVersion === 'string' && req.query.modelVersion
+          ? req.query.modelVersion
+          : null;
+
+      res.json(oracleSystem.getAnalytics({ season, gw, modelVersion }));
+    } catch (err) {
+      res.status(500).json({
+        error: 'ORACLE_ANALYTICS_FAILED',
+        message: err instanceof Error ? err.message : 'Failed to compute EPL Oracle analytics',
+      });
+    }
+  });
+
+  app.get('/api/oracle/backtest', (_req, res) => {
+    try {
+      const report = oracleSystem.bootstrapAndSeedIfNeeded(false);
+      res.json(report);
+    } catch (err) {
+      res.status(500).json({
+        error: 'ORACLE_BACKTEST_FAILED',
+        message: err instanceof Error ? err.message : 'Failed to load EPL Oracle backtest',
+      });
+    }
+  });
+
+  app.post('/api/oracle/rollback', (req, res) => {
+    try {
+      const modelVersion =
+        typeof (req.body as { modelVersion?: unknown })?.modelVersion === 'string'
+          ? (req.body as { modelVersion: string }).modelVersion.trim()
+          : '';
+      if (!modelVersion || modelVersion.length > 64) {
+        res.status(400).json({ error: 'INVALID_MODEL_VERSION', message: 'نسخة النموذج غير صالحة.' });
+        return;
+      }
+      const activated = oracleSystem.storage.rollbackModelVersion(modelVersion);
+      res.json({
+        ok: true,
+        activeModel: activated,
+        registry: oracleSystem.storage.getModelRegistry(),
+      });
+    } catch (err) {
+      res.status(400).json({
+        error: 'ORACLE_ROLLBACK_FAILED',
+        message: err instanceof Error ? err.message : 'Failed to rollback model version',
+      });
+    }
+  });
+
+  app.get('/api/oracle/backup', (_req, res) => {
+    try {
+      const backup = oracleSystem.storage.exportBackup();
+      res.json(backup);
+    } catch (err) {
+      res.status(500).json({
+        error: 'ORACLE_BACKUP_FAILED',
+        message: err instanceof Error ? err.message : 'Failed to export Oracle backup',
       });
     }
   });

@@ -1,0 +1,507 @@
+{
+  "generatedAt": "2026-12-17T15:39:30.129Z",
+  "dataVersionId": "epl-canonical-261789db8f3b",
+  "datasetHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+  "splits": {
+    "warmupSeasons": [
+      "2014-15",
+      "2015-16"
+    ],
+    "trainInitSeasons": [
+      "2016-17",
+      "2017-18"
+    ],
+    "validationSeasons": [
+      "2018-19",
+      "2019-20",
+      "2020-21"
+    ],
+    "testSeasons": [
+      "2021-22",
+      "2022-23",
+      "2023-24",
+      "2024-25",
+      "2025-26"
+    ],
+    "liveSeasons": [
+      "2026-27"
+    ]
+  },
+  "hyperparameterSearch": [
+    {
+      "label": "Kalman + Shots 35% + Process 0.0065",
+      "valRps": 0.20657,
+      "valLogLoss": 0.98216,
+      "valAcc": 52.63
+    },
+    {
+      "label": "Kalman + Shots 28% + Process 0.0055",
+      "valRps": 0.20659,
+      "valLogLoss": 0.98217,
+      "valAcc": 52.81
+    },
+    {
+      "label": "Kalman + Shots 20% + Scale 1.0",
+      "valRps": 0.20669,
+      "valLogLoss": 0.98246,
+      "valAcc": 52.72
+    },
+    {
+      "label": "Baseline Kalman (goals only)",
+      "valRps": 0.20828,
+      "valLogLoss": 0.98782,
+      "valAcc": 53.07
+    }
+  ],
+  "validationComparison": [
+    {
+      "modelId": "kalman_poisson",
+      "label": "Dynamic Poisson Kalman",
+      "matches": 1140,
+      "overall1X2Accuracy": 52.63,
+      "exactScoreAccuracy": 10.44,
+      "rps": 0.20657,
+      "logLoss": 0.98216,
+      "brier": 0.58308,
+      "ece": 0.01927,
+      "rpsCi95": {
+        "mean": 0.20657,
+        "ciLow": 0.19958,
+        "ciHigh": 0.21355,
+        "n": 1140,
+        "iterations": 1200
+      }
+    },
+    {
+      "modelId": "dixon_coles",
+      "label": "Dixon-Coles Rolling MLE",
+      "matches": 1140,
+      "overall1X2Accuracy": 54.21,
+      "exactScoreAccuracy": 10.88,
+      "rps": 0.20089,
+      "logLoss": 0.96305,
+      "brier": 0.56938,
+      "ece": 0.01346,
+      "rpsCi95": {
+        "mean": 0.20089,
+        "ciLow": 0.19225,
+        "ciHigh": 0.20876,
+        "n": 1140,
+        "iterations": 1200
+      }
+    },
+    {
+      "modelId": "elo_poisson",
+      "label": "Elo-Poisson",
+      "matches": 1140,
+      "overall1X2Accuracy": 54.04,
+      "exactScoreAccuracy": 11.32,
+      "rps": 0.2054,
+      "logLoss": 0.97572,
+      "brier": 0.57852,
+      "ece": 0.01614,
+      "rpsCi95": {
+        "mean": 0.2054,
+        "ciLow": 0.1976,
+        "ciHigh": 0.21331,
+        "n": 1140,
+        "iterations": 1200
+      }
+    },
+    {
+      "modelId": "bivariate_poisson",
+      "label": "Bivariate Poisson",
+      "matches": 1140,
+      "overall1X2Accuracy": 52.63,
+      "exactScoreAccuracy": 11.49,
+      "rps": 0.20666,
+      "logLoss": 0.98147,
+      "brier": 0.58184,
+      "ece": 0.01615,
+      "rpsCi95": {
+        "mean": 0.20666,
+        "ciLow": 0.19818,
+        "ciHigh": 0.215,
+        "n": 1140,
+        "iterations": 1200
+      }
+    },
+    {
+      "modelId": "ensemble",
+      "label": "Validation Ensemble",
+      "matches": 1140,
+      "overall1X2Accuracy": 54.3,
+      "exactScoreAccuracy": 10.96,
+      "rps": 0.20085,
+      "logLoss": 0.96303,
+      "brier": 0.56951,
+      "ece": 0.01783,
+      "rpsCi95": {
+        "mean": 0.20085,
+        "ciLow": 0.19251,
+        "ciHigh": 0.20843,
+        "n": 1140,
+        "iterations": 1200
+      }
+    }
+  ],
+  "bivariateDecision": {
+    "valRpsKalman": 0.20657,
+    "valRpsBivariate": 0.20666,
+    "adopted": false,
+    "reason": "Rejected: Validation RPS (0.20666) did not improve over Dynamic Poisson Kalman (0.20657)."
+  },
+  "ensembleDecision": {
+    "bestSingleModelId": "dixon_coles",
+    "bestSingleValRps": 0.20089,
+    "bestSingleValLogLoss": 0.96305,
+    "ensembleWeights": {
+      "kalman_poisson": 0.15,
+      "dixon_coles": 0.85,
+      "elo_poisson": 0
+    },
+    "ensembleValRps": 0.20085,
+    "ensembleValLogLoss": 0.96303,
+    "adopted": false,
+    "reason": "Kept single model dixon_coles: Ensemble did not materially beat it on Validation."
+  },
+  "calibration": {
+    "method": "identity",
+    "temperature": 1,
+    "biasH": 0,
+    "biasD": 0,
+    "biasA": 0,
+    "fittedOnSplit": "validation_2018_2021",
+    "fittedSamples": 1140,
+    "valLogLossBefore": 0.96305,
+    "valLogLossAfter": 0.96305,
+    "valRpsBefore": 0.20089,
+    "valRpsAfter": 0.20089,
+    "valEceBefore": 0.01346,
+    "valEceAfter": 0.01346,
+    "adopted": false
+  },
+  "selectionThresholds": {
+    "minConfidenceScore": 56,
+    "minMaxProb": 0.48,
+    "minMargin": 0.2,
+    "maxUncertainty": 0.3,
+    "tunedOnSplit": "validation_2018_2021",
+    "targetSelectiveAccuracy": 0.57,
+    "targetCoverageRange": [
+      50,
+      60
+    ],
+    "valSelectiveAccuracy": 65.23,
+    "valCoveragePct": 55
+  },
+  "activeConfig": {
+    "modelVersion": "v2.0.0-oracle-kalman-dc",
+    "description": "Dynamic Poisson State-Space Kalman Filter + Dixon-Coles Uncertainty Matrix + Multiclass Calibration + Validation-Tuned Selection",
+    "activeStrategy": "dixon_coles",
+    "ensembleWeights": {
+      "dixon_coles": 1
+    },
+    "kalman": {
+      "processNoisePerMatch": 0.0065,
+      "processNoisePerDay": 0.00045,
+      "measurementNoiseScale": 0.88,
+      "homeAdvProcessNoise": 0.0003,
+      "promotedPriorAttack": -0.17,
+      "promotedPriorDefense": 0.17,
+      "promotedInitialVar": 0.2,
+      "establishedInitialVar": 0.08,
+      "interSeasonVarBoost": 0.055,
+      "interSeasonMeanShrink": 0.26,
+      "shotBlendWeight": 0.35,
+      "dixonColesRho": -0.085,
+      "initialHomeAdv": 0.22,
+      "initialMu": 0.21
+    },
+    "calibration": {
+      "method": "identity",
+      "temperature": 1,
+      "biasH": 0,
+      "biasD": 0,
+      "biasA": 0,
+      "fittedOnSplit": "validation_2018_2021",
+      "fittedSamples": 1140,
+      "valLogLossBefore": 0.96305,
+      "valLogLossAfter": 0.96305,
+      "valRpsBefore": 0.20089,
+      "valRpsAfter": 0.20089,
+      "valEceBefore": 0.01346,
+      "valEceAfter": 0.01346,
+      "adopted": false
+    },
+    "selection": {
+      "minConfidenceScore": 56,
+      "minMaxProb": 0.48,
+      "minMargin": 0.2,
+      "maxUncertainty": 0.3,
+      "tunedOnSplit": "validation_2018_2021",
+      "targetSelectiveAccuracy": 0.57,
+      "targetCoverageRange": [
+        50,
+        60
+      ],
+      "valSelectiveAccuracy": 65.23,
+      "valCoveragePct": 55
+    },
+    "createdAt": "2026-12-17T15:39:30.128Z",
+    "validationSummary": {
+      "seasons": [
+        "2018-19",
+        "2019-20",
+        "2020-21"
+      ],
+      "matches": 1140,
+      "overallAccuracy": 54.21,
+      "selectiveAccuracy": 65.23,
+      "coveragePct": 55,
+      "rps": 0.20089,
+      "logLoss": 0.96305,
+      "brier": 0.56938,
+      "ece": 0.01346,
+      "exactScoreAccuracy": 10.88
+    },
+    "testSummary": {
+      "seasons": [
+        "2021-22",
+        "2022-23",
+        "2023-24",
+        "2024-25",
+        "2025-26"
+      ],
+      "matches": 1900,
+      "overallAccuracy": 53.32,
+      "selectiveAccuracy": 62.69,
+      "coveragePct": 52.89,
+      "rps": 0.20121,
+      "logLoss": 0.97907,
+      "brier": 0.58269,
+      "ece": 0.01115,
+      "exactScoreAccuracy": 11.95
+    }
+  },
+  "testSummary": {
+    "seasons": [
+      "2021-22",
+      "2022-23",
+      "2023-24",
+      "2024-25",
+      "2025-26"
+    ],
+    "matches": 1900,
+    "overall1X2Accuracy": 53.32,
+    "selective1X2Accuracy": 62.69,
+    "coveragePct": 52.89,
+    "exactScoreAccuracy": 11.95,
+    "rps": 0.20121,
+    "logLoss": 0.97907,
+    "brier": 0.58269,
+    "ece": 0.01115,
+    "homeWinAccPicked": 65.11,
+    "drawAccPicked": 0,
+    "awayWinAccPicked": 57.94,
+    "perSeason": [
+      {
+        "season": "2021-22",
+        "matches": 380,
+        "picked": 205,
+        "coveragePct": 53.95,
+        "overall1X2Accuracy": 55.79,
+        "selective1X2Accuracy": 63.9,
+        "exactScoreAccuracy": 12.11,
+        "rps": 0.19572,
+        "logLoss": 0.95753
+      },
+      {
+        "season": "2022-23",
+        "matches": 380,
+        "picked": 198,
+        "coveragePct": 52.11,
+        "overall1X2Accuracy": 53.42,
+        "selective1X2Accuracy": 60.1,
+        "exactScoreAccuracy": 11.05,
+        "rps": 0.20883,
+        "logLoss": 0.99637
+      },
+      {
+        "season": "2023-24",
+        "matches": 380,
+        "picked": 220,
+        "coveragePct": 57.89,
+        "overall1X2Accuracy": 58.16,
+        "selective1X2Accuracy": 67.73,
+        "exactScoreAccuracy": 12.11,
+        "rps": 0.19102,
+        "logLoss": 0.93392
+      },
+      {
+        "season": "2024-25",
+        "matches": 380,
+        "picked": 211,
+        "coveragePct": 55.53,
+        "overall1X2Accuracy": 52.37,
+        "selective1X2Accuracy": 61.14,
+        "exactScoreAccuracy": 12.37,
+        "rps": 0.20223,
+        "logLoss": 0.98288
+      },
+      {
+        "season": "2025-26",
+        "matches": 380,
+        "picked": 171,
+        "coveragePct": 45,
+        "overall1X2Accuracy": 46.84,
+        "selective1X2Accuracy": 59.65,
+        "exactScoreAccuracy": 12.11,
+        "rps": 0.20826,
+        "logLoss": 1.02466
+      }
+    ]
+  },
+  "testVsBaselines": [
+    {
+      "modelId": "oracle_final",
+      "label": "EPL Oracle Final (Kalman + DC + Calibrated)",
+      "matches": 1900,
+      "overall1X2Accuracy": 53.32,
+      "selective1X2Accuracy": 62.69,
+      "coveragePct": 52.89,
+      "rps": 0.20121,
+      "logLoss": 0.97907,
+      "brier": 0.58269,
+      "ece": 0.01115,
+      "rpsCi95": {
+        "mean": 0.20121,
+        "ciLow": 0.19574,
+        "ciHigh": 0.20675,
+        "n": 1900,
+        "iterations": 1200
+      },
+      "vsSimpleDixonColesDeltaRps": 0.00011,
+      "vsSimpleDixonColesCi95": {
+        "mean": 0.00011,
+        "ciLow": -0.00003,
+        "ciHigh": 0.00025,
+        "n": 1900,
+        "iterations": 1200
+      }
+    },
+    {
+      "modelId": "simple_dixon_coles",
+      "label": "Phase 1 Baseline: Simple Dixon-Coles",
+      "matches": 1900,
+      "overall1X2Accuracy": 53.32,
+      "selective1X2Accuracy": null,
+      "coveragePct": null,
+      "rps": 0.2011,
+      "logLoss": 0.9786,
+      "brier": 0.58243,
+      "ece": 0.00874,
+      "rpsCi95": {
+        "mean": 0.2011,
+        "ciLow": 0.19558,
+        "ciHigh": 0.20686,
+        "n": 1900,
+        "iterations": 1200
+      },
+      "vsSimpleDixonColesDeltaRps": null,
+      "vsSimpleDixonColesCi95": null
+    },
+    {
+      "modelId": "elo_baseline",
+      "label": "Phase 1 Baseline: Elo",
+      "matches": 1900,
+      "overall1X2Accuracy": 53.47,
+      "selective1X2Accuracy": null,
+      "coveragePct": null,
+      "rps": 0.20086,
+      "logLoss": 0.97845,
+      "brier": 0.58302,
+      "ece": 0.01435,
+      "rpsCi95": {
+        "mean": 0.20086,
+        "ciLow": 0.19463,
+        "ciHigh": 0.20741,
+        "n": 1900,
+        "iterations": 1200
+      },
+      "vsSimpleDixonColesDeltaRps": -0.00024,
+      "vsSimpleDixonColesCi95": {
+        "mean": -0.00024,
+        "ciLow": -0.00275,
+        "ciHigh": 0.00218,
+        "n": 1900,
+        "iterations": 1200
+      }
+    },
+    {
+      "modelId": "home_base_rate",
+      "label": "Phase 1 Baseline: Rolling Home Base Rate",
+      "matches": 1900,
+      "overall1X2Accuracy": 44.16,
+      "selective1X2Accuracy": null,
+      "coveragePct": null,
+      "rps": 0.23208,
+      "logLoss": 1.06788,
+      "brier": 0.64606,
+      "ece": 0.00312,
+      "rpsCi95": {
+        "mean": 0.23208,
+        "ciLow": 0.22887,
+        "ciHigh": 0.23527,
+        "n": 1900,
+        "iterations": 1200
+      },
+      "vsSimpleDixonColesDeltaRps": 0.03097,
+      "vsSimpleDixonColesCi95": {
+        "mean": 0.03097,
+        "ciLow": 0.02508,
+        "ciHigh": 0.03674,
+        "n": 1900,
+        "iterations": 1200
+      }
+    },
+    {
+      "modelId": "closing_odds_ref",
+      "label": "Reference Benchmark: Closing Market Odds (De-vigged)",
+      "matches": 1900,
+      "overall1X2Accuracy": 55.37,
+      "selective1X2Accuracy": null,
+      "coveragePct": null,
+      "rps": 0.19364,
+      "logLoss": 0.95574,
+      "brier": 0.56713,
+      "ece": 0.00559,
+      "rpsCi95": {
+        "mean": 0.19364,
+        "ciLow": 0.18781,
+        "ciHigh": 0.19961,
+        "n": 1900,
+        "iterations": 1200
+      },
+      "vsSimpleDixonColesDeltaRps": -0.00746,
+      "vsSimpleDixonColesCi95": {
+        "mean": -0.00746,
+        "ciLow": -0.00981,
+        "ciHigh": -0.00471,
+        "n": 1900,
+        "iterations": 1200
+      }
+    }
+  ],
+  "liveSummary": {
+    "season": "2026-27",
+    "finishedMatches": 150,
+    "picked": 60,
+    "coveragePct": 40,
+    "overall1X2Accuracy": 48.67,
+    "selective1X2Accuracy": 60,
+    "exactScoreAccuracy": 12,
+    "rps": 0.2032,
+    "logLoss": 1.02296
+  }
+}

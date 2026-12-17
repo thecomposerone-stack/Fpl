@@ -1,0 +1,151 @@
+{
+  "activeModelVersion": "v2.0.0-oracle-kalman-dc",
+  "models": [
+    {
+      "modelVersion": "v1.0.0-dc-baseline",
+      "description": "Phase 1 Simple Time-Decayed Dixon-Coles Baseline",
+      "activeStrategy": "dixon_coles",
+      "ensembleWeights": {
+        "dixon_coles": 1
+      },
+      "kalman": {
+        "processNoisePerMatch": 0.0065,
+        "processNoisePerDay": 0.00045,
+        "measurementNoiseScale": 0.88,
+        "homeAdvProcessNoise": 0.0003,
+        "promotedPriorAttack": -0.17,
+        "promotedPriorDefense": 0.17,
+        "promotedInitialVar": 0.2,
+        "establishedInitialVar": 0.08,
+        "interSeasonVarBoost": 0.055,
+        "interSeasonMeanShrink": 0.26,
+        "shotBlendWeight": 0.35,
+        "dixonColesRho": -0.085,
+        "initialHomeAdv": 0.22,
+        "initialMu": 0.21
+      },
+      "calibration": {
+        "method": "identity",
+        "temperature": 1,
+        "biasH": 0,
+        "biasD": 0,
+        "biasA": 0,
+        "fittedOnSplit": "validation_2018_2021",
+        "fittedSamples": 1140,
+        "valLogLossBefore": 0.96305,
+        "valLogLossAfter": 0.96305,
+        "valRpsBefore": 0.20089,
+        "valRpsAfter": 0.20089,
+        "valEceBefore": 0.01346,
+        "valEceAfter": 0.01346,
+        "adopted": false
+      },
+      "selection": {
+        "minConfidenceScore": 56,
+        "minMaxProb": 0.48,
+        "minMargin": 0.2,
+        "maxUncertainty": 0.3,
+        "tunedOnSplit": "validation_2018_2021",
+        "targetSelectiveAccuracy": 0.57,
+        "targetCoverageRange": [
+          50,
+          60
+        ],
+        "valSelectiveAccuracy": 65.23,
+        "valCoveragePct": 55
+      },
+      "createdAt": "2026-12-17T15:39:30.129Z",
+      "validationSummary": null,
+      "testSummary": null
+    },
+    {
+      "modelVersion": "v2.0.0-oracle-kalman-dc",
+      "description": "Dynamic Poisson State-Space Kalman Filter + Dixon-Coles Uncertainty Matrix + Multiclass Calibration + Validation-Tuned Selection",
+      "activeStrategy": "dixon_coles",
+      "ensembleWeights": {
+        "dixon_coles": 1
+      },
+      "kalman": {
+        "processNoisePerMatch": 0.0065,
+        "processNoisePerDay": 0.00045,
+        "measurementNoiseScale": 0.88,
+        "homeAdvProcessNoise": 0.0003,
+        "promotedPriorAttack": -0.17,
+        "promotedPriorDefense": 0.17,
+        "promotedInitialVar": 0.2,
+        "establishedInitialVar": 0.08,
+        "interSeasonVarBoost": 0.055,
+        "interSeasonMeanShrink": 0.26,
+        "shotBlendWeight": 0.35,
+        "dixonColesRho": -0.085,
+        "initialHomeAdv": 0.22,
+        "initialMu": 0.21
+      },
+      "calibration": {
+        "method": "identity",
+        "temperature": 1,
+        "biasH": 0,
+        "biasD": 0,
+        "biasA": 0,
+        "fittedOnSplit": "validation_2018_2021",
+        "fittedSamples": 1140,
+        "valLogLossBefore": 0.96305,
+        "valLogLossAfter": 0.96305,
+        "valRpsBefore": 0.20089,
+        "valRpsAfter": 0.20089,
+        "valEceBefore": 0.01346,
+        "valEceAfter": 0.01346,
+        "adopted": false
+      },
+      "selection": {
+        "minConfidenceScore": 56,
+        "minMaxProb": 0.48,
+        "minMargin": 0.2,
+        "maxUncertainty": 0.3,
+        "tunedOnSplit": "validation_2018_2021",
+        "targetSelectiveAccuracy": 0.57,
+        "targetCoverageRange": [
+          50,
+          60
+        ],
+        "valSelectiveAccuracy": 65.23,
+        "valCoveragePct": 55
+      },
+      "createdAt": "2026-12-17T15:39:30.128Z",
+      "validationSummary": {
+        "seasons": [
+          "2018-19",
+          "2019-20",
+          "2020-21"
+        ],
+        "matches": 1140,
+        "overallAccuracy": 54.21,
+        "selectiveAccuracy": 65.23,
+        "coveragePct": 55,
+        "rps": 0.20089,
+        "logLoss": 0.96305,
+        "brier": 0.56938,
+        "ece": 0.01346,
+        "exactScoreAccuracy": 10.88
+      },
+      "testSummary": {
+        "seasons": [
+          "2021-22",
+          "2022-23",
+          "2023-24",
+          "2024-25",
+          "2025-26"
+        ],
+        "matches": 1900,
+        "overallAccuracy": 53.32,
+        "selectiveAccuracy": 62.69,
+        "coveragePct": 52.89,
+        "rps": 0.20121,
+        "logLoss": 0.97907,
+        "brier": 0.58269,
+        "ece": 0.01115,
+        "exactScoreAccuracy": 11.95
+      }
+    }
+  ]
+}

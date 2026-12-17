@@ -67,6 +67,7 @@ import {
 import { BreakoutEngineView } from './components/BreakoutEngineView';
 import { BacktestView } from './components/BacktestView';
 import { SeasonDecisionView } from './components/SeasonDecisionView';
+import { EplOracleView } from './components/EplOracleView';
 import { DataHealthView } from './components/DataHealthView';
 import { PlayerModal } from './components/PlayerModal';
 import { AuthAccountModal } from './components/AuthAccountModal';
@@ -1094,6 +1095,7 @@ export default function App() {
     { id: 'optimizer', label: 'المُحسِّن', icon: <Wand2 size={15} /> },
     { id: 'breakout', label: 'الاختراق', icon: <Flame size={15} /> },
     { id: 'season', label: 'قرار الموسم', icon: <Sparkles size={15} /> },
+    { id: 'oracle', label: 'توقعات الدوري', icon: <Sparkles size={15} /> },
     { id: 'analytics', label: 'التحليلات والمصادر', icon: <BarChart3 size={15} /> },
   ];
 
@@ -1448,6 +1450,8 @@ export default function App() {
         )}
 
         {activeTab === 'season' && <SeasonDecisionView />}
+
+        {activeTab === 'oracle' && <EplOracleView />}
 
         {activeTab === 'analytics' && (
           <AnalyticsView

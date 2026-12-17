@@ -1,0 +1,26 @@
+[
+  {
+    "versionId": "epl-canonical-261789db8f3b",
+    "datasetHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "totalMatches": 4710,
+    "finishedMatches": 4710,
+    "upcomingMatches": 0,
+    "seasons": [
+      "2014-15",
+      "2015-16",
+      "2016-17",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24",
+      "2024-25",
+      "2025-26",
+      "2026-27"
+    ],
+    "createdAt": "2026-12-17T15:36:28.350Z",
+    "sourceManifestHash": "0dbc07df2a5733dcd7b25623194e8b735363bed5d09ea2e1aca15780f11c08b1"
+  }
+]

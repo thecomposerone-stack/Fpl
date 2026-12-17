@@ -1,0 +1,93 @@
+[
+  {
+    "timestamp": "2026-12-17T15:36:28.351Z",
+    "level": "INFO",
+    "module": "DataEngine",
+    "event": "DATA_VERSION_REGISTERED",
+    "detail": "epl-canonical-261789db8f3b"
+  },
+  {
+    "timestamp": "2026-12-17T15:36:28.352Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v1.0.0-dc-baseline active=v1.0.0-dc-baseline"
+  },
+  {
+    "timestamp": "2026-12-17T15:36:28.353Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v2.0.0-oracle-kalman-dc active=v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-17T15:37:44.329Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v1.0.0-dc-baseline active=v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-17T15:37:44.330Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v2.0.0-oracle-kalman-dc active=v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-17T15:38:23.655Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v1.0.0-dc-baseline active=v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-17T15:38:23.656Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v2.0.0-oracle-kalman-dc active=v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-17T15:38:56.931Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v1.0.0-dc-baseline active=v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-17T15:38:56.932Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v2.0.0-oracle-kalman-dc active=v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-17T15:39:30.192Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v1.0.0-dc-baseline active=v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-17T15:39:30.192Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v2.0.0-oracle-kalman-dc active=v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-17T15:41:05.194Z",
+    "level": "WARN",
+    "module": "ModelRegistry",
+    "event": "MODEL_ROLLBACK",
+    "detail": "switched active model from v2.0.0-oracle-kalman-dc to v1.0.0-dc-baseline"
+  },
+  {
+    "timestamp": "2026-12-17T15:41:05.195Z",
+    "level": "WARN",
+    "module": "ModelRegistry",
+    "event": "MODEL_ROLLBACK",
+    "detail": "switched active model from v1.0.0-dc-baseline to v2.0.0-oracle-kalman-dc"
+  }
+]

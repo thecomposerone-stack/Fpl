@@ -20,6 +20,7 @@ export type TabId =
   | 'optimizer'
   | 'breakout'
   | 'season'
+  | 'oracle'
   | 'analytics';
 
 export interface MinutesDistribution {
