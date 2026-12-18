@@ -101,6 +101,23 @@ interface StoredLocalWorkspace {
   accounts: FplAccountState[];
 }
 
+/** Turns raw technical errors (e.g. HTTP_500) into a short Arabic message for the user. */
+function friendlyBootError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : '';
+  const httpMatch = raw.match(/^HTTP_(\d{3})$/);
+  if (httpMatch) {
+    const code = Number(httpMatch[1]);
+    if (code === 404) return 'لم يُعثر على الخادم. تأكد من عنوان الخادم في الإعدادات ثم أعد المحاولة.';
+    if (code === 429) return 'عدد الطلبات كبير الآن. انتظر قليلاً ثم أعد المحاولة.';
+    if (code >= 500) return 'الخادم مشغول أو متوقف مؤقتاً. أعد المحاولة بعد دقيقة.';
+    return 'تعذر جلب البيانات من الخادم. أعد المحاولة، وإن تكرر الخطأ افتح إعدادات الخادم.';
+  }
+  if (/failed to fetch|networkerror|load failed/i.test(raw)) {
+    return 'لا يوجد اتصال بالخادم. تأكد من الإنترنت أو من عنوان الخادم في الإعدادات.';
+  }
+  return 'تعذر تحميل بيانات الموسم. أعد المحاولة، وإن تكرر الخطأ افتح إعدادات الخادم.';
+}
+
 function inferFormationFromStarters(starters: Player[]): FormationString | null {
   if (starters.length !== 11) return null;
   const gkp = starters.filter((p) => p.pos === 'GKP').length;
@@ -323,7 +340,7 @@ export default function App() {
         setSourcesStatus(srcJson);
       }
     } catch (err) {
-      setBootError(err instanceof Error ? err.message : 'تعذر تحميل بيانات FPL EDGE');
+      setBootError(friendlyBootError(err));
     } finally {
       setBootLoading(false);
     }
@@ -702,6 +719,12 @@ export default function App() {
 
   const handleResetDefaultSquad = useCallback(() => {
     if (!bootstrap) return;
+    const confirmed =
+      typeof window === 'undefined' ||
+      window.confirm(
+        'سيتم استبدال تشكيلتك الحالية بالتشكيلة المقترحة، وسيُمسح القائد والبدلاء والرصيد المحفوظ. هل تريد المتابعة؟'
+      );
+    if (!confirmed) return;
     const defSquad = buildDefaultEliteSquad(bootstrap.players);
     if (!defSquad) return;
     updateActiveAccount((acc) => ({
@@ -1096,7 +1119,7 @@ export default function App() {
           <div className="space-y-1">
             <h1 className="text-lg font-black text-white">جاري تهيئة منصة FPL EDGE</h1>
             <p className="text-xs text-[var(--muted)]">
-              مزامنة المصادر الخمسة وتشغيل محرك مونت كارلو (10,000 محاكاة) ونموذج Dixon-Coles...
+              نجمع بيانات المباريات واللاعبين من خمسة مصادر ونحسب توقعات النقاط. قد يستغرق هذا دقيقة...
             </p>
           </div>
         </div>
