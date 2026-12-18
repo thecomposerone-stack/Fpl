@@ -118,11 +118,11 @@ export function EspnMatchInspectorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5"
+      className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5"
       onClick={onClose}
     >
       <div
-        className="surface-card w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden"
+        className="surface-menu w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-4 border-b border-[var(--line)] flex items-center justify-between gap-3">
@@ -231,7 +231,23 @@ export function EspnMatchInspectorModal({
               </div>
 
               {subView === 'stats' && (
-                <div className="table-wrap">
+                <>
+                  <div className="md:hidden space-y-2">
+                    {detail.teamStatsComparison.map((row) => (
+                      <div key={row.metricKey} className="surface-sub p-3 space-y-1 text-xs">
+                        <div className="font-bold text-white">{row.label}</div>
+                        <div className="grid grid-cols-2 gap-2 num text-[11px]">
+                          <div>
+                            {detail.homeTeam.fplShort}: <b>{row.homePrimary ?? '—'}</b> (ESPN: {row.homeEspn ?? '—'})
+                          </div>
+                          <div>
+                            {detail.awayTeam.fplShort}: <b>{row.awayPrimary ?? '—'}</b> (ESPN: {row.awayEspn ?? '—'})
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hidden md:block table-wrap">
                   <table>
                     <thead>
                       <tr>
@@ -267,6 +283,7 @@ export function EspnMatchInspectorModal({
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
 
               {subView === 'events' && (
@@ -319,7 +336,22 @@ export function EspnMatchInspectorModal({
                       boxscore).
                     </div>
                   ) : (
-                    <div className="table-wrap">
+                    <>
+                    <div className="md:hidden space-y-2 max-h-[280px] overflow-y-auto">
+                      {detail.validatedPlayerStats.map((ps) => (
+                        <div key={ps.espnAthleteId} className="surface-sub p-2.5 flex items-center justify-between gap-2 text-xs">
+                          <div>
+                            <div className="font-bold text-white">{ps.name}</div>
+                            <div className="text-[11px] text-[var(--muted)] latin">{ps.teamShort} · {ps.position}</div>
+                          </div>
+                          <div className="num text-[11px] text-end">
+                            <div>أهداف {ps.goals ?? '—'} · صناعة {ps.assists ?? '—'}</div>
+                            <div className="text-[var(--accent)]">حقول مقبولة: {ps.validatedFields.length}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="hidden md:block table-wrap">
                       <table>
                         <thead>
                           <tr>
@@ -366,6 +398,7 @@ export function EspnMatchInspectorModal({
                         </tbody>
                       </table>
                     </div>
+                    </>
                   )}
                 </div>
               )}
@@ -622,10 +655,10 @@ export function DataHealthView({
       )}
 
       {/* Section Switcher */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+      <div className="flex flex-wrap gap-2">
         <button
           onClick={() => setActiveSection('fusion')}
-          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
             activeSection === 'fusion' ? 'active' : ''
           }`}
         >
@@ -700,7 +733,51 @@ export function DataHealthView({
             </div>
           </div>
 
-          <div className="table-wrap">
+          <div className="md:hidden space-y-2.5">
+            {filteredFusion.length === 0 ? (
+              <div className="text-center py-6 text-xs text-[var(--muted)]">
+                لا توجد سجلات مطابقة لهذا الفلتر حالياً.
+              </div>
+            ) : (
+              filteredFusion.map((row: FixtureFusionRecord) => (
+                <div key={row.key} className="surface-sub p-3 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-white latin">
+                      {row.homeShort} ضد {row.awayShort}
+                    </span>
+                    <span
+                      className={`num font-bold ${
+                        row.confidence >= 0.9
+                          ? 'text-[var(--accent)]'
+                          : row.confidence >= 0.65
+                          ? 'text-[var(--amber)]'
+                          : 'text-[var(--red)]'
+                      }`}
+                    >
+                      ثقة {(row.confidence * 100).toFixed(0)}%
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-[var(--muted)] num">
+                    <span>
+                      المعتمدة: <b className="text-white">{row.resolved.homeScore ?? '-'} - {row.resolved.awayScore ?? '-'}</b>
+                    </span>
+                    <NormalizedStatusTag status={row.resolved.status} />
+                  </div>
+                  {row.espnEventId && (
+                    <button
+                      onClick={() => setInspectEventId(row.espnEventId)}
+                      className="btn-ghost px-2.5 py-1 text-[11px] inline-flex items-center gap-1"
+                    >
+                      <Eye size={12} />
+                      فحص التفاصيل
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden md:block table-wrap">
             <table>
               <thead>
                 <tr>
@@ -839,7 +916,24 @@ export function DataHealthView({
             <h3 className="font-bold text-sm text-white">
               مراقبة توفر نقاط النهاية (Endpoint Availability & Rate-Limit Telemetry)
             </h3>
-            <div className="table-wrap">
+            <div className="md:hidden space-y-2">
+              {report.providers.map((p) => {
+                const st = PROVIDER_STATUS_META[p.status] || PROVIDER_STATUS_META.idle;
+                return (
+                  <div key={p.endpointKey} className="surface-sub p-3 space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-white">{p.label}</span>
+                      <span className={`font-bold ${st.cls}`}>{st.label}</span>
+                    </div>
+                    <div className="text-[11px] text-[var(--muted)]">{p.role}</div>
+                    <div className="num text-[11px] text-slate-300">
+                      ناجح {p.successCount} · فاشل {p.failureCount} · استجابة {p.avgLatencyMs ?? '—'}ms
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="hidden md:block table-wrap">
               <table>
                 <thead>
                   <tr>
@@ -907,7 +1001,16 @@ export function DataHealthView({
                 لا توجد أي طلبات فاشلة مسجلة خلال الجلسة الحالية حتى الآن.
               </div>
             ) : (
-              <div className="table-wrap">
+              <>
+              <div className="md:hidden space-y-2">
+                {report.recentFailures.map((f, idx) => (
+                  <div key={`${f.timestamp}-${idx}`} className="surface-sub p-3 space-y-1 text-xs">
+                    <div className="font-bold text-white latin">{f.provider} · {f.endpointKey}</div>
+                    <div className="text-[11px] text-[var(--red)] num">{f.errorMessage}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden md:block table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -941,6 +1044,7 @@ export function DataHealthView({
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
 
@@ -948,10 +1052,21 @@ export function DataHealthView({
             <div className="flex items-center gap-2">
               <ShieldAlert size={16} className="text-[var(--gold)]" />
               <h3 className="font-bold text-sm text-white">
-                تصنيف الاعتمادية وقواعد أولوية الدمج (ESPN Reliability Matrix)
+                تصنيف الاعتمادية وقواعد أولوية الدمج
               </h3>
             </div>
-            <div className="table-wrap">
+            <div className="md:hidden space-y-2">
+              {report.reliabilityClassification.map((r) => (
+                <div key={r.domain} className="surface-sub p-3 space-y-1 text-xs">
+                  <div className="font-bold text-white">{r.domain}</div>
+                  <div className="text-[11px] text-[var(--accent)]">
+                    {r.primarySource} ← {r.fusionPriority}
+                  </div>
+                  <div className="text-[11px] text-[var(--muted)]">{r.notes}</div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden md:block table-wrap">
               <table>
                 <thead>
                   <tr>
@@ -1016,7 +1131,17 @@ export function DataHealthView({
               </div>
             </div>
 
-            <div className="table-wrap">
+            <div className="md:hidden space-y-2 max-h-[260px] overflow-y-auto">
+              {report.historicalValidation.sampledTeams.map((t) => (
+                <div key={t.espnTeamId} className="surface-sub p-2.5 flex items-center justify-between text-xs">
+                  <span className="font-bold text-white latin">{t.fplShort}</span>
+                  <span className="num text-[11px] text-[var(--muted)]">
+                    مطابق {t.matchedToPrimary}/{t.validSeasonEvents} · متوافق {t.scoreAgreements}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="hidden md:block table-wrap">
               <table>
                 <thead>
                   <tr>
@@ -1068,7 +1193,20 @@ export function DataHealthView({
             <h3 className="font-bold text-sm text-white">
               جدول مطابقة معرفات الأندية الـ 20 (حفظ المعرفات الأصلية لكلا المزودين)
             </h3>
-            <div className="table-wrap">
+            <div className="md:hidden space-y-2 max-h-[280px] overflow-y-auto">
+              {report.teamMappings.map((tm) => (
+                <div key={tm.fplTeamId} className="surface-sub p-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-bold text-white latin">{tm.fplShortName}</span>{' '}
+                    <span className="text-[var(--muted)]">{tm.fplName}</span>
+                  </div>
+                  <span className="num text-[11px] text-[var(--accent)] shrink-0">
+                    {tm.verified ? tm.espnAbbreviation : 'غير مطابق'}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="hidden md:block table-wrap">
               <table>
                 <thead>
                   <tr>

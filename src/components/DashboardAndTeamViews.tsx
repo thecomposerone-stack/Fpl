@@ -46,14 +46,16 @@ import {
 } from '../utils/fplEngine';
 import { DualBarChart, LineTrendChart } from './Charts';
 import { ClubKit } from './ClubKit';
+import { FormDots, InfoHint, posLabelAr } from './UxHelpers';
 
 export function FdrBadge({ value }: { value: number }) {
   const f = Math.max(1, Math.min(5, Math.round(value)));
   return (
     <span
+      title={`درجة صعوبة المباراة: ${f} من 5 (الأخضر أسهل والأحمر أصعب)`}
       className={`fdr-${f} inline-block px-1.5 py-0.5 rounded text-[10px] font-bold num leading-none`}
     >
-      FDR {f}
+      صعوبة {f}
     </span>
   );
 }
@@ -123,8 +125,11 @@ export function RankThreatBanner({
                       <div className="font-bold text-xs sm:text-sm text-white group-hover:text-[var(--accent)] truncate">
                         {t.player.webName}
                       </div>
-                      <div className="text-[10.5px] text-[var(--muted)] latin truncate">
-                        {t.player.club} · {t.player.pos} · £{t.player.price.toFixed(1)}m
+                      <div className="text-[10.5px] text-[var(--muted)] truncate">
+                        <span className="latin">{t.player.club}</span> · {posLabelAr(t.player.pos)} ·{' '}
+                        <span dir="ltr" className="num bidi-isolate">
+                          £{t.player.price.toFixed(1)}m
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -136,7 +141,13 @@ export function RankThreatBanner({
 
               <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
                 <div className="bg-black/25 rounded p-1.5">
-                  <div className="text-[9.5px] text-[var(--muted)]">EO% تقديري</div>
+                  <div className="text-[9.5px] text-[var(--muted)] inline-flex items-center justify-center">
+                    الملكية الفعالة
+                    <InfoHint
+                      title="الملكية الفعالة (EO%)"
+                      text="نسبة المدربين الذين يمتلكون اللاعب أو وضعوه قائداً، وهي تحدد مدى خطورته على ترتيبك."
+                    />
+                  </div>
                   <div className="num font-bold text-white">{t.effectiveOwnershipEst}%</div>
                 </div>
                 <div className="bg-black/25 rounded p-1.5">
@@ -144,8 +155,8 @@ export function RankThreatBanner({
                   <div className="num font-black text-[var(--red)]">-{t.rankRiskPts}</div>
                 </div>
                 <div className="bg-black/25 rounded p-1.5">
-                  <div className="text-[9.5px] text-[var(--muted)]">xP / 3GW</div>
-                  <div className="num font-bold text-[var(--accent)]">
+                  <div className="text-[9.5px] text-[var(--muted)]">المتوقع (1 / 3ج)</div>
+                  <div dir="ltr" className="num font-bold text-[var(--accent)]">
                     {t.xpNext} / {t.xp3}
                   </div>
                 </div>
@@ -157,7 +168,9 @@ export function RankThreatBanner({
                     بديل مقترح:{' '}
                     <b className="text-white">{t.suggestedOut.webName}</b>
                     {t.budgetGap > 0 ? (
-                      <span className="text-[var(--amber)] num"> (نقص £{t.budgetGap}m)</span>
+                      <span className="text-[var(--amber)] num">
+                        {' '}(نقص <span dir="ltr" className="bidi-isolate">£{t.budgetGap}m</span>)
+                      </span>
                     ) : (
                       <span className="text-[var(--accent)]"> (ضمن الميزانية)</span>
                     )}
@@ -253,10 +266,10 @@ export function DashboardView({
   return (
     <div className="space-y-4">
       {/* Page Sub-Tabs (Overview + Season History) */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+      <div className="flex flex-wrap gap-2">
         <button
           onClick={() => onSetSubTab('overview')}
-          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
             subTab === 'overview' ? 'active' : ''
           }`}
         >
@@ -283,33 +296,33 @@ export function DashboardView({
         <div className="min-w-0">
           <div className="text-[11px] sm:text-xs text-[var(--muted)] truncate">
             {manager
-              ? `${manager.profile.name} · ${manager.profile.playerName} · ID #${manager.profile.id}`
-              : `الموسم ${bootstrap.seasonLabel} · الجولة الحالية GW${bootstrap.currentGw} · القادمة GW${bootstrap.nextGw}`}
+              ? `${manager.profile.name} · ${manager.profile.playerName} · رقم الفريق #${manager.profile.id}`
+              : `الموسم ${bootstrap.seasonLabel} · الحالية: الجولة ${bootstrap.currentGw} · القادمة: الجولة ${bootstrap.nextGw}`}
           </div>
           <h1 className="text-lg sm:text-2xl font-black mt-0.5 leading-snug">
             {manager
-              ? `لوحة القيادة · الترتيب العالمي #${manager.profile.overallRank?.toLocaleString() ?? 'N/A'}`
-              : 'لوحة القيادة الرئيسية · القرار التنفيذي للجولة'}
+              ? `لوحة القيادة · الترتيب العالمي #${manager.profile.overallRank?.toLocaleString() ?? 'غير متوفر'}`
+              : 'لوحة القيادة الرئيسية · قرار الجولة'}
           </h1>
           <p className="text-xs text-[var(--muted)] mt-0.5">
-            الهدف: تعظيم النقاط المتوقعة صافية عبر وضع{' '}
+            الهدف: تعظيم النقاط المتوقعة عبر أسلوب{' '}
             <span className="text-[var(--accent)] font-bold">{RANK_MODE_LABELS[rankMode].label}</span>
           </p>
         </div>
         <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
           <button
             onClick={onOpenConnectModal}
-            className="btn-accent px-4 py-2.5 sm:py-2 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+            className="btn-accent px-4 py-2.5 sm:py-2 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5"
           >
             <Link2 size={15} />
-            {manager ? 'تغيير حساب FPL' : 'ربط فريقي (Entry ID)'}
+            {manager ? 'تغيير حساب فانتازي' : 'ربط فريقي (رقم الفريق)'}
           </button>
           <button
             onClick={() => onNavigate('optimizer')}
-            className="btn-ghost px-4 py-2.5 sm:py-2 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+            className="btn-ghost px-4 py-2.5 sm:py-2 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5"
           >
             <Sparkles size={15} />
-            بناء تشكيلة World #1
+            بناء التشكيلة المثالية
           </button>
         </div>
       </div>
@@ -318,47 +331,55 @@ export function DashboardView({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         <div className="surface-card p-3 sm:p-4 min-w-0">
           <div className="text-[11px] sm:text-xs text-[var(--muted)] truncate">
-            {manager ? 'إجمالي نقاطك' : `متوسط GW${lastEv?.id ?? bootstrap.currentGw}`}
+            {manager ? 'إجمالي نقاطك' : `متوسط الجولة ${lastEv?.id ?? bootstrap.currentGw}`}
           </div>
           <div className="num font-black text-xl sm:text-2xl text-white mt-1 truncate">
             {manager
               ? manager.profile.overallPoints.toLocaleString()
-              : `${lastEv?.averageEntryScore ?? 0} pts`}
+              : lastEv && lastEv.averageEntryScore > 0
+              ? `${lastEv.averageEntryScore} نقطة`
+              : 'قيد الانتظار'}
           </div>
           <div className="text-[11px] sm:text-xs text-[var(--muted)] mt-1 truncate">
             {manager
-              ? `جولة GW${manager.profile.currentGw}: ${manager.profile.eventPoints} نقطة`
-              : `الأعلى في الجولة: ${lastEv?.highestScore ?? 0} نقطة`}
+              ? `الجولة ${manager.profile.currentGw}: ${manager.profile.eventPoints} نقطة`
+              : lastEv && lastEv.highestScore > 0
+              ? `الأعلى في الجولة: ${lastEv.highestScore} نقطة`
+              : 'الأعلى في الجولة: قيد الانتظار'}
           </div>
         </div>
 
         <div className="surface-card p-3 sm:p-4 min-w-0">
-          <div className="text-[11px] sm:text-xs text-[var(--muted)] truncate">
-            xP التشكيلة القادمة (GW{bootstrap.nextGw})
+          <div className="text-[11px] sm:text-xs text-[var(--muted)] truncate inline-flex items-center">
+            النقاط المتوقعة (الجولة {bootstrap.nextGw})
+            <InfoHint
+              title="النقاط المتوقعة (xP)"
+              text="إجمالي النقاط المتوقعة لأفضل 11 لاعباً مع القائد في الجولة القادمة."
+            />
           </div>
           <div className="num font-black text-xl sm:text-2xl text-[var(--accent)] mt-1">
             {optimalXi ? optimalXi.totalXp : '—'}
           </div>
           <div className="text-[11px] sm:text-xs text-[var(--muted)] mt-1 truncate">
-            خطة {optimalXi?.formation ?? '3-4-3'} · القائد {captain?.webName}
+            خطة <span dir="ltr" className="num bidi-isolate">{optimalXi?.formation ?? '3-4-3'}</span> · القائد {captain?.webName}
           </div>
         </div>
 
         <div className="surface-card p-3 sm:p-4 min-w-0">
-          <div className="text-[11px] sm:text-xs text-[var(--muted)] truncate">الميزانية والانتقالات الحرة</div>
-          <div className="num font-black text-xl sm:text-2xl text-[var(--gold)] mt-1">
+          <div className="text-[11px] sm:text-xs text-[var(--muted)] truncate">الميزانية والانتقالات المجانية</div>
+          <div dir="ltr" className="num font-black text-xl sm:text-2xl text-[var(--gold)] mt-1 text-start">
             £{(squadCost + bank).toFixed(1)}m
           </div>
           <div className="text-[11px] sm:text-xs text-[var(--muted)] mt-1 truncate">
-            البنك <span className="num">£{bank.toFixed(1)}m</span> ·{' '}
-            <span className="num text-white font-bold">{freeTransfers} FT</span>
+            البنك <span dir="ltr" className="num bidi-isolate">£{bank.toFixed(1)}m</span> ·{' '}
+            <span className="num text-white font-bold">{freeTransfers} انتقال مجاني</span>
           </div>
         </div>
 
         <div className="surface-card p-3 sm:p-4 min-w-0">
           <div className="text-[11px] sm:text-xs text-[var(--muted)] truncate">الموعد النهائي القادم</div>
           <div className="num font-black text-lg sm:text-xl text-white mt-1">
-            GW{bootstrap.nextGw}
+            الجولة {bootstrap.nextGw} القادمة
           </div>
           <div className="text-[11px] sm:text-xs text-[var(--muted)] mt-1 num truncate">
             {bootstrap.nextDeadline
@@ -373,66 +394,108 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Live ESPN Scoreboard Strip (Retained Secondary Provider) */}
+      {/* Live ESPN Scoreboard Strip (Clean Match Cards without raw event IDs or misleading 99% confidence) */}
       {bootstrap.espnMatches.length > 0 && (
-        <div className="surface-card p-3.5 sm:p-4 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div className="surface-card p-3.5 sm:p-4 min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-bold text-sm">
-                مباريات الدوري الإنجليزي · ESPN Secondary Verification (eng.1)
+              <h3 className="font-bold text-sm text-white">
+                مباريات الدوري الإنجليزي الممتاز
               </h3>
-              <div className="text-[11px] text-[var(--muted)]">
-                تحقق ثانوي للنتائج والزخم والحالة — اضغط على أي مباراة لفحص Boxscore والمقارنة
+              <div className="text-[11px] text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-2">
+                <span>تحقق مباشر للنتائج وسلسلة آخر 5 مباريات لكل فريق</span>
+                <span className="hidden sm:inline">·</span>
+                <span className="inline-flex items-center gap-1.5 text-[10.5px]">
+                  <span className="w-2 h-2 rounded-full bg-[#00E68C] inline-block" /> فوز
+                  <span className="w-2 h-2 rounded-full bg-[#F59E0B] inline-block ms-1" /> تعادل
+                  <span className="w-2 h-2 rounded-full bg-[#FF5C72] inline-block ms-1" /> خسارة
+                </span>
               </div>
             </div>
             <button
               onClick={onOpenDataHealth}
-              className="btn-ghost px-3 py-1 text-xs text-[var(--accent)] font-bold whitespace-nowrap shrink-0"
+              className="btn-ghost px-3 py-1.5 text-xs text-[var(--accent)] font-bold whitespace-nowrap shrink-0"
             >
               صحة البيانات والمصادر
             </button>
           </div>
-          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1" dir="ltr">
-            {bootstrap.espnMatches.map((m) => (
-              <button
-                key={m.id || `${m.home}-${m.away}`}
-                onClick={() =>
-                  onInspectEspnMatch ? onInspectEspnMatch(m.espnEventId) : onOpenDataHealth()
-                }
-                className={`surface-sub px-3 py-2 min-w-[178px] shrink-0 text-left hover:border-[var(--accent)]/50 transition ${
-                  m.hasDiscrepancy ? 'border-[var(--amber)]/50' : ''
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 text-[10px]">
-                  <span
-                    className={`font-bold ${
-                      m.normalizedStatus === 'live'
-                        ? 'text-[var(--accent)]'
-                        : m.normalizedStatus === 'postponed' || m.normalizedStatus === 'cancelled'
-                        ? 'text-[var(--red)]'
-                        : 'text-[var(--muted)]'
-                    }`}
-                  >
-                    {m.normalizedStatus.toUpperCase()} · {m.status}
-                  </span>
-                  <span className="num text-[var(--muted2)]">#{m.espnEventId}</span>
-                </div>
-                <div className="flex items-center justify-between text-xs font-bold mt-1 num">
-                  <span>{m.home}</span>
-                  <span className="text-[var(--accent)]">
-                    {m.homeScore} - {m.awayScore}
-                  </span>
-                  <span>{m.away}</span>
-                </div>
-                {(m.homeForm || m.awayForm) && (
-                  <div className="flex items-center justify-between text-[10px] text-[var(--muted)] mt-1 num">
-                    <span>{m.homeForm || '—'}</span>
-                    <span>conf {(m.fusionConfidence * 100).toFixed(0)}%</span>
-                    <span>{m.awayForm || '—'}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            {bootstrap.espnMatches.map((m) => {
+              const isScheduled = m.normalizedStatus === 'scheduled';
+              const isLive = m.normalizedStatus === 'live';
+              const isFinished = m.normalizedStatus === 'finished';
+              const kickoffLabel = m.date
+                ? new Date(m.date).toLocaleString('en-GB', {
+                    day: '2-digit',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : '';
+
+              return (
+                <button
+                  key={m.id || `${m.home}-${m.away}`}
+                  onClick={() =>
+                    onInspectEspnMatch ? onInspectEspnMatch(m.espnEventId) : onOpenDataHealth()
+                  }
+                  className={`surface-sub px-3 py-2.5 text-start hover:border-[var(--accent)]/50 transition space-y-2 ${
+                    m.hasDiscrepancy ? 'border-[var(--amber)]/50' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                    <span
+                      className={`font-bold ${
+                        isLive
+                          ? 'text-[var(--accent)]'
+                          : isFinished
+                          ? 'text-slate-300'
+                          : m.normalizedStatus === 'postponed' || m.normalizedStatus === 'cancelled'
+                          ? 'text-[var(--red)]'
+                          : 'text-[#4EA8FF]'
+                      }`}
+                    >
+                      {isLive
+                        ? 'مباشر الآن'
+                        : isFinished
+                        ? 'انتهت'
+                        : isScheduled
+                        ? 'قبل الانطلاق'
+                        : m.status}
+                    </span>
+                    <span dir="ltr" className="num text-[10px] text-[var(--muted)]">
+                      {kickoffLabel}
+                    </span>
                   </div>
-                )}
-              </button>
-            ))}
+
+                  <div className="flex items-center justify-between gap-1 text-xs font-bold num" dir="ltr">
+                    <span className="text-white truncate">{m.home}</span>
+                    {isScheduled || m.homeScoreNum === null || m.awayScoreNum === null ? (
+                      <span className="text-[10.5px] font-bold text-[#4EA8FF] shrink-0 px-1.5 py-0.5 rounded bg-[#4EA8FF]/10">
+                        vs
+                      </span>
+                    ) : (
+                      <span className="text-[var(--accent)] font-black shrink-0">
+                        {m.homeScore} - {m.awayScore}
+                      </span>
+                    )}
+                    <span className="text-white truncate">{m.away}</span>
+                  </div>
+
+                  {(m.homeForm || m.awayForm || isScheduled) && (
+                    <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-white/[0.06] text-[10px] text-[var(--muted)]">
+                      <FormDots form={m.homeForm} compact />
+                      <span className="text-[10px] text-[var(--muted)] truncate">
+                        {isScheduled
+                          ? 'قيد الانتظار'
+                          : `تطابق ${Math.round(m.fusionConfidence * 100)}%`}
+                      </span>
+                      <FormDots form={m.awayForm} compact />
+                    </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -447,23 +510,23 @@ export function DashboardView({
                 : 'متوسط النقاط وأعلى نتيجة لكل جولة'}
             </h3>
             <span className="text-xs text-[var(--muted)]">
-              {manager && manager.history.length > 0 ? 'كلما انخفض المنحنى صعدت' : 'GW1 → الحالي'}
+              {manager && manager.history.length > 0 ? 'كلما انخفض المنحنى صعدت' : 'الجولة 1 ← الحالي'}
             </span>
           </div>
           {manager && manager.history.length > 0 ? (
             <LineTrendChart
               invertY
               data={manager.history.map((h) => ({
-                label: `GW${h.event}`,
+                label: `ج${h.event}`,
                 value: h.overallRank || 0,
-                subLabel: `${h.points} pts`,
+                subLabel: `${h.points} نقطة`,
               }))}
               valueFormatter={(v) => `#${formatNumberCompact(v)}`}
             />
           ) : (
             <DualBarChart
               data={completedEvents.map((e) => ({
-                label: `GW${e.id}`,
+                label: `ج${e.id}`,
                 primary: e.averageEntryScore,
                 secondary: e.highestScore,
               }))}
@@ -473,10 +536,16 @@ export function DashboardView({
 
         <div className="surface-card p-3.5 sm:p-4 min-w-0">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <h3 className="font-bold text-sm">أقوى اللاعبين المتوقعين للجولة GW{bootstrap.nextGw}</h3>
+            <h3 className="font-bold text-sm inline-flex items-center">
+              أقوى اللاعبين المتوقعين — الجولة {bootstrap.nextGw} القادمة
+              <InfoHint
+                title="قراءة مؤشرات الترشيح"
+                text="النقاط المتوقعة (xP): مجموع النقاط المتوقع للجولة. احتمال 5+: فرصة إحراز 5 نقاط فأكثر. الكابتن: درجة قيادة الفريق. الثبات: استقرار دقائق اللعب والأداء."
+              />
+            </h3>
             <button
               onClick={() => onNavigate('players')}
-              className="text-xs text-[var(--accent)] font-bold hover:underline"
+              className="text-xs text-[var(--accent)] font-bold hover:underline shrink-0"
             >
               عرض الكل
             </button>
@@ -489,25 +558,30 @@ export function DashboardView({
                 <button
                   key={p.id}
                   onClick={() => onSelectPlayer(p)}
-                  className="w-full py-2.5 flex items-center justify-between text-start hover:bg-white/[0.02] px-1 rounded transition"
+                  className="w-full py-2.5 flex items-center justify-between gap-2 text-start hover:bg-white/[0.02] px-1 rounded transition"
                 >
-                  <div>
-                    <div className="font-bold text-sm text-white">
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-white truncate">
                       {p.webName}{' '}
-                      <span className="text-xs text-[var(--muted)] latin">
-                        {p.club} · {p.pos} · £{p.price.toFixed(1)}m
+                      <span className="text-xs text-[var(--muted)] font-normal">
+                        <span className="latin">{p.club}</span> · {posLabelAr(p.pos)} ·{' '}
+                        <span dir="ltr" className="num bidi-isolate">
+                          £{p.price.toFixed(1)}m
+                        </span>
                       </span>
                     </div>
-                    <div className="text-xs text-[var(--muted)] mt-0.5">
-                      <span className="latin">{p.nextFixtureLabel}</span> · ملكية{' '}
-                      <span className="num">{p.selectedByPercent.toFixed(1)}%</span>
+                    <div className="text-xs text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <span dir="ltr" className="latin bidi-isolate">{p.nextFixtureLabel}</span>
+                      <span>· ملكية <span className="num">{p.selectedByPercent.toFixed(1)}%</span></span>
                     </div>
                   </div>
-                    <div className="text-end shrink-0">
-                    <div className="num font-black text-base text-[var(--accent)]">xP {xp}</div>
+                  <div className="text-end shrink-0">
+                    <div className="num font-black text-sm sm:text-base text-[var(--accent)]">
+                      النقاط المتوقعة: {xp}
+                    </div>
                     <div className="text-[10.5px] text-[var(--muted)] num">
                       {p.prediction
-                        ? `P(5+): ${Math.round(p.prediction.monteCarlo.p5Plus * 100)}% · Cap ${p.prediction.captainScore.toFixed(1)} · Rel ${Math.round(p.prediction.reliabilityScore)}`
+                        ? `احتمال 5+: ${Math.round(p.prediction.monteCarlo.p5Plus * 100)}% · الكابتن: ${p.prediction.captainScore.toFixed(1)} · الثبات: ${Math.round(p.prediction.reliabilityScore)}%`
                         : `نطاق ${rng.floor}–${rng.ceiling}`}
                     </div>
                   </div>
@@ -533,9 +607,11 @@ export function DashboardView({
                 <span className="text-[var(--accent)]">{bestTransfer.inPlayer.webName}</span>
               </p>
               <p className="text-xs text-[var(--muted)] mt-1 leading-5">
-                صافي xP خلال 3 جولات:{' '}
-                <b className="num text-[var(--accent)]">+{bestTransfer.netXpHorizon}</b> ·{' '}
-                {bestTransfer.reasons[0]}
+                صافي النقاط المتوقعة خلال 3 جولات:{' '}
+                <b dir="ltr" className="num text-[var(--accent)] bidi-isolate">
+                  +{bestTransfer.netXpHorizon}
+                </b>{' '}
+                · {bestTransfer.reasons[0]}
               </p>
               <button
                 onClick={() => {
@@ -556,21 +632,24 @@ export function DashboardView({
         <div className="surface-card p-4 border-[var(--accent)]/35">
           <div className="flex items-center gap-2 text-[var(--accent)] font-black text-sm">
             <Crown size={17} />
-            توصية القائد · Captain
+            توصية القائد (الكابتن)
           </div>
           {captain && (
             <>
               <p className="mt-2.5 font-bold text-sm">
                 {captain.webName}{' '}
-                <span className="text-xs text-[var(--muted)] latin">{captain.nextFixtureLabel}</span>
+                <span dir="ltr" className="text-xs text-[var(--muted)] latin bidi-isolate">
+                  {captain.nextFixtureLabel}
+                </span>
               </p>
               <p className="text-xs text-[var(--muted)] mt-1 leading-5">
-                xP <b className="num text-white">{captainXp}</b> (مضاعف{' '}
+                النقاط المتوقعة (xP): <b className="num text-white">{captainXp}</b> (مضاعف{' '}
                 <b className="num text-[var(--accent)]">{(captainXp * 2).toFixed(1)}</b>) · السقف{' '}
                 <span className="num text-[var(--gold)] font-bold">{captainRange.ceilingPts}</span>
                 {captain.prediction && (
                   <>
-                    {' '}· Captain <b className="num text-white">{captain.prediction.captainScore.toFixed(1)}</b>
+                    {' '}· نقاط الكابتن المتوقعة:{' '}
+                    <b className="num text-white">{captain.prediction.captainScore.toFixed(1)}</b>
                   </>
                 )}
               </p>
@@ -592,7 +671,7 @@ export function DashboardView({
         <div className="surface-card p-4">
           <div className="flex items-center gap-2 text-[var(--amber)] font-black text-sm">
             <AlertTriangle size={17} />
-            تنبيهات حية · Alerts
+            تنبيهات حية
           </div>
           <ul className="text-xs mt-2.5 space-y-2 leading-5">
             {injuredInSquad.length > 0 ? (
@@ -613,10 +692,10 @@ export function DashboardView({
               <li className="flex gap-2">
                 <span className="text-[var(--gold)] font-bold shrink-0">سوق</span>
                 <span>
-                  أعلى طلب: {topRisers[0].webName} (+
-                  {formatNumberCompact(
-                    topRisers[0].transfersInEvent - topRisers[0].transfersOutEvent
-                  )}{' '}
+                  أعلى طلب: {topRisers[0].webName} (
+                  <span dir="ltr" className="num bidi-isolate">
+                    +{formatNumberCompact(topRisers[0].transfersInEvent - topRisers[0].transfersOutEvent)}
+                  </span>{' '}
                   انتقال)
                 </span>
               </li>
@@ -624,7 +703,7 @@ export function DashboardView({
             {bootstrap.scheduleAlerts.length > 0 ? (
               <li className="flex gap-2">
                 <span className="text-[var(--blue)] font-bold shrink-0">
-                  GW{bootstrap.scheduleAlerts[0].gw}
+                  الجولة {bootstrap.scheduleAlerts[0].gw}
                 </span>
                 <span>
                   {bootstrap.scheduleAlerts[0].type === 'DGW' ? 'جولة مزدوجة:' : 'جولة فارغة:'}{' '}
@@ -972,7 +1051,7 @@ export function MyTeamView({
                   : `فريقي النخبوي · ${activeFormation}`}
               </h1>
               <span className="text-xs font-bold text-[var(--accent)] num">
-                GW{manager?.picksGw || bootstrap.nextGw}
+                الجولة {manager?.picksGw || bootstrap.nextGw}
               </span>
             </div>
             <p className="text-[11px] sm:text-xs text-[var(--muted)] mt-0.5 truncate">
@@ -1091,12 +1170,12 @@ export function MyTeamView({
       {/* Formation & Tile Mode Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         {!isAiView ? (
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="flex flex-wrap gap-1.5">
             {(Object.keys(FORMATIONS) as FormationString[]).map((fmt) => (
               <button
                 key={fmt}
                 onClick={() => onSetFormation(fmt)}
-                className={`btn-ghost px-3 py-1.5 text-xs num whitespace-nowrap shrink-0 ${
+                className={`btn-ghost px-3 min-h-[38px] text-xs num ${
                   formation === fmt ? 'active' : ''
                 }`}
               >
@@ -1106,19 +1185,19 @@ export function MyTeamView({
           </div>
         ) : (
           <div className="text-xs text-[var(--gold)] font-bold">
-            خطة الذكاء الاصطناعي: <span className="num">{activeFormation}</span> · القائد:{' '}
-            {aiRecommendedSquad?.captain.webName} · اضغط على أي لاعب لعرض ملفه الكامل
+            التشكيلة المقترحة: <span className="num">{activeFormation}</span> · القائد:{' '}
+            {aiRecommendedSquad?.captain.webName} · اضغط على أي لاعب لعرض تفاصيله
           </div>
         )}
 
-        <div className="flex items-center gap-1.5 self-start sm:self-auto shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto shrink-0">
           <button
             onClick={() => setTileViewMode('price')}
-            className={`btn-ghost px-2.5 py-1.5 text-[11px] whitespace-nowrap ${
+            className={`btn-ghost px-2.5 min-h-[38px] text-[11px] ${
               tileViewMode === 'price' ? 'active' : ''
             }`}
           >
-            السعر + FDR
+            السعر والصعوبة
           </button>
           <button
             onClick={() => setTileViewMode('xp')}
@@ -1126,7 +1205,7 @@ export function MyTeamView({
               tileViewMode === 'xp' ? 'active' : ''
             }`}
           >
-            xP + FDR
+            النقاط المتوقعة والصعوبة
           </button>
         </div>
       </div>
@@ -1172,7 +1251,7 @@ export function MyTeamView({
           <div className="surface-card p-2.5 sm:p-3.5">
             <div className="flex items-center justify-between mb-2 px-1">
               <span className="text-xs font-bold text-[var(--muted)]">
-                الدكة · Bench (1 ← 3)
+                دكة البدلاء (الترتيب 1 ← 3)
               </span>
               <span className="text-[11px] text-[var(--muted)] num">
                 {bench.length} لاعبين احتياط
@@ -1180,31 +1259,31 @@ export function MyTeamView({
             </div>
             <div className="grid grid-cols-4 gap-1 sm:gap-2.5 max-w-[660px] mx-auto">
               {bench.map((p, idx) =>
-                renderPlayerCard(p, idx === 0 ? 'GK' : `${idx}`)
+                renderPlayerCard(p, idx === 0 ? 'حارس' : `${idx}`)
               )}
             </div>
           </div>
 
-          {/* Screenshot-Style Bottom Summary Bar */}
+          {/* Team Summary Bar */}
           <div className="surface-card p-3.5 sm:p-4 grid grid-cols-2 gap-3 items-center">
             <div className="space-y-1.5 text-xs sm:text-sm divide-y divide-[var(--line)]">
               <div className="flex items-center justify-between pt-0.5">
-                <span className="text-[var(--muted)]">Free Transfers :</span>
+                <span className="text-[var(--muted)]">الانتقالات المجانية:</span>
                 <b className="num text-white">{freeTransfers}</b>
               </div>
               <div className="flex items-center justify-between pt-1.5">
-                <span className="text-[var(--muted)]">xP التشكيلة :</span>
-                <b className="num text-[var(--accent)]">{teamXpTotal.toFixed(1)} pts</b>
+                <span className="text-[var(--muted)]">النقاط المتوقعة للتشكيلة:</span>
+                <b className="num text-[var(--accent)]">{teamXpTotal.toFixed(1)} نقطة</b>
               </div>
               <div className="flex items-center justify-between pt-1.5">
-                <span className="text-[var(--muted)]">Bank :</span>
-                <b className="num text-[var(--gold)]">£{bank.toFixed(1)}m</b>
+                <span className="text-[var(--muted)]">الميزانية المتبقية (البنك):</span>
+                <b dir="ltr" className="num text-[var(--gold)]">£{bank.toFixed(1)}m</b>
               </div>
             </div>
 
             <div className="text-center border-s border-[var(--line)] ps-3 space-y-0.5">
               <div className="text-xs sm:text-sm font-black text-white num">
-                GW{bootstrap.nextGw} Deadline
+                آخر موعد للجولة {bootstrap.nextGw}
               </div>
               <div className="text-xs sm:text-sm text-[var(--muted)] num">{deadlineDayStr}</div>
               {deadlineTimeStr && (
@@ -1281,11 +1360,11 @@ export function MyTeamView({
       {/* Touch-Friendly Player Action Sheet */}
       {actionPlayer && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setActionPlayerId(null)}
         >
           <div
-            className="w-full sm:max-w-md bg-[#111A2E] border-t sm:border border-[var(--line)] rounded-t-2xl sm:rounded-2xl p-4 space-y-3 shadow-2xl"
+            className="w-full sm:max-w-md surface-menu rounded-t-2xl sm:rounded-2xl p-4 space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[var(--line)]">
@@ -1297,9 +1376,15 @@ export function MyTeamView({
                 />
                 <div className="min-w-0">
                   <h4 className="font-black text-base text-white truncate">{actionPlayer.webName}</h4>
-                  <div className="text-xs text-[var(--muted)] latin truncate">
-                    {actionPlayer.club} · {actionPlayer.pos} · £{actionPlayer.price.toFixed(1)}m · xP{' '}
-                    {calcPlayerXp(actionPlayer, rankMode)}
+                  <div className="text-xs text-[var(--muted)] truncate">
+                    <span className="latin">{actionPlayer.club}</span> · {posLabelAr(actionPlayer.pos)} ·{' '}
+                    <span dir="ltr" className="num bidi-isolate">
+                      £{actionPlayer.price.toFixed(1)}m
+                    </span>{' '}
+                    · النقاط المتوقعة{' '}
+                    <span className="num text-[var(--accent)] font-bold">
+                      {calcPlayerXp(actionPlayer, rankMode)}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1316,7 +1401,7 @@ export function MyTeamView({
               <div className="flex flex-wrap gap-1.5" dir="ltr">
                 {actionPlayer.upcomingFixtures.slice(0, 4).map((fx, i) => (
                   <span key={i} className={`fdr-${fx.fdr} px-2 py-0.5 rounded text-[11px] font-bold num`}>
-                    GW{fx.gw}: {fx.opponentShort} ({fx.isHome ? 'H' : 'A'})
+                    ج{fx.gw}: {fx.opponentShort} ({fx.isHome ? 'أرض' : 'خارج'})
                   </span>
                 ))}
               </div>
@@ -1391,16 +1476,17 @@ export function MyTeamView({
       {/* Inline Manual Player Slot Replacement Modal */}
       {editingPlayer && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3"
+          className="fixed inset-0 z-[75] bg-black/80 flex items-center justify-center p-3"
           onClick={() => setEditingSlotId(null)}
         >
           <div
-            className="w-full max-w-md max-h-[90vh] flex flex-col bg-[#111A2E] border border-[var(--line)] rounded-2xl p-4"
+            className="w-full max-w-md max-h-[90vh] flex flex-col surface-menu rounded-2xl p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">
               <h4 className="font-bold text-sm truncate">
-                استبدال {editingPlayer.webName} ({editingPlayer.pos} · £{editingPlayer.price.toFixed(1)}m)
+                استبدال {editingPlayer.webName} ({posLabelAr(editingPlayer.pos)} ·{' '}
+                <span dir="ltr" className="num bidi-isolate">£{editingPlayer.price.toFixed(1)}m</span>)
               </h4>
               <button
                 onClick={() => setEditingSlotId(null)}
@@ -1433,12 +1519,14 @@ export function MyTeamView({
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-bold truncate">{cand.webName}</div>
-                    <div className="text-[11px] text-[var(--muted)] latin truncate">
-                      {cand.club} · £{cand.price.toFixed(1)}m · {cand.nextFixtureLabel}
+                    <div className="text-[11px] text-[var(--muted)] truncate">
+                      <span className="latin">{cand.club}</span> ·{' '}
+                      <span dir="ltr" className="num bidi-isolate">£{cand.price.toFixed(1)}m</span> ·{' '}
+                      <span dir="ltr" className="latin bidi-isolate">{cand.nextFixtureLabel}</span>
                     </div>
                   </div>
                   <div className="num text-xs font-bold text-[var(--accent)] shrink-0 ms-2">
-                    xP {calcPlayerXp(cand, rankMode)}
+                    المتوقعة {calcPlayerXp(cand, rankMode)}
                   </div>
                 </button>
               ))}
@@ -1551,10 +1639,10 @@ export function PlayerExplorerView({
     <div className="space-y-4">
       {/* Sub-Tabs: Explorer vs Comparison */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => onSetSubTab('explorer')}
-            className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
               subTab === 'explorer' ? 'active' : ''
             }`}
           >
@@ -1619,9 +1707,9 @@ export function PlayerExplorerView({
                   setPosFilter(pos);
                   setPage(1);
                 }}
-                className={`btn-ghost flex-1 py-2 text-xs ${posFilter === pos ? 'active' : ''}`}
+                className={`btn-ghost flex-1 py-2 text-xs whitespace-nowrap ${posFilter === pos ? 'active' : ''}`}
               >
-                {pos}
+                {pos === 'ALL' ? 'الكل' : posLabelAr(pos)}
               </button>
             ))}
           </div>
@@ -1629,7 +1717,7 @@ export function PlayerExplorerView({
           <div className="flex items-center gap-2 px-1">
             <Filter size={14} className="text-[var(--muted)] shrink-0" />
             <span className="text-xs text-[var(--muted)] whitespace-nowrap">
-              السعر ≤ <b className="num text-white">£{maxPrice.toFixed(1)}m</b>
+              السعر ≤ <b dir="ltr" className="num text-white bidi-isolate">£{maxPrice.toFixed(1)}m</b>
             </span>
             <input
               type="range"
@@ -1650,12 +1738,12 @@ export function PlayerExplorerView({
             onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
             className="input-dark px-3 py-2 text-xs"
           >
-            <option value="xp">ترتيب حسب: xP الجولة القادمة</option>
-            <option value="xp3">ترتيب حسب: xP لـ 3 جولات</option>
+            <option value="xp">ترتيب حسب: النقاط المتوقعة (xP) القادمة</option>
+            <option value="xp3">ترتيب حسب: النقاط المتوقعة لـ 3 جولات</option>
             <option value="points">ترتيب حسب: إجمالي النقاط</option>
-            <option value="xgi90">ترتيب حسب: xGI / 90</option>
-            <option value="form">ترتيب حسب: الفورمة</option>
-            <option value="value">ترتيب حسب: القيمة (نقاط/£م)</option>
+            <option value="xgi90">ترتيب حسب: المساهمات المتوقعة / 90 د</option>
+            <option value="form">ترتيب حسب: المستوى الحالي</option>
+            <option value="value">ترتيب حسب: القيمة مقابل السعر</option>
             <option value="price">ترتيب حسب: السعر</option>
           </select>
         </div>
@@ -1669,7 +1757,7 @@ export function PlayerExplorerView({
               }}
               className={`btn-ghost px-3 py-1.5 ${onlyDiff ? 'active' : ''}`}
             >
-              ديفرنشال فقط (&lt;15% ملكية)
+              خيارات قليلة الملكية (&lt;15%)
             </button>
             <button
               onClick={() => {
@@ -1738,14 +1826,14 @@ export function PlayerExplorerView({
                       )}
                     </div>
                     <div className="text-[11px] text-[var(--muted)] num flex items-center gap-1.5 flex-wrap">
-                      <span className="latin">{p.club} · {p.pos}</span>
-                      <span>· £{p.price.toFixed(1)}m</span>
-                      <span>· {p.selectedByPercent.toFixed(1)}%</span>
+                      <span><span className="latin">{p.club}</span> · {posLabelAr(p.pos)}</span>
+                      <span dir="ltr" className="bidi-isolate">· £{p.price.toFixed(1)}m</span>
+                      <span>· ملكية {p.selectedByPercent.toFixed(1)}%</span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-1">
                       <FdrBadge value={p.nextFdr} />
-                      <span className="latin text-[10px] text-[var(--muted)]">{p.nextFixtureLabel}</span>
-                      <span className="num text-[10px] text-[var(--muted)]">· xGI/90 {p.xgiPer90.toFixed(2)}</span>
+                      <span dir="ltr" className="latin text-[10px] text-[var(--muted)] bidi-isolate">{p.nextFixtureLabel}</span>
+                      <span className="num text-[10px] text-[var(--muted)]">· خطورة {p.xgiPer90.toFixed(2)}</span>
                     </div>
                   </div>
                 </button>
@@ -1754,9 +1842,9 @@ export function PlayerExplorerView({
                   onClick={() => onSelectPlayer(p)}
                   className="text-end shrink-0 ps-1"
                 >
-                  <div className="num font-black text-sm text-[var(--accent)]">xP {xp}</div>
-                  <div className="num text-[11px] text-[var(--gold)]">3GW {xp3}</div>
-                  <div className="num text-[10px] text-[var(--muted)]">{p.totalPoints} pts</div>
+                  <div className="num font-black text-sm text-[var(--accent)]">متوقع {xp}</div>
+                  <div className="num text-[11px] text-[var(--gold)]">3 جولات: {xp3}</div>
+                  <div className="num text-[10px] text-[var(--muted)]">{p.totalPoints} نقطة</div>
                 </button>
               </div>
             );
@@ -1791,16 +1879,16 @@ export function PlayerExplorerView({
             <thead>
               <tr>
                 <th>☆</th>
-                <th>اللاعب</th>
+                <th className="sticky start-0 bg-[#0D1424] z-10">اللاعب</th>
                 <th>النادي</th>
                 <th>المركز</th>
                 <th>السعر</th>
                 <th>الملكية</th>
                 <th>المباراة</th>
-                <th>xP</th>
-                <th>xP (3GW)</th>
-                <th>xGI/90</th>
-                <th>الفورمة</th>
+                <th>النقاط المتوقعة (xP)</th>
+                <th>متوقع 3 جولات</th>
+                <th>خطورة/90د</th>
+                <th>المستوى</th>
                 <th>النقاط</th>
                 <th>القيمة</th>
                 <th>مقارنة</th>
@@ -1828,10 +1916,10 @@ export function PlayerExplorerView({
                         />
                       </button>
                     </td>
-                    <td>
+                    <td className="sticky start-0 bg-[#0D1424] z-10">
                       <button
                         onClick={() => onSelectPlayer(p)}
-                        className="text-start font-bold text-white hover:text-[var(--accent)]"
+                        className="text-start font-bold text-white hover:text-[var(--accent)] whitespace-nowrap"
                       >
                         {p.webName}
                         {p.chanceOfPlaying !== null && p.chanceOfPlaying < 100 && (
@@ -1842,13 +1930,16 @@ export function PlayerExplorerView({
                       </button>
                     </td>
                     <td className="latin text-[var(--muted)]">{p.club}</td>
-                    <td className="latin font-bold">{p.pos}</td>
-                    <td className="num">£{p.price.toFixed(1)}m</td>
+                    <td className="font-bold whitespace-nowrap">
+                      {posLabelAr(p.pos)}{' '}
+                      <span className="latin text-[10px] text-[var(--muted)] font-normal">({p.pos})</span>
+                    </td>
+                    <td dir="ltr" className="num">£{p.price.toFixed(1)}m</td>
                     <td className="num text-[var(--muted)]">{p.selectedByPercent.toFixed(1)}%</td>
                     <td>
                       <div className="flex items-center gap-1.5">
                         <FdrBadge value={p.nextFdr} />
-                        <span className="latin text-xs">{p.nextFixtureLabel}</span>
+                        <span dir="ltr" className="latin text-xs bidi-isolate">{p.nextFixtureLabel}</span>
                       </div>
                     </td>
                     <td className="num font-black text-[var(--accent)]">
@@ -1992,9 +2083,9 @@ export function TransfersView({
               <button
                 key={h}
                 onClick={() => setHorizon(h)}
-                className={`btn-ghost px-3 py-1.5 text-xs num ${horizon === h ? 'active' : ''}`}
+                className={`btn-ghost px-3 py-1.5 text-xs num whitespace-nowrap ${horizon === h ? 'active' : ''}`}
               >
-                {h} GW
+                {h} {h === 1 ? 'جولة' : 'جولات'}
               </button>
             ))}
           </div>
@@ -2005,7 +2096,7 @@ export function TransfersView({
           >
             {[0, 1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>
-                {n} FT
+                {n} انتقال مجاني
               </option>
             ))}
           </select>
@@ -2016,7 +2107,7 @@ export function TransfersView({
       <div className="surface-card p-3.5 sm:p-4">
         <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 items-center">
           <div className="min-w-0">
-            <label className="text-xs text-[var(--muted)] block mb-1">بيع لاعب من فريقك (OUT)</label>
+            <label className="text-xs text-[var(--muted)] block mb-1">بيع لاعب من فريقك (خروج)</label>
             <select
               value={outPlayer?.id ?? ''}
               onChange={(e) => onSetSimOut(Number(e.target.value))}
@@ -2024,7 +2115,7 @@ export function TransfersView({
             >
               {squadPlayers.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.webName} ({p.club} · {p.pos} · £{p.price.toFixed(1)}m · xP{' '}
+                  {p.webName} ({p.club} · {posLabelAr(p.pos)} · £{p.price.toFixed(1)}m · المتوقع{' '}
                   {calcHorizonXp(p, rankMode, horizon)})
                 </option>
               ))}
@@ -2046,7 +2137,7 @@ export function TransfersView({
 
           <div className="min-w-0">
             <label className="text-xs text-[var(--muted)] block mb-1">
-              شراء بديل متاح ضمن الميزانية (IN)
+              شراء بديل متاح ضمن الميزانية (دخول)
             </label>
             <select
               value={inPlayer?.id ?? ''}
@@ -2055,7 +2146,7 @@ export function TransfersView({
             >
               {eligibleIn.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.webName} ({p.club} · £{p.price.toFixed(1)}m · xP{' '}
+                  {p.webName} ({p.club} · £{p.price.toFixed(1)}m · المتوقع{' '}
                   {calcHorizonXp(p, rankMode, horizon)})
                 </option>
               ))}
@@ -2075,9 +2166,10 @@ export function TransfersView({
         {/* Impact Summary */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
           <div className="surface-sub p-3 min-w-0">
-            <div className="text-[11px] text-[var(--muted)]">صافي xP ({horizon} GW)</div>
+            <div className="text-[11px] text-[var(--muted)]">صافي النقاط المتوقعة ({horizon} {horizon === 1 ? 'جولة' : 'جولات'})</div>
             <div
-              className={`num font-black text-lg sm:text-xl mt-0.5 ${
+              dir="ltr"
+              className={`num font-black text-lg sm:text-xl mt-0.5 text-start ${
                 netGain > 0 ? 'text-[var(--accent)]' : 'text-[var(--red)]'
               }`}
             >
@@ -2087,13 +2179,14 @@ export function TransfersView({
           <div className="surface-sub p-3 min-w-0">
             <div className="text-[11px] text-[var(--muted)]">التكلفة / الخصم</div>
             <div className="num font-black text-lg sm:text-xl text-white mt-0.5">
-              {hitCost === 0 ? 'مجاني (0)' : '-4 pts'}
+              {hitCost === 0 ? 'مجاني (0)' : '-4 نقاط'}
             </div>
           </div>
           <div className="surface-sub p-3 min-w-0">
             <div className="text-[11px] text-[var(--muted)]">البنك بعد الصفقة</div>
             <div
-              className={`num font-black text-lg sm:text-xl mt-0.5 ${
+              dir="ltr"
+              className={`num font-black text-lg sm:text-xl mt-0.5 text-start ${
                 newBank >= 0 ? 'text-[var(--gold)]' : 'text-[var(--red)]'
               }`}
             >
@@ -2116,7 +2209,7 @@ export function TransfersView({
       {/* Price Radar + Schedule Alerts */}
       <div className="grid lg:grid-cols-2 gap-3">
         <div className="surface-card p-4 min-w-0">
-          <h3 className="font-bold text-sm mb-3">رادار تغيّر الأسعار الحي · Price Watch</h3>
+          <h3 className="font-bold text-sm mb-3">رادار تغيّر الأسعار الحي</h3>
           <div className="grid sm:grid-cols-2 gap-3 text-xs">
             <div>
               <div className="text-[var(--accent)] font-bold mb-1.5">أعلى طلب شراء (مرشح للارتفاع)</div>
@@ -2131,9 +2224,9 @@ export function TransfersView({
                     >
                       <span className="font-bold">
                         {p.webName}{' '}
-                        <span className="text-[var(--muted)] latin">£{p.price.toFixed(1)}</span>
+                        <span dir="ltr" className="text-[var(--muted)] latin bidi-isolate">£{p.price.toFixed(1)}</span>
                       </span>
-                      <span className="num text-[var(--accent)] font-bold">
+                      <span dir="ltr" className="num text-[var(--accent)] font-bold">
                         +{formatNumberCompact(sig.netTransfers)}
                       </span>
                     </button>
@@ -2155,9 +2248,9 @@ export function TransfersView({
                     >
                       <span className="font-bold">
                         {p.webName}{' '}
-                        <span className="text-[var(--muted)] latin">£{p.price.toFixed(1)}</span>
+                        <span dir="ltr" className="text-[var(--muted)] latin bidi-isolate">£{p.price.toFixed(1)}</span>
                       </span>
-                      <span className="num text-[var(--red)] font-bold">
+                      <span dir="ltr" className="num text-[var(--red)] font-bold">
                         {formatNumberCompact(sig.netTransfers)}
                       </span>
                     </button>
@@ -2171,14 +2264,14 @@ export function TransfersView({
         <div className="surface-card p-4">
           <h3 className="font-bold text-sm mb-3 flex items-center gap-1.5">
             <Award size={16} className="text-[var(--gold)]" />
-            تخطيط الرقائق والجولات الخاصة · Chips & Schedule
+            تخطيط الرقائق والجولات الخاصة
           </h3>
           {bootstrap.scheduleAlerts.length > 0 ? (
             <div className="space-y-2 text-xs">
               {bootstrap.scheduleAlerts.slice(0, 4).map((al, i) => (
                 <div key={i} className="surface-sub p-2.5 flex items-center justify-between">
                   <span className="font-bold">
-                    GW{al.gw} · {al.type === 'DGW' ? 'جولة مزدوجة (DGW)' : 'جولة فارغة (BGW)'}
+                    الجولة {al.gw} · {al.type === 'DGW' ? 'جولة مزدوجة (مباراتان)' : 'جولة فارغة (بلا مباراة)'}
                   </span>
                   <span className="latin text-[var(--muted)]">{al.teams.join(', ')}</span>
                 </div>

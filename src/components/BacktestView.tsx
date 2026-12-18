@@ -20,6 +20,7 @@ import {
 } from '../firebase';
 import { calcPlayerXp } from '../utils/fplEngine';
 import { apiFetch } from '../utils/apiClient';
+import { posLabelAr } from './UxHelpers';
 import type {
   BacktestReport,
   BootstrapPayload,
@@ -407,7 +408,7 @@ export function BacktestView({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <span className="surface-sub px-3 py-1.5 text-xs num font-bold text-[var(--accent)]">
-            GW{report.evaluatedGws[0]} → GW{report.evaluatedGws[report.evaluatedGws.length - 1]} ({report.totalOutOfSampleRows.toLocaleString()} تقييم)
+            الجولة {report.evaluatedGws[0]} إلى {report.evaluatedGws[report.evaluatedGws.length - 1]} ({report.totalOutOfSampleRows.toLocaleString()} تقييم)
           </span>
           <button
             onClick={fetchBacktest}
@@ -512,7 +513,7 @@ export function BacktestView({
                   تحقق محرك الانفجارات خارج العينة · Breakout Engine OOS Validation
                 </h3>
                 <span className="text-[11px] num text-[var(--muted)]">
-                  GW{report.breakoutOosSummary.evaluatedGws[0]} → GW
+                  الجولة {report.breakoutOosSummary.evaluatedGws[0]} إلى الجولة{' '}
                   {report.breakoutOosSummary.evaluatedGws[
                     report.breakoutOosSummary.evaluatedGws.length - 1
                   ]}
@@ -560,27 +561,57 @@ export function BacktestView({
         <div className="p-3.5 border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold text-sm flex items-center gap-1.5">
             <ShieldCheck size={16} className="text-[var(--accent)]" />
-            مقارنة شاملة مع التوقعات الرسمية وخطوط الأساس (Walk-Forward OOS)
+            مقارنة شاملة مع التوقعات الرسمية وخطوط الأساس
           </h3>
           <span className="text-[11px] text-[var(--muted)]">
-            أقل MAE/RMSE/Brier أفضل · أعلى Spearman/Captain/XI أفضل
+            انخفاض الخطأ أفضل · وارتفاع جودة ترتيب اللاعبين ونقاط التشكيلة أفضل
           </span>
         </div>
-        <div className="table-wrap">
+        {/* Mobile Cards */}
+        <div className="md:hidden divide-y divide-[var(--line)]">
+          {report.models.map((m) => (
+            <div key={m.modelKey} className="p-3.5 space-y-2">
+              <div className="font-bold text-xs text-white">{m.label}</div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="surface-sub py-1.5 px-1">
+                  <div className="text-[10px] text-[var(--muted)]">متوسط الخطأ</div>
+                  <div className={`num text-xs font-bold ${m.mae === bestMae ? 'text-[var(--accent)]' : 'text-white'}`}>
+                    {m.mae.toFixed(3)}
+                  </div>
+                </div>
+                <div className="surface-sub py-1.5 px-1">
+                  <div className="text-[10px] text-[var(--muted)]">دقة الترتيب</div>
+                  <div className={`num text-xs font-bold ${m.spearman === bestSpear ? 'text-[var(--gold)]' : 'text-white'}`}>
+                    {m.spearman.toFixed(3)}
+                  </div>
+                </div>
+                <div className="surface-sub py-1.5 px-1">
+                  <div className="text-[10px] text-[var(--muted)]">نقاط أفضل تشكيلة</div>
+                  <div className="num text-xs font-bold text-white">{m.optimalXiAvgActualPts.toFixed(1)}</div>
+                </div>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2 text-[11px] text-[var(--muted)] num">
+                <span>متوسط الكابتن: {m.captainTop1AvgPts.toFixed(2)} نقطة</span>
+                <span>معايرة 5+: {m.brier5Plus.toFixed(4)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        {/* Desktop Table */}
+        <div className="hidden md:block table-wrap">
           <table>
             <thead>
               <tr>
                 <th>النموذج</th>
-                <th className="num">MAE</th>
-                <th className="num">RMSE</th>
-                <th className="num">Bias</th>
-                <th className="num">Spearman ρ</th>
-                <th className="num">Brier 2+</th>
-                <th className="num">Brier 5+</th>
-                <th className="num">Brier 10+</th>
-                <th className="num">LogLoss 5+</th>
+                <th className="num">متوسط الخطأ</th>
+                <th className="num">انحراف الخطأ</th>
+                <th className="num">التحيز</th>
+                <th className="num">دقة الترتيب</th>
+                <th className="num">خطأ 2+</th>
+                <th className="num">خطأ 5+</th>
+                <th className="num">خطأ 10+</th>
                 <th className="num">كابتن #1</th>
-                <th className="num">XI الفعلي</th>
+                <th className="num">متوسط التشكيلة</th>
               </tr>
             </thead>
             <tbody>
@@ -604,7 +635,6 @@ export function BacktestView({
                     {m.brier5Plus.toFixed(4)}
                   </td>
                   <td className="num">{m.brier10Plus.toFixed(4)}</td>
-                  <td className="num">{m.logLoss5Plus.toFixed(4)}</td>
                   <td className="num font-bold text-[var(--gold)]">{m.captainTop1AvgPts.toFixed(2)}</td>
                   <td className="num font-bold text-white">{m.optimalXiAvgActualPts.toFixed(1)}</td>
                 </tr>
@@ -667,23 +697,39 @@ export function BacktestView({
         </div>
 
         <div className="surface-card p-3.5 sm:p-4 min-w-0 space-y-3">
-          <h3 className="font-bold text-sm">التفصيل حسب المركز والأفق الزمني · By Position &amp; Horizon</h3>
-          <div className="table-wrap">
+          <h3 className="font-bold text-sm">التفصيل حسب المركز والأفق الزمني</h3>
+          <div className="md:hidden space-y-2">
+            {report.byPosition.map((row) => (
+              <div key={row.pos} className="surface-sub p-2.5 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-bold text-white">{posLabelAr(row.pos)}</span>
+                  <span className="text-[11px] text-[var(--muted)] ms-2 num">({row.samples} عينة)</span>
+                </div>
+                <div className="num text-end">
+                  <span className={`font-bold ${row.ourMae <= row.epMae ? 'text-[var(--accent)]' : 'text-[var(--amber)]'}`}>
+                    خطأنا {row.ourMae.toFixed(3)}
+                  </span>
+                  <span className="text-[var(--muted)]"> vs الرسمي {row.epMae.toFixed(3)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>المركز</th>
-                  <th className="num">عينات</th>
-                  <th className="num">MAE (نحن)</th>
-                  <th className="num">MAE (ep_next)</th>
-                  <th className="num">Spearman (نحن)</th>
-                  <th className="num">متوسط متوقع / فعلي</th>
+                  <th className="num">العينات</th>
+                  <th className="num">خطأنا</th>
+                  <th className="num">خطأ الرسمي</th>
+                  <th className="num">دقة الترتيب</th>
+                  <th className="num">متوقع / فعلي</th>
                 </tr>
               </thead>
               <tbody>
                 {report.byPosition.map((row) => (
                   <tr key={row.pos}>
-                    <td className="latin font-bold text-white">{row.pos}</td>
+                    <td className="font-bold text-white">{posLabelAr(row.pos)}</td>
                     <td className="num text-[var(--muted)]">{row.samples}</td>
                     <td
                       className={`num font-bold ${
@@ -705,17 +751,16 @@ export function BacktestView({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             <div className="surface-sub p-2.5">
-              <div className="text-[11px] text-[var(--muted)]">أفق 3 جولات متتالية (3GW Rolling)</div>
+              <div className="text-[11px] text-[var(--muted)]">أفق 3 جولات متتالية</div>
               <div className="num font-bold text-white mt-0.5">
-                MAE <span className="text-[var(--accent)]">{report.horizon3GwMetrics.ourMae.toFixed(3)}</span> vs{' '}
-                {report.horizon3GwMetrics.epMae.toFixed(3)} (ρ {report.horizon3GwMetrics.ourSpearman.toFixed(3)})
+                خطأنا <span className="text-[var(--accent)]">{report.horizon3GwMetrics.ourMae.toFixed(3)}</span> مقابل{' '}
+                {report.horizon3GwMetrics.epMae.toFixed(3)}
               </div>
             </div>
             <div className="surface-sub p-2.5">
-              <div className="text-[11px] text-[var(--muted)]">جولات DGW / BGW الخاصة</div>
+              <div className="text-[11px] text-[var(--muted)]">الجولات المزدوجة والفارغة</div>
               <div className="num font-bold text-white mt-0.5">
-                DGW ({report.dgwBgwMetrics.dgwSamples}): MAE {report.dgwBgwMetrics.dgwOurMae.toFixed(2)} · BGW (
-                {report.dgwBgwMetrics.bgwSamples}): MAE {report.dgwBgwMetrics.bgwOurMae.toFixed(2)}
+                مزدوجة ({report.dgwBgwMetrics.dgwSamples}): {report.dgwBgwMetrics.dgwOurMae.toFixed(2)} · فارغة ({report.dgwBgwMetrics.bgwSamples}): {report.dgwBgwMetrics.bgwOurMae.toFixed(2)}
               </div>
             </div>
           </div>
@@ -725,16 +770,30 @@ export function BacktestView({
       {/* Breakdown by Minutes Bucket & Ownership Tier */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div className="surface-card p-3.5 sm:p-4 min-w-0">
-          <h3 className="font-bold text-sm mb-2.5">دقة نموذج الدقائق والنقاط حسب فئة الدقائق المتوقعة</h3>
-          <div className="table-wrap">
+          <h3 className="font-bold text-sm mb-2.5">دقة نموذج الدقائق والنقاط حسب وقت اللعب</h3>
+          <div className="md:hidden space-y-2">
+            {report.byExpectedMinutes.map((b) => (
+              <div key={b.bucket} className="surface-sub p-2.5 space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <span className="font-bold text-white">{b.bucket}</span>
+                  <span className="num text-[var(--blue)] font-bold">خطأ الدقائق: {b.minutesMae.toFixed(1)}د</span>
+                </div>
+                <div className="flex justify-between text-[11px] text-[var(--muted)] num">
+                  <span>متوقع {b.meanPredMin.toFixed(0)}د / فعلي {b.meanActualMin.toFixed(0)}د</span>
+                  <span>نقاط: <b className="text-[var(--accent)]">{b.ourMae.toFixed(2)}</b> vs {b.epMae.toFixed(2)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>فئة الدقائق</th>
-                  <th className="num">عينات</th>
-                  <th className="num">MAE الدقائق</th>
+                  <th className="num">العينات</th>
+                  <th className="num">خطأ الدقائق</th>
                   <th className="num">متوقع / فعلي</th>
-                  <th className="num">MAE النقاط (نحن / EP)</th>
+                  <th className="num">خطأ النقاط (نحن / الرسمي)</th>
                 </tr>
               </thead>
               <tbody>
@@ -758,14 +817,24 @@ export function BacktestView({
 
         <div className="surface-card p-3.5 sm:p-4 min-w-0">
           <h3 className="font-bold text-sm mb-2.5">تقييم الأداء حسب الملكية وتطور الإصدارات</h3>
-          <div className="table-wrap mb-3">
+          <div className="md:hidden space-y-2 mb-3">
+            {report.byOwnershipTier.map((t) => (
+              <div key={t.tier} className="surface-sub p-2.5 flex items-center justify-between text-xs">
+                <span className="font-bold text-white">{t.tier}</span>
+                <span className="num">
+                  <b className="text-[var(--accent)]">{t.ourMae.toFixed(3)}</b> vs {t.epMae.toFixed(3)}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block table-wrap mb-3">
             <table>
               <thead>
                 <tr>
                   <th>فئة الملكية</th>
-                  <th className="num">عينات</th>
-                  <th className="num">MAE (نحن)</th>
-                  <th className="num">MAE (ep_next)</th>
+                  <th className="num">العينات</th>
+                  <th className="num">خطأنا</th>
+                  <th className="num">خطأ الرسمي</th>
                 </tr>
               </thead>
               <tbody>
@@ -805,29 +874,51 @@ export function BacktestView({
       {/* Per-Gameweek Out-of-Sample History */}
       <div className="surface-card overflow-hidden min-w-0">
         <div className="p-3.5 border-b border-[var(--line)]">
-          <h3 className="font-bold text-sm">سجل الدقة جولة بجولة · Per-Gameweek Out-of-Sample Log</h3>
+          <h3 className="font-bold text-sm">سجل الدقة جولة بجولة</h3>
         </div>
-        <div className="table-wrap max-h-[260px] overflow-y-auto">
+        <div className="md:hidden divide-y divide-[var(--line)] max-h-[280px] overflow-y-auto">
+          {[...report.byGameweek].reverse().map((g) => (
+            <div key={g.gw} className="p-3 flex items-center justify-between gap-2 text-xs">
+              <div>
+                <div className="font-bold text-white">
+                  الجولة {g.gw} {g.isDgwGw ? '· مزدوجة' : ''}
+                </div>
+                <div className="num text-[11px] text-[var(--muted)]">
+                  الخطأ: {g.ourMae.toFixed(2)} vs {g.epMae.toFixed(2)}
+                </div>
+              </div>
+              <div className="num text-end">
+                <div className="font-bold text-[var(--accent)]">
+                  أفضل تشكيلة: {g.ourXiPts.toFixed(0)} / {g.epXiPts.toFixed(0)}
+                </div>
+                <div className="text-[11px] text-[var(--muted)]">
+                  القائد: {g.ourCaptainPts} / {g.epCaptainPts}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="hidden md:block table-wrap max-h-[260px] overflow-y-auto">
           <table>
             <thead>
               <tr>
-                <th>GW</th>
-                <th className="num">لاعبون</th>
-                <th className="num">MAE (نحن)</th>
-                <th className="num">MAE (ep_next)</th>
-                <th className="num">Spearman (نحن)</th>
-                <th className="num">Spearman (EP)</th>
-                <th className="num">كابتن #1 (نحن / EP)</th>
-                <th className="num">أفضل XI (نحن / EP)</th>
+                <th>الجولة</th>
+                <th className="num">اللاعبون</th>
+                <th className="num">خطأنا</th>
+                <th className="num">خطأ الرسمي</th>
+                <th className="num">ترتيبنا</th>
+                <th className="num">ترتيب الرسمي</th>
+                <th className="num">كابتن #1 (نحن / الرسمي)</th>
+                <th className="num">أفضل تشكيلة (نحن / الرسمي)</th>
               </tr>
             </thead>
             <tbody>
               {[...report.byGameweek].reverse().map((g) => (
                 <tr key={g.gw}>
                   <td className="num font-bold text-white">
-                    GW{g.gw}{' '}
+                    الجولة {g.gw}{' '}
                     {g.isDgwGw && (
-                      <span className="text-[10px] text-[var(--gold)] ms-1">DGW</span>
+                      <span className="text-[10px] text-[var(--gold)] ms-1">مزدوجة</span>
                     )}
                   </td>
                   <td className="num text-[var(--muted)]">{g.samples}</td>
@@ -876,15 +967,15 @@ export function BacktestView({
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-3">
                 <span>
-                  الجولة المستهدفة: <b className="num text-white">GW{bootstrap.nextGw}</b>
+                  الجولة المستهدفة: <b className="num text-white">الجولة {bootstrap.nextGw}</b>
                 </span>
                 <span>
                   قائدك: <b className="text-[var(--accent)]">{humanCaptainNamePreview}</b> (
-                  <span className="num">{humanXiExpectedXp} xP</span>)
+                  <span className="num">{humanXiExpectedXp} نقطة متوقعة</span>)
                 </span>
                 <span>
                   قائد النموذج: <b className="text-[var(--gold)]">{modelCaptainNamePreview}</b> (
-                  <span className="num">{optimalXi.totalXp} xP</span>)
+                  <span className="num">{optimalXi.totalXp} نقطة متوقعة</span>)
                 </span>
               </div>
               <span className="text-[11px] text-[var(--muted)]">{activeAccountLabel}</span>
@@ -905,7 +996,7 @@ export function BacktestView({
                 className="btn-accent px-4 py-1.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Lock size={13} />
-                {savingPick ? 'جاري التثبيت...' : `تثبيت قرار GW${bootstrap.nextGw}`}
+                {savingPick ? 'جاري التثبيت...' : `تثبيت قرار الجولة ${bootstrap.nextGw}`}
               </button>
             </div>
           </div>
@@ -913,87 +1004,131 @@ export function BacktestView({
 
         {humanLocks.length === 0 ? (
           <div className="surface-sub p-3 text-xs text-[var(--muted)]">
-            لم تثبّت أي جولة للمقارنة بعد — اضغط &quot;تثبيت قرار GW{bootstrap?.nextGw ?? report.diagnostics.latestEvaluatedGw + 1}&quot; لتبدأ تتبع أدائك الفعلي أمام النموذج.
+            لم تثبّت أي جولة للمقارنة بعد — اضغط &quot;تثبيت قرار الجولة {bootstrap?.nextGw ?? report.diagnostics.latestEvaluatedGw + 1}&quot; لتبدأ تتبع أدائك الفعلي أمام النموذج.
           </div>
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>GW</th>
-                  <th>الحالة</th>
-                  <th>كابتنك vs النموذج</th>
-                  <th className="num">نقاط الكابتن</th>
-                  <th className="num">XI الفعلي (أنت / النموذج)</th>
-                  <th className="num">الفارق (Δ)</th>
-                  <th>ملاحظة</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {humanLocks.map((lk) => {
-                  const cmp = comparisons.find((c) => c.gw === lk.gw);
-                  return (
-                    <tr key={`${lk.gw}-${lk.accountId}`}>
-                      <td className="num font-bold text-white">GW{lk.gw}</td>
-                      <td className="text-xs">
+          <>
+            <div className="md:hidden space-y-2.5">
+              {humanLocks.map((lk) => {
+                const cmp = comparisons.find((c) => c.gw === lk.gw);
+                return (
+                  <div key={`${lk.gw}-${lk.accountId}`} className="surface-sub p-3 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="num font-bold text-white">الجولة {lk.gw}</span>
+                      <div className="flex items-center gap-2">
                         {cmp?.status === 'evaluated' ? (
                           <span className="text-[var(--accent)] font-bold">مُقيّم</span>
                         ) : (
                           <span className="text-[var(--amber)]">بانتظار النتائج</span>
                         )}
-                      </td>
-                      <td className="text-xs">
-                        <b className="text-white">
-                          {cmp?.humanCaptainName || playerMap.get(lk.captainId)?.webName || `#${lk.captainId}`}
-                        </b>{' '}
-                        <span className="text-[var(--muted)]">vs</span>{' '}
-                        <b className="text-[var(--gold)]">
-                          {cmp?.modelCaptainName || playerMap.get(lk.modelCaptainId)?.webName || `#${lk.modelCaptainId}`}
-                        </b>
-                      </td>
-                      <td className="num text-xs">
-                        {cmp?.status === 'evaluated'
-                          ? `${cmp.humanCaptainPts} vs ${cmp.modelCaptainPts}`
-                          : '—'}
-                      </td>
-                      <td className="num text-xs">
-                        {cmp?.status === 'evaluated'
-                          ? `${cmp.humanXiActualPts} / ${cmp.modelXiActualPts}`
-                          : `xP ${lk.humanXiExpectedXp} / ${lk.modelXiExpectedXp}`}
-                      </td>
-                      <td
-                        className={`num font-black text-xs ${
-                          cmp?.deltaPts === null || cmp?.deltaPts === undefined
-                            ? 'text-[var(--muted)]'
-                            : cmp.deltaPts >= 0
-                            ? 'text-[var(--accent)]'
-                            : 'text-[var(--red)]'
-                        }`}
-                      >
-                        {cmp?.deltaPts !== null && cmp?.deltaPts !== undefined
-                          ? `${cmp.deltaPts >= 0 ? '+' : ''}${cmp.deltaPts}`
-                          : '—'}
-                      </td>
-                      <td className="text-[11px] text-[var(--muted)] max-w-[180px] truncate">
-                        {lk.notes || '—'}
-                      </td>
-                      <td className="text-end">
                         <button
                           onClick={() => handleDeleteLock(lk.gw, lk.accountId)}
                           className="btn-ghost p-1 text-[var(--muted)] hover:text-[var(--red)]"
-                          title="حذف السجل"
                           aria-label="حذف"
                         >
                           <Trash2 size={13} />
                         </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                    </div>
+                    <div>
+                      قائدك: <b className="text-white">{cmp?.humanCaptainName || playerMap.get(lk.captainId)?.webName}</b> · النموذج:{' '}
+                      <b className="text-[var(--gold)]">{cmp?.modelCaptainName || playerMap.get(lk.modelCaptainId)?.webName}</b>
+                    </div>
+                    <div className="flex justify-between num text-[11px] text-[var(--muted)]">
+                      <span>
+                        {cmp?.status === 'evaluated'
+                          ? `النقاط: ${cmp.humanXiActualPts} / ${cmp.modelXiActualPts}`
+                          : `المتوقع: ${lk.humanXiExpectedXp} / ${lk.modelXiExpectedXp}`}
+                      </span>
+                      {cmp?.deltaPts !== null && cmp?.deltaPts !== undefined && (
+                        <span className={cmp.deltaPts >= 0 ? 'text-[var(--accent)] font-bold' : 'text-[var(--red)] font-bold'}>
+                          الفارق: {cmp.deltaPts >= 0 ? `+${cmp.deltaPts}` : cmp.deltaPts}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="hidden md:block table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>الجولة</th>
+                    <th>الحالة</th>
+                    <th>قائدك مقابل النموذج</th>
+                    <th className="num">نقاط القائد</th>
+                    <th className="num">التشكيلة (أنت / النموذج)</th>
+                    <th className="num">الفارق</th>
+                    <th>ملاحظة</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {humanLocks.map((lk) => {
+                    const cmp = comparisons.find((c) => c.gw === lk.gw);
+                    return (
+                      <tr key={`${lk.gw}-${lk.accountId}`}>
+                        <td className="num font-bold text-white">الجولة {lk.gw}</td>
+                        <td className="text-xs">
+                          {cmp?.status === 'evaluated' ? (
+                            <span className="text-[var(--accent)] font-bold">مُقيّم</span>
+                          ) : (
+                            <span className="text-[var(--amber)]">بانتظار النتائج</span>
+                          )}
+                        </td>
+                        <td className="text-xs">
+                          <b className="text-white">
+                            {cmp?.humanCaptainName || playerMap.get(lk.captainId)?.webName || `#${lk.captainId}`}
+                          </b>{' '}
+                          <span className="text-[var(--muted)]">مقابل</span>{' '}
+                          <b className="text-[var(--gold)]">
+                            {cmp?.modelCaptainName || playerMap.get(lk.modelCaptainId)?.webName || `#${lk.modelCaptainId}`}
+                          </b>
+                        </td>
+                        <td className="num text-xs">
+                          {cmp?.status === 'evaluated'
+                            ? `${cmp.humanCaptainPts} / ${cmp.modelCaptainPts}`
+                            : '—'}
+                        </td>
+                        <td className="num text-xs">
+                          {cmp?.status === 'evaluated'
+                            ? `${cmp.humanXiActualPts} / ${cmp.modelXiActualPts}`
+                            : `متوقع ${lk.humanXiExpectedXp} / ${lk.modelXiExpectedXp}`}
+                        </td>
+                        <td
+                          className={`num font-black text-xs ${
+                            cmp?.deltaPts === null || cmp?.deltaPts === undefined
+                              ? 'text-[var(--muted)]'
+                              : cmp.deltaPts >= 0
+                              ? 'text-[var(--accent)]'
+                              : 'text-[var(--red)]'
+                          }`}
+                        >
+                          {cmp?.deltaPts !== null && cmp?.deltaPts !== undefined
+                            ? `${cmp.deltaPts >= 0 ? '+' : ''}${cmp.deltaPts}`
+                            : '—'}
+                        </td>
+                        <td className="text-[11px] text-[var(--muted)] max-w-[180px] truncate">
+                          {lk.notes || '—'}
+                        </td>
+                        <td className="text-end">
+                          <button
+                            onClick={() => handleDeleteLock(lk.gw, lk.accountId)}
+                            className="btn-ghost p-1 text-[var(--muted)] hover:text-[var(--red)]"
+                            title="حذف السجل"
+                            aria-label="حذف"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
@@ -1001,7 +1136,7 @@ export function BacktestView({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div className="surface-card p-3.5 sm:p-4 min-w-0 space-y-2.5">
           <h3 className="font-bold text-sm">
-            التشخيص المستمر للأخطاء بعد الجولة GW{report.diagnostics.latestEvaluatedGw}
+            التشخيص المستمر للأخطاء بعد الجولة {report.diagnostics.latestEvaluatedGw}
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
             <div className="surface-sub p-2.5">
@@ -1040,15 +1175,39 @@ export function BacktestView({
 
         <div className="surface-card p-3.5 sm:p-4 min-w-0 space-y-2.5">
           <h3 className="font-bold text-sm">
-            أكبر الفجوات المسجلة في GW{report.diagnostics.latestEvaluatedGw} (Largest Residuals)
+            أكبر الفجوات المسجلة في الجولة {report.diagnostics.latestEvaluatedGw}
           </h3>
-          <div className="table-wrap max-h-[240px] overflow-y-auto">
+          <div className="md:hidden space-y-2 max-h-[260px] overflow-y-auto">
+            {report.diagnostics.largestErrors.map((e) => (
+              <div key={e.playerId} className="surface-sub p-2.5 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="font-bold text-white">
+                    {e.webName} <span className="latin text-[var(--muted)]">({e.club})</span>
+                  </div>
+                  <div className="text-[11px] text-[var(--amber)]">
+                    {e.errorSource === 'minutes_miss'
+                      ? 'مفاجأة دقائق'
+                      : e.errorSource === 'attacking_variance'
+                      ? 'تفاوت هجومي'
+                      : e.errorSource === 'clean_sheet_swing'
+                      ? 'شباك نظيفة'
+                      : 'بونص/دفاع'}
+                  </div>
+                </div>
+                <div className="num text-end">
+                  <div className="font-black text-[var(--gold)]">فعلي {e.actualPts}</div>
+                  <div className="text-[11px] text-[var(--muted)]">متوقع {e.predictedXp.toFixed(1)}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block table-wrap max-h-[240px] overflow-y-auto">
             <table>
               <thead>
                 <tr>
                   <th>اللاعب</th>
-                  <th className="num">متوقع / EP</th>
-                  <th className="num">فعلي</th>
+                  <th className="num">متوقع / الرسمي</th>
+                  <th className="num">الفعلي</th>
                   <th className="num">الدقائق</th>
                   <th>السبب المصنّف</th>
                 </tr>
@@ -1104,7 +1263,7 @@ export function BacktestView({
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-black text-white flex items-center gap-1.5 num">
                     <CheckCircle2 size={14} className="text-[var(--accent)]" />
-                    GW{snap.gw} · {snap.playerCount} لاعباً
+                    الجولة {snap.gw} · {snap.playerCount} لاعباً
                   </span>
                   <span className="num text-[10.5px] text-[var(--muted)]">
                     {snap.lockedAt.slice(0, 16).replace('T', ' ')}

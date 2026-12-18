@@ -119,11 +119,11 @@ export function AuthAccountModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4"
+      className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-[#0D1424] border border-[var(--line)] rounded-2xl p-4 sm:p-5 shadow-2xl space-y-5"
+        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto surface-menu rounded-2xl p-4 sm:p-5 space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -353,9 +353,9 @@ export function AuthAccountModal({
 
                   <div className="flex items-center justify-between text-[11px] text-[var(--muted)] pt-2 border-t border-[var(--line)]">
                     <div className="flex items-center gap-2.5 num">
-                      <span>{acc.formation}</span>
-                      <span>£{acc.bank.toFixed(1)}m</span>
-                      <span>{acc.freeTransfers} FT</span>
+                      <span dir="ltr" className="bidi-isolate">{acc.formation}</span>
+                      <span dir="ltr" className="bidi-isolate">£{acc.bank.toFixed(1)}m</span>
+                      <span>{acc.freeTransfers} انتقال</span>
                     </div>
                     {!isActive ? (
                       <button

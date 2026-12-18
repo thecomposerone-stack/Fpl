@@ -22,6 +22,7 @@ import type {
   TeamTacticalProfile,
 } from '../types/fpl';
 import { apiFetch } from '../utils/apiClient';
+import { posLabelAr } from './UxHelpers';
 
 const ARCHETYPE_OPTIONS: Array<{ id: 'all' | BreakoutArchetype; label: string }> = [
   { id: 'all', label: 'كل الأنماط' },
@@ -201,7 +202,7 @@ export function BreakoutEngineView({
           </h1>
           <p className="text-xs sm:text-sm text-[var(--muted)] mt-1">
             تحليل تقاطع البصمة التكتيكية للفرق مع الثغرات الدفاعية للخصم والقدرات البدنية والفنية
-            للاعبين — الجولة <span className="num text-white font-bold">GW{report.targetGw}</span>
+            للاعبين — <span className="num text-white font-bold">الجولة {report.targetGw}</span>
           </p>
         </div>
 
@@ -311,16 +312,16 @@ export function BreakoutEngineView({
                     <div className="font-bold text-white truncate">
                       {h.webName}{' '}
                       <span className="latin text-[11px] text-[var(--muted)]">
-                        ({h.club} · {h.pos})
+                        ({h.club} · {posLabelAr(h.pos)})
                       </span>
                     </div>
                     <div className="text-[11px] text-[var(--muted)] truncate">
-                      <span className="num">GW{h.gw}</span> ضد{' '}
+                      <span className="num">الجولة {h.gw}</span> ضد{' '}
                       <span className="latin">{h.opponentShort}</span> · {h.archetypeLabel}
                     </div>
                   </div>
                   <div className="text-end shrink-0">
-                    <div className="num font-black text-[var(--accent)]">{h.actualPts} pts</div>
+                    <div className="num font-black text-[var(--accent)]">{h.actualPts} نقطة</div>
                     <div className="num text-[10px] text-[var(--muted)]">
                       مؤشر {h.breakoutScore} · {h.actualMin}&apos;
                     </div>
@@ -338,7 +339,7 @@ export function BreakoutEngineView({
           <div>
             <h2 className="text-base font-black flex items-center gap-2">
               <Target className="text-[var(--blue)] shrink-0" size={18} />
-              محلل المواجهات التكتيكية — الجولة <span className="num">GW{report.targetGw}</span>
+              محلل المواجهات التكتيكية — <span className="num">الجولة {report.targetGw}</span>
             </h2>
             <p className="text-xs text-[var(--muted)] mt-0.5">
               اختر أي مباراة لكشف ثغرات الخصم وقنوات الاختراق المتوقعة وأبرز المرشحين للتوهج فيها
@@ -614,7 +615,7 @@ export function BreakoutEngineView({
             <h2 className="text-base font-black flex items-center gap-2">
               <Zap className="text-[var(--gold)] shrink-0" size={18} />
               اللاعبون الأكثر ترجيحاً للتوهّج والانفجار النقطي —{' '}
-              <span className="num">GW{report.targetGw}</span>
+              <span className="num">الجولة {report.targetGw}</span>
             </h2>
             <p className="text-xs text-[var(--muted)] mt-0.5">
               دمج القدرات البدنية (أقصى سرعة، السبرنتات) مع جودة التسديد (xGOT−xG) ونقاط ضعف الخصم
@@ -633,7 +634,7 @@ export function BreakoutEngineView({
                     : 'border-[var(--line)] text-[var(--muted)] hover:text-white'
                 }`}
               >
-                {pos === 'ALL' ? 'الكل' : pos}
+                {pos === 'ALL' ? 'الكل' : posLabelAr(pos)}
               </button>
             ))}
 
@@ -695,13 +696,13 @@ export function BreakoutEngineView({
             <thead>
               <tr>
                 <th>#</th>
-                <th>اللاعب</th>
+                <th className="sticky start-0 bg-[#0D1424] z-10">اللاعب</th>
                 <th>المباراة</th>
                 <th>النمط التكتيكي</th>
                 <th>مؤشر التوهّج</th>
                 <th>التفوق ×</th>
-                <th>xP</th>
-                <th>P(+10)</th>
+                <th>المتوقع (xP)</th>
+                <th>احتمال 10+</th>
                 <th>السرعة / سبرنت</th>
                 <th>صندوق / xGOT−xG</th>
                 <th>الأسباب وتفكيك الدرجة</th>
@@ -712,22 +713,23 @@ export function BreakoutEngineView({
               {filteredCandidates.slice(0, 35).map((c, idx) => (
                 <tr key={c.playerId}>
                   <td className="num text-[var(--muted)]">{idx + 1}</td>
-                  <td>
+                  <td className="sticky start-0 bg-[#0D1424] z-10">
                     <button
                       onClick={() => openPlayerById(c.playerId)}
                       className="text-start hover:text-[var(--accent)] transition"
                     >
                       <div className="font-bold text-white">{c.webName}</div>
-                      <div className="text-[11px] text-[var(--muted)] latin num">
-                        {c.club} · {c.pos} · £{c.price.toFixed(1)}m · {c.selectedByPercent.toFixed(1)}%
+                      <div className="text-[11px] text-[var(--muted)] num">
+                        <span className="latin">{c.club}</span> · {posLabelAr(c.pos)} ·{' '}
+                        <span dir="ltr" className="bidi-isolate">£{c.price.toFixed(1)}m</span> · {c.selectedByPercent.toFixed(1)}%
                       </div>
                     </button>
                   </td>
                   <td>
-                    <div className="text-xs font-bold latin">
+                    <div dir="ltr" className="text-xs font-bold latin bidi-isolate">
                       {c.isHome ? 'vs' : '@'} {c.opponentShort}
                     </div>
-                    <div className="text-[10px] text-[var(--muted)] num">FDR {c.fdr}</div>
+                    <div className="text-[10px] text-[var(--muted)] num">صعوبة {c.fdr}</div>
                   </td>
                   <td className="text-xs text-white/90">{c.archetypeLabel}</td>
                   <td>
@@ -835,20 +837,58 @@ export function BreakoutEngineView({
           </select>
         </div>
 
-        <div className="table-wrap">
+        {/* Mobile Cards (Zero Horizontal Scroll) */}
+        <div className="md:hidden space-y-2.5">
+          {sortedTeams.map((t) => (
+            <div key={t.teamId} className="surface-sub p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-sm text-white">{t.name}</div>
+                  <div className="text-[11px] text-[var(--muted)]">{t.tacticalStyleLabel}</div>
+                </div>
+                <span className="num text-xs font-bold text-slate-300">
+                  استحواذ {t.possessionAvg.toFixed(1)}%
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg bg-black/25 py-1.5 px-1">
+                  <div className="text-[10px] text-[var(--muted)]">هجوم مفتوح</div>
+                  <div className="num text-xs font-bold text-white">{t.openPlayXgPer90.toFixed(2)}</div>
+                </div>
+                <div className="rounded-lg bg-black/25 py-1.5 px-1">
+                  <div className="text-[10px] text-[var(--muted)]">أهداف مستقبلة</div>
+                  <div className="num text-xs font-bold text-[var(--red)]">{t.xgcPer90.toFixed(2)}</div>
+                </div>
+                <div className="rounded-lg bg-black/25 py-1.5 px-1">
+                  <div className="text-[10px] text-[var(--muted)]">ثغرة المرتدات</div>
+                  <div className="num text-xs font-bold text-[var(--gold)]">
+                    {t.defVulnerabilityTransition}
+                  </div>
+                </div>
+              </div>
+              <div className="text-[11px] space-y-0.5">
+                <div className="text-[var(--accent)]">+ {t.strengths[0] || 'توازن عام'}</div>
+                <div className="text-[var(--red)]">− {t.weaknesses[0] || 'صلابة دفاعية'}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden md:block table-wrap">
           <table>
             <thead>
               <tr>
                 <th>النادي</th>
                 <th>النهج التكتيكي</th>
-                <th>استحواذ%</th>
-                <th>OP xG/90</th>
-                <th>SP xG/90</th>
-                <th>xGC/90</th>
-                <th>قوة التحولات</th>
+                <th>الاستحواذ%</th>
+                <th>هجوم لعب مفتوح</th>
+                <th>خطورة الكرات الثابتة</th>
+                <th>الأهداف المستقبلة</th>
+                <th>سرعة التحولات</th>
                 <th>ثغرة المرتدات</th>
                 <th>ثغرة الصندوق</th>
-                <th>ثغرة الهوائي</th>
+                <th>ثغرة الكرات الهوائية</th>
                 <th>أبرز نقاط القوة والضعف</th>
               </tr>
             </thead>
@@ -858,7 +898,7 @@ export function BreakoutEngineView({
                   <td>
                     <div className="font-bold text-white">{t.name}</div>
                     <div className="text-[11px] text-[var(--muted)] latin num">
-                      {t.shortName} · {t.matchesAnalyzed} matches
+                      {t.shortName} · {t.matchesAnalyzed} مباراة
                     </div>
                   </td>
                   <td className="text-xs text-[var(--accent)] font-bold">{t.tacticalStyleLabel}</td>
@@ -905,25 +945,26 @@ function BreakoutMobileCard({
             <span className="num text-[var(--muted)] me-1.5">#{rank}</span>
             {c.webName}
           </div>
-          <div className="text-[11px] text-[var(--muted)] latin num">
-            {c.club} · {c.pos} · £{c.price.toFixed(1)}m · {c.isHome ? 'vs' : '@'} {c.opponentShort} (FDR{' '}
-            {c.fdr})
+          <div className="text-[11px] text-[var(--muted)] num">
+            <span className="latin">{c.club}</span> · {posLabelAr(c.pos)} ·{' '}
+            <span dir="ltr" className="bidi-isolate">£{c.price.toFixed(1)}m</span> ·{' '}
+            <span dir="ltr" className="latin bidi-isolate">{c.isHome ? 'vs' : '@'} {c.opponentShort}</span> (صعوبة {c.fdr})
           </div>
         </button>
 
         <div className="text-end shrink-0">
           <div className="num text-base font-black text-[var(--accent)]">{c.breakoutScore}</div>
-          <div className="num text-[10px] text-[var(--gold)]">×{c.surgeMultiplier.toFixed(2)} surge</div>
+          <div className="num text-[10px] text-[var(--gold)]">×{c.surgeMultiplier.toFixed(2)}</div>
         </div>
       </div>
 
       <div className="grid grid-cols-4 gap-2 text-center bg-[#0B1325] rounded-xl p-2 text-[11px]">
         <div>
-          <div className="text-[var(--muted)] text-[10px]">xP</div>
+          <div className="text-[var(--muted)] text-[10px]">المتوقعة (xP)</div>
           <div className="num font-black text-white">{c.expectedXp.toFixed(1)}</div>
         </div>
         <div>
-          <div className="text-[var(--muted)] text-[10px]">P(+10)</div>
+          <div className="text-[var(--muted)] text-[10px]">احتمال 10+</div>
           <div className="num font-bold text-[var(--accent)]">{c.pHaul10Plus.toFixed(0)}%</div>
         </div>
         <div>

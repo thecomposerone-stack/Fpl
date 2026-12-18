@@ -26,6 +26,7 @@ import {
 } from '../utils/fplEngine';
 import { apiFetch } from '../utils/apiClient';
 import { PlayerGwBars, ShotMapPitch } from './Charts';
+import { InfoHint, posLabelAr } from './UxHelpers';
 
 type ModalTab = 'model' | 'matches' | 'attack' | 'pass' | 'dribble' | 'defence' | 'fpl';
 type SelectedTimelineKey =
@@ -437,34 +438,38 @@ function UpcomingFixtureForecastCard({
           {/* Threshold Probabilities & Risks */}
           <div className="grid sm:grid-cols-2 gap-3">
             <div className="surface-card p-3 space-y-2">
-              <div className="text-[11px] font-bold text-[var(--gold)]">
-                احتمالات العائد والنطاق (Monte Carlo)
+              <div className="text-[11px] font-bold text-[var(--gold)] inline-flex items-center">
+                احتمالات العائد والنطاق (10,000 محاكاة)
+                <InfoHint
+                  title="قراءة احتمالات النقاط"
+                  text="توضح فرصة تحقيق اللاعب لكل حد من النقاط في المباراة، مع الحد الأدنى المعتاد (P10) والوسيط والحد الأعلى (P90)."
+                />
               </div>
-              <div className="grid grid-cols-5 gap-1 text-center text-[11px] num">
+              <div className="grid grid-cols-5 gap-1 text-center text-[10.5px] num">
                 <div className="bg-black/25 rounded p-1.5">
-                  <div className="text-[9.5px] text-[var(--muted)]">P(0)</div>
+                  <div className="text-[9.5px] text-[var(--muted)]">0 نقاط</div>
                   <div className="font-bold">{Math.round(forecast.probs.p0 * 100)}%</div>
                 </div>
                 <div className="bg-black/25 rounded p-1.5">
-                  <div className="text-[9.5px] text-[var(--muted)]">P(2+)</div>
+                  <div className="text-[9.5px] text-[var(--muted)]">2+ نقاط</div>
                   <div className="font-bold">{Math.round(forecast.probs.p2Plus * 100)}%</div>
                 </div>
                 <div className="bg-black/25 rounded p-1.5">
-                  <div className="text-[9.5px] text-[var(--muted)]">P(5+)</div>
+                  <div className="text-[9.5px] text-[var(--muted)]">5+ نقاط</div>
                   <div className="font-bold text-[var(--accent)]">{Math.round(forecast.probs.p5Plus * 100)}%</div>
                 </div>
                 <div className="bg-black/25 rounded p-1.5">
-                  <div className="text-[9.5px] text-[var(--muted)]">P(10+)</div>
+                  <div className="text-[9.5px] text-[var(--muted)]">10+ نقاط</div>
                   <div className="font-bold text-[var(--gold)]">{Math.round(forecast.probs.p10Plus * 100)}%</div>
                 </div>
                 <div className="bg-black/25 rounded p-1.5">
-                  <div className="text-[9.5px] text-[var(--muted)]">P(15+)</div>
+                  <div className="text-[9.5px] text-[var(--muted)]">15+ نقطة</div>
                   <div className="font-bold">{Math.round(forecast.probs.p15Plus * 100)}%</div>
                 </div>
               </div>
               <div className="text-[11px] text-[var(--muted)] num">
-                P10: <b className="text-white">{forecast.probs.q10}</b> · Median:{' '}
-                <b className="text-[var(--accent)]">{forecast.probs.median}</b> · P90:{' '}
+                الحد الأدنى (P10): <b className="text-white">{forecast.probs.q10}</b> · الوسيط:{' '}
+                <b className="text-[var(--accent)]">{forecast.probs.median}</b> · الحد الأعلى (P90):{' '}
                 <b className="text-[var(--gold)]">{forecast.probs.q90}</b>
               </div>
             </div>
@@ -676,12 +681,12 @@ export function PlayerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-xs pt-[max(1rem,var(--safe-area-inset-top))] pb-8"
+      className="fixed inset-0 z-[75] overflow-y-auto bg-black/80 backdrop-blur-xs pt-[max(1rem,var(--safe-area-inset-top))] pb-8"
       onClick={onClose}
     >
       <div className="min-h-full flex items-end sm:items-center justify-center p-2 sm:p-4">
         <div
-          className="w-full max-w-[920px] bg-[#111A2E] border border-[var(--line)] rounded-2xl p-4 sm:p-6 shadow-2xl"
+          className="w-full max-w-[920px] surface-menu rounded-2xl p-4 sm:p-6"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
@@ -691,16 +696,17 @@ export function PlayerModal({
                 <h3 className="text-xl font-black text-white truncate">{player.fullName}</h3>
                 {player.liveStatus && (
                   <span className="text-[11px] font-black px-2 py-0.5 rounded bg-[var(--accent)] text-[#04170F] num">
-                    {player.liveStatus.isLive ? 'LIVE' : 'محدث'} {player.liveStatus.matchClock} ·{' '}
-                    {player.liveStatus.livePoints} pts
+                    {player.liveStatus.isLive ? 'مباشر' : 'محدث'} {player.liveStatus.matchClock} ·{' '}
+                    {player.liveStatus.livePoints} نقطة
                   </span>
                 )}
               </div>
               <p className="text-xs sm:text-sm text-[var(--muted)] mt-0.5">
-                <span className="latin">
-                  {player.club} · {player.pos} · £{player.price.toFixed(1)}m · Own{' '}
-                  {player.selectedByPercent.toFixed(1)}%
-                </span>
+                <span className="latin">{player.club}</span> · {posLabelAr(player.pos)} ({player.pos}) ·{' '}
+                <span dir="ltr" className="num bidi-isolate">
+                  £{player.price.toFixed(1)}m
+                </span>{' '}
+                · ملكية <span className="num">{player.selectedByPercent.toFixed(1)}%</span>
                 {' · '}
                 <span
                   className={
@@ -798,7 +804,7 @@ export function PlayerModal({
                   }}
                   className={`fdr-${fx.fdr} rounded-lg py-1.5 px-0.5 sm:px-1 text-center text-[10px] sm:text-[11px] font-bold min-w-0 hover:brightness-110 transition`}
                 >
-                  <div className="num opacity-80 text-[9px] sm:text-[10px]">GW{fx.gw}</div>
+                  <div className="num opacity-80 text-[9px] sm:text-[10px]">ج{fx.gw}</div>
                   <div className="truncate">
                     {fx.opponentShort} ({fx.isHome ? 'H' : 'A'})
                   </div>
@@ -813,22 +819,22 @@ export function PlayerModal({
           </div>
 
           {/* Sub-tabs */}
-          <div className="flex gap-1.5 mt-4 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="flex flex-wrap gap-1.5 mt-4">
             {(
               [
-                ['model', 'التحليل الاحتمالي (10k MC)'],
+                ['model', 'التحليل الاحتمالي (10k محاكاة)'],
                 ['matches', `المباريات والجدول (${reversedHistory.length + upcomingForecasts.length})`],
-                ['attack', 'هجومي · Attack'],
-                ['pass', 'صناعة · Passing'],
-                ['dribble', 'مراوغة وبدني'],
-                ['defence', 'دفاعي · Defence'],
-                ['fpl', 'أرقام FPL'],
+                ['attack', 'الهجوم والتسديد'],
+                ['pass', 'الصناعة والتمريرات'],
+                ['dribble', 'المراوغة والبدني'],
+                ['defence', 'الدفاع'],
+                ['fpl', 'أرقام فانتازي'],
               ] as Array<[ModalTab, string]>
             ).map(([k, lbl]) => (
               <button
                 key={k}
                 onClick={() => setSubTab(k)}
-                className={`btn-ghost px-3 py-1.5 text-xs whitespace-nowrap shrink-0 ${
+                className={`btn-ghost px-3 min-h-[36px] text-xs ${
                   subTab === k ? 'active' : ''
                 }`}
               >
@@ -987,21 +993,21 @@ export function PlayerModal({
                         توزيع محاكاة مونت كارلو ({player.prediction.monteCarlo.trials.toLocaleString()} محاكاة)
                       </h4>
                       <div className="flex flex-wrap gap-2 text-[11px] num">
-                        <span className="text-[var(--muted)]">P(0): <b className="text-white">{Math.round(player.prediction.monteCarlo.p0 * 100)}%</b></span>
-                        <span className="text-[var(--muted)]">P(2+): <b className="text-[var(--blue)]">{Math.round(player.prediction.monteCarlo.p2Plus * 100)}%</b></span>
-                        <span className="text-[var(--muted)]">P(5+): <b className="text-[var(--accent)]">{Math.round(player.prediction.monteCarlo.p5Plus * 100)}%</b></span>
-                        <span className="text-[var(--muted)]">P(10+): <b className="text-[var(--gold)]">{Math.round(player.prediction.monteCarlo.p10Plus * 100)}%</b></span>
-                        <span className="text-[var(--muted)]">P(15+): <b className="text-white">{Math.round(player.prediction.monteCarlo.p15Plus * 100)}%</b></span>
+                        <span className="text-[var(--muted)]">0 نقاط: <b className="text-white">{Math.round(player.prediction.monteCarlo.p0 * 100)}%</b></span>
+                        <span className="text-[var(--muted)]">2+ نقاط: <b className="text-[var(--blue)]">{Math.round(player.prediction.monteCarlo.p2Plus * 100)}%</b></span>
+                        <span className="text-[var(--muted)]">5+ نقاط: <b className="text-[var(--accent)]">{Math.round(player.prediction.monteCarlo.p5Plus * 100)}%</b></span>
+                        <span className="text-[var(--muted)]">10+ نقاط: <b className="text-[var(--gold)]">{Math.round(player.prediction.monteCarlo.p10Plus * 100)}%</b></span>
+                        <span className="text-[var(--muted)]">15+ نقطة: <b className="text-white">{Math.round(player.prediction.monteCarlo.p15Plus * 100)}%</b></span>
                       </div>
                     </div>
                     <MonteCarloHistogram histogram={player.prediction.monteCarlo.histogram} />
                     <div className="flex flex-wrap justify-between gap-2 text-[11px] text-[var(--muted)] num pt-1 border-t border-[var(--line)]">
-                      <span>P10: <b className="text-white">{player.prediction.monteCarlo.q10}</b></span>
+                      <span>الحد الأدنى (P10): <b className="text-white">{player.prediction.monteCarlo.q10}</b></span>
                       <span>P25: <b className="text-white">{player.prediction.monteCarlo.q25}</b></span>
-                      <span>Median: <b className="text-[var(--accent)]">{player.prediction.monteCarlo.median}</b></span>
+                      <span>الوسيط: <b className="text-[var(--accent)]">{player.prediction.monteCarlo.median}</b></span>
                       <span>P75: <b className="text-white">{player.prediction.monteCarlo.q75}</b></span>
-                      <span>P90: <b className="text-[var(--gold)]">{player.prediction.monteCarlo.q90}</b></span>
-                      <span>SD: <b className="text-white">{player.prediction.monteCarlo.stdDev}</b></span>
+                      <span>الحد الأعلى (P90): <b className="text-[var(--gold)]">{player.prediction.monteCarlo.q90}</b></span>
+                      <span>التشتت (SD): <b className="text-white">{player.prediction.monteCarlo.stdDev}</b></span>
                     </div>
                   </div>
                 </>
@@ -1066,12 +1072,80 @@ export function PlayerModal({
                     </div>
                   </div>
 
-                  {/* Unified Selectable Timeline Table */}
-                  <div className="table-wrap max-h-[240px] overflow-y-auto border border-[var(--line)] rounded-xl">
+                  {/* Mobile Timeline List (Zero Horizontal Scroll) */}
+                  <div className="md:hidden max-h-[260px] overflow-y-auto border border-[var(--line)] rounded-xl divide-y divide-[var(--line)]">
+                    {unifiedTimeline.map((entry, idx) => {
+                      const isSelected = idx === activeTimelineIdx;
+                      if (entry.kind === 'upcoming') {
+                        const f = entry.forecast;
+                        const isPost = f.status === 'postponed' || f.status === 'cancelled';
+                        return (
+                          <button
+                            key={entry.key}
+                            onClick={() => selectTimelineByIdx(idx)}
+                            className={`w-full text-start p-3 flex items-center justify-between gap-2 transition ${
+                              isSelected ? 'bg-[var(--blue)]/15' : 'hover:bg-white/[0.03]'
+                            }`}
+                          >
+                            <div>
+                              <div className="text-xs font-bold text-white">
+                                <span className="num text-[var(--blue)] me-1.5">الجولة {f.gw}</span>
+                                <span className="latin">{f.opponentShort}</span>{' '}
+                                <span className="text-[var(--muted)]">({f.isHome ? 'ملعبه' : 'خارج'})</span>
+                              </div>
+                              <div className="text-[11px] text-[var(--muted)] mt-0.5 num">
+                                {isPost ? 'مؤجلة' : `قادمة · صعوبة ${f.fdr} · ${f.minutes.expectedMinutes.toFixed(0)}د`}
+                              </div>
+                            </div>
+                            <div className="text-end num shrink-0">
+                              <div className="font-black text-xs text-[var(--gold)]">
+                                {f.calibratedXp.toFixed(2)} متوقع
+                              </div>
+                              <div className="text-[10px] text-[var(--muted)]">
+                                شباك نظيفة {Math.round(f.teamCsProb * 100)}%
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      }
+                      const m = entry.match;
+                      return (
+                        <button
+                          key={entry.key}
+                          onClick={() => selectTimelineByIdx(idx)}
+                          className={`w-full text-start p-3 flex items-center justify-between gap-2 transition ${
+                            isSelected ? 'bg-[var(--accent)]/12' : 'hover:bg-white/[0.03]'
+                          }`}
+                        >
+                          <div>
+                            <div className="text-xs font-bold text-white">
+                              <span className="num me-1.5">الجولة {m.round}</span>
+                              <span className="latin">{m.opponentShort}</span>{' '}
+                              <span className="text-[var(--muted)]">({m.wasHome ? 'ملعبه' : 'خارج'})</span>
+                            </div>
+                            <div className="text-[11px] text-[var(--muted)] mt-0.5 num">
+                              {m.minutes}د · أهداف {m.goalsScored} · صناعة {m.assists}
+                            </div>
+                          </div>
+                          <div className="text-end num shrink-0">
+                            <div className="font-black text-xs text-[var(--accent)]">
+                              {m.totalPoints} نقطة
+                            </div>
+                            <div className="text-[10px] text-[var(--muted)]">
+                              بونص {m.bonus}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Unified Selectable Timeline Table (Desktop) */}
+                  <div className="hidden md:block table-wrap max-h-[240px] overflow-y-auto border border-[var(--line)] rounded-xl">
                     <table>
                       <thead>
                         <tr>
-                          <th>GW</th>
+                          <th>الجولة</th>
                           <th>الخصم والنتيجة</th>
                           <th>الحالة</th>
                           <th className="num">دق / E[Min]</th>

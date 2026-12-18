@@ -124,14 +124,14 @@ export const SeasonDecisionView: React.FC = () => {
     return (
       <div className="surface-card p-10 text-center text-slate-300 flex flex-col items-center gap-3">
         <RefreshCw className="w-6 h-6 animate-spin text-[#00E68C]" />
-        <p className="text-sm">جاري تحميل تقرير التحقق الإحصائي لـ 6 مواسم...</p>
+        <p className="text-sm">جاري تحميل تقرير التحقق لـ 6 مواسم...</p>
       </div>
     );
   }
 
   if (error || !report) {
     return (
-      <div className="surface-card p-6 border border-rose-500/30 text-rose-200 flex items-center justify-between gap-4">
+      <div className="surface-card p-6 border border-rose-500/30 text-rose-200 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <AlertTriangle className="w-5 h-5 shrink-0" />
           <div>
@@ -153,29 +153,28 @@ export const SeasonDecisionView: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Header Summary */}
-      <div className="surface-card p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="surface-card p-4 sm:p-5">
+        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <FlaskConical className="w-5 h-5 text-[#00E68C]" />
-              <h2 className="text-lg font-extrabold text-white">
-                استخبارات قرار الموسم (6 مواسم تاريخية · خالي من التسرب الزمني)
+              <FlaskConical className="w-5 h-5 text-[#00E68C] shrink-0" />
+              <h2 className="text-base sm:text-lg font-extrabold text-white">
+                تقييم قرارات الموسم (مقارنة 6 مواسم تاريخية دون تسرب زمني)
               </h2>
             </div>
             <p className="text-xs text-slate-400">
-              المصدر: <span className="text-slate-200 font-semibold">{report.dataSource}</span> · البذرة العشوائية:{' '}
-              <span className="num text-[#00E68C]">{report.seed}</span>
+              المصدر: <span className="text-slate-200 font-semibold">{report.dataSource}</span>
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center">
             <div className="surface-sub px-3 py-2 text-center">
               <div className="text-[10px] text-slate-400">الجولات المختبرة</div>
               <div className="num text-base font-bold text-white">{report.totalEvaluatedGws}</div>
             </div>
             <div className="surface-sub px-3 py-2 text-center">
-              <div className="text-[10px] text-slate-400">المراحل المقبولة (CI&gt;0)</div>
+              <div className="text-[10px] text-slate-400">تحسينات مثبتة علمياً</div>
               <div className="num text-base font-bold text-[#00E68C]">
-                {acceptedCount} / {report.phaseVerdicts.length}
+                {acceptedCount} من {report.phaseVerdicts.length}
               </div>
             </div>
           </div>
@@ -183,13 +182,11 @@ export const SeasonDecisionView: React.FC = () => {
       </div>
 
       {/* Phase Verdicts */}
-      <div className="surface-card p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-[#FFC24B]" />
-            أحكام المراحل (فاصل ثقة 95% Bootstrap — يُرفض أي مكوّن يشمل فاصله الصفر)
-          </h3>
-        </div>
+      <div className="surface-card p-4 sm:p-5 space-y-3">
+        <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 text-[#FFC24B] shrink-0" />
+          أي تحسينات نجحت فعلاً؟ (يُعتمد التحسين فقط إذا ثبت تفوقه بثقة 95%)
+        </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {report.phaseVerdicts.map((v) => (
             <div
@@ -202,11 +199,11 @@ export const SeasonDecisionView: React.FC = () => {
                 <span className="text-xs font-bold text-slate-300">{v.phase}</span>
                 {v.accepted ? (
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#00E68C]">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> مقبول
+                    <CheckCircle2 className="w-3.5 h-3.5" /> مُعتمد
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-400">
-                    <XCircle className="w-3.5 h-3.5" /> مرفوض افتراضياً
+                    <XCircle className="w-3.5 h-3.5" /> مستبعد افتراضياً
                   </span>
                 )}
               </div>
@@ -222,7 +219,7 @@ export const SeasonDecisionView: React.FC = () => {
                 </span>
               </div>
               <div className="num text-[10.5px] text-slate-400">
-                CI95%: [{v.ci95.ciLow}, {v.ci95.ciHigh}]
+                نطاق الثقة 95%: [{v.ci95.ciLow}, {v.ci95.ciHigh}]
               </div>
               <p className="text-[11px] text-slate-300 leading-relaxed">{v.reason}</p>
             </div>
@@ -230,24 +227,69 @@ export const SeasonDecisionView: React.FC = () => {
         </div>
       </div>
 
-      {/* 6-Season Average Policy Leaderboard */}
-      <div className="surface-card p-5 space-y-3">
+      {/* 6-Season Average Policy Leaderboard (Mobile Cards + Desktop Table) */}
+      <div className="surface-card p-4 sm:p-5 space-y-3">
         <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-[#4EA8FF]" />
-          مقارنة السياسات (متوسط 6 مواسم بنفس قواعد الانتقالات والميزانية تماماً)
+          <TrendingUp className="w-4 h-4 text-[#4EA8FF] shrink-0" />
+          مقارنة استراتيجيات اللعب (متوسط 6 مواسم بنفس القواعد والميزانية)
         </h3>
-        <div className="table-wrap">
+
+        {/* Mobile Cards */}
+        <div className="md:hidden space-y-2.5">
+          {report.leaderboard.map((row) => (
+            <div key={row.key} className="surface-sub p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-extrabold text-white">{row.label}</div>
+                <div className="num text-sm font-black text-[#00E68C] shrink-0">
+                  {row.avgSeasonPts} نقطة
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg bg-black/25 py-1.5 px-1">
+                  <div className="text-[10px] text-slate-400">متوسط/جولة</div>
+                  <div className="num text-xs font-bold text-white">{row.avgGwPts}</div>
+                </div>
+                <div className="rounded-lg bg-black/25 py-1.5 px-1">
+                  <div className="text-[10px] text-slate-400">تذبذب النقاط</div>
+                  <div className="num text-xs font-bold text-slate-200">{row.avgGwStdDev}</div>
+                </div>
+                <div className="rounded-lg bg-black/25 py-1.5 px-1">
+                  <div className="text-[10px] text-slate-400">مكسب القائد</div>
+                  <div className="num text-xs font-bold text-[#4EA8FF]">{row.avgCaptainBonusPts}</div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-400 num">
+                <span>أكبر تراجع: {row.avgMaxDrawdown}</span>
+                <span
+                  className={
+                    row.vsOfficialXpCi.significantPositive
+                      ? 'text-[#00E68C] font-bold'
+                      : row.vsOfficialXpCi.significantNegative
+                      ? 'text-rose-400'
+                      : 'text-slate-400'
+                  }
+                >
+                  الفارق عن الأساس: {row.vsOfficialXpCi.mean > 0 ? '+' : ''}
+                  {row.vsOfficialXpCi.mean}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden md:block table-wrap">
           <table>
             <thead>
               <tr>
-                <th>السياسة</th>
+                <th>الاستراتيجية</th>
                 <th>متوسط نقاط الموسم</th>
-                <th>نقاط/جولة</th>
-                <th>الانحراف SD</th>
-                <th>أقصى سحب DD</th>
-                <th>متوسط بونص القائد</th>
-                <th>الندم مقابل المثالي</th>
-                <th>فارق GW vs Official xP (CI95%)</th>
+                <th>متوسط كل جولة</th>
+                <th>تذبذب الجولات</th>
+                <th>أكبر تراجع</th>
+                <th>مكسب القائد</th>
+                <th>الفارق عن التشكيلة المثالية</th>
+                <th>الفارق مقابل التوقع الرسمي (ثقة 95%)</th>
               </tr>
             </thead>
             <tbody>
@@ -282,24 +324,24 @@ export const SeasonDecisionView: React.FC = () => {
       </div>
 
       {/* Phase 6: 10,000-Trial Monte Carlo Sensitivity */}
-      <div className="surface-card p-5 space-y-4">
+      <div className="surface-card p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-extrabold text-white">
-              محاكاة مونت كارلو للموسم (10,000 تجربة · تحليل الحساسية)
+              محاكاة مونت كارلو لنهاية الموسم (10,000 سيناريو محتمل)
             </h3>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-400 mt-0.5">
               {activeMc.rankUnavailableReason}
             </p>
           </div>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {(['conservative', 'baseline', 'aggressive'] as const).map((r) => (
               <button
                 key={r}
                 onClick={() => setMcRegime(r)}
-                className={`btn-ghost px-3 py-1.5 text-xs ${mcRegime === r ? 'active' : ''}`}
+                className={`btn-ghost px-3 min-h-[38px] text-xs font-bold ${mcRegime === r ? 'active' : ''}`}
               >
-                {r === 'conservative' ? 'متحفّظ' : r === 'baseline' ? 'أساسي' : 'هجومي'}
+                {r === 'conservative' ? 'أسلوب متحفظ' : r === 'baseline' ? 'أسلوب متوازن' : 'أسلوب هجومي'}
               </button>
             ))}
           </div>
@@ -311,34 +353,36 @@ export const SeasonDecisionView: React.FC = () => {
             <div className="num text-base font-bold text-[#00E68C]">{activeMc.mean}</div>
           </div>
           <div className="surface-sub p-2.5">
-            <div className="text-[10px] text-slate-400">الوسيط (Q50)</div>
+            <div className="text-[10px] text-slate-400">الوسيط (الأكثر شيوعاً)</div>
             <div className="num text-base font-bold text-white">{activeMc.median}</div>
           </div>
-          <div className="surface-sub p-2.5">
-            <div className="text-[10px] text-slate-400">النطاق 90% (Q05–Q95)</div>
+          <div className="surface-sub p-2.5 col-span-2 sm:col-span-1">
+            <div className="text-[10px] text-slate-400">النطاق المرجح بنسبة 90%</div>
             <div className="num text-xs font-bold text-slate-200 mt-1">
               {activeMc.q05} – {activeMc.q95}
             </div>
           </div>
           <div className="surface-sub p-2.5">
-            <div className="text-[10px] text-slate-400">الانحراف المعياري</div>
+            <div className="text-[10px] text-slate-400">درجة التذبذب</div>
             <div className="num text-base font-bold text-[#4EA8FF]">{activeMc.stdDev}</div>
           </div>
           <div className="surface-sub p-2.5">
-            <div className="text-[10px] text-slate-400">متوسط أقصى سحب</div>
+            <div className="text-[10px] text-slate-400">متوسط أكبر تراجع</div>
             <div className="num text-base font-bold text-amber-300">{activeMc.avgMaxDrawdown}</div>
           </div>
         </div>
 
-        <div className="grid grid-cols-12 gap-1.5 items-end h-28 pt-2">
+        <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-2 items-end pt-2">
           {activeMc.histogram.map((b) => (
-            <div key={b.bucket} className="flex flex-col items-center gap-1 h-full justify-end">
-              <div
-                className="w-full rounded-t bg-[#00E68C]/75 transition-all"
-                style={{ height: `${Math.max(4, Math.round((b.prob / maxHistProb) * 100))}%` }}
-                title={`${b.bucket}: ${(b.prob * 100).toFixed(1)}%`}
-              />
-              <span className="num text-[9px] text-slate-400 truncate w-full text-center">
+            <div key={b.bucket} className="flex flex-col items-center gap-1 justify-end">
+              <div className="w-full h-20 flex items-end">
+                <div
+                  className="w-full rounded-t bg-[#00E68C]/75 transition-all"
+                  style={{ height: `${Math.max(6, Math.round((b.prob / maxHistProb) * 100))}%` }}
+                  title={`${b.bucket}: ${(b.prob * 100).toFixed(1)}%`}
+                />
+              </div>
+              <span className="num text-[10px] text-slate-400 truncate w-full text-center">
                 {b.bucket.split('–')[0]}
               </span>
             </div>
@@ -347,10 +391,10 @@ export const SeasonDecisionView: React.FC = () => {
       </div>
 
       {/* Untested / Missing Sources Notice */}
-      <div className="surface-card p-5 space-y-2 border border-amber-500/20">
+      <div className="surface-card p-4 sm:p-5 space-y-2 border border-amber-500/20">
         <h3 className="text-xs font-extrabold text-amber-300 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4" />
-          ملاحظات الأمانة العلمية والمصادر غير المتوفرة أو المستبعدة
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          ملاحظات المصادر وحدود البيانات المتاحة
         </h3>
         <ul className="space-y-1.5 text-xs text-slate-300 list-disc list-inside">
           {report.unavailableOrUntestedSources.map((note, idx) => (

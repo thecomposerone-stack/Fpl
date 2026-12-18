@@ -45,6 +45,7 @@ import {
   XgXaScatterChart,
 } from './Charts';
 import { FdrBadge } from './DashboardAndTeamViews';
+import { FormDots } from './UxHelpers';
 
 export function ComparisonView({
   bootstrap,
@@ -222,7 +223,47 @@ export function ComparisonView({
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_330px] gap-4">
           <div className="surface-card overflow-hidden min-w-0">
-            <div className="table-wrap">
+            {/* Mobile Comparison Cards (Zero Horizontal Scroll) */}
+            <div className="md:hidden divide-y divide-[var(--line)]">
+              {metricRows.map((row) => {
+                const bestVal =
+                  row.better === 'high' ? Math.max(...row.values) : Math.min(...row.values);
+                return (
+                  <div key={row.label} className="p-3 space-y-2">
+                    <div className="text-xs font-bold text-[var(--muted)]">{row.label}</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {selected.map((p, idx) => {
+                        const val = row.values[idx];
+                        const isBest = selected.length > 1 && val === bestVal;
+                        return (
+                          <div
+                            key={p.id}
+                            className="surface-sub px-2.5 py-2 flex items-center justify-between gap-2"
+                          >
+                            <button
+                              onClick={() => onSelectPlayer(p)}
+                              className="text-xs font-bold text-white truncate"
+                            >
+                              {p.webName}
+                            </button>
+                            <span
+                              className={`num text-xs font-extrabold shrink-0 ${
+                                isBest ? 'text-[var(--accent)]' : 'text-slate-200'
+                              }`}
+                            >
+                              {row.format(val)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block table-wrap">
               <table>
                 <thead>
                   <tr>
@@ -362,10 +403,10 @@ export function OptimizerView({
   return (
     <div className="space-y-4">
       {/* Unified Optimizer Sub-Tabs */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+      <div className="flex flex-wrap gap-2">
         <button
           onClick={() => onSetSubTab('upgrades')}
-          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
             subTab === 'upgrades' ? 'active' : ''
           }`}
         >
@@ -374,7 +415,7 @@ export function OptimizerView({
         </button>
         <button
           onClick={() => onSetSubTab('transfers')}
-          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
             subTab === 'transfers' ? 'active' : ''
           }`}
         >
@@ -910,33 +951,33 @@ export function AnalyticsView({
   return (
     <div className="space-y-4">
       {/* Sub-Tabs: Analytics Hub vs Walk-Forward Backtest vs Multi-API Data Health */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+      <div className="flex flex-wrap gap-2">
         <button
           onClick={() => onSetSubTab('analytics')}
-          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
             subTab === 'analytics' ? 'active' : ''
           }`}
         >
           <BarChart3 size={14} />
-          التحليلات والترتيب الحي
+          التحليلات وترتيب الدوري
         </button>
         <button
           onClick={() => onSetSubTab('backtest')}
-          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
             subTab === 'backtest' ? 'active' : ''
           }`}
         >
           <FlaskConical size={14} />
-          التحقق التاريخي ودقة النموذج (Backtest)
+          التحقق التاريخي ودقة النموذج
         </button>
         <button
           onClick={() => onSetSubTab('data-health')}
-          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
             subTab === 'data-health' ? 'active' : ''
           }`}
         >
           <Database size={14} />
-          المصادر الموثوقة وصحة البيانات (5 APIs)
+          حالة المصادر الموثوقة
         </button>
       </div>
 
@@ -1003,19 +1044,50 @@ export function AnalyticsView({
       {/* 5-GW Fixture Difficulty Ticker */}
       <div className="surface-card p-3.5 sm:p-4 min-w-0">
         <h3 className="font-bold text-sm mb-3">
-          تدرّج صعوبة جدول الأندية (GW{bootstrap.nextGw} → GW{bootstrap.nextGw + 4}) — مرتب من الأسهل
+          تدرّج صعوبة جدول الأندية (الجولة {bootstrap.nextGw} إلى {bootstrap.nextGw + 4}) — مرتب من الأسهل
         </h3>
-        <div className="table-wrap">
+        {/* Mobile Cards */}
+        <div className="md:hidden space-y-2.5 max-h-[380px] overflow-y-auto">
+          {clubFdrMatrix.map(({ team, next5, avg }) => (
+            <div key={team.id} className="surface-sub p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-xs text-white latin">
+                  {team.shortName} · <span className="text-[var(--muted)] font-normal">{team.name}</span>
+                </span>
+                <span className="num text-xs font-bold text-[var(--accent)]">
+                  المتوسط {avg.toFixed(2)}
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1 text-center">
+                {[0, 1, 2, 3, 4].map((idx) => {
+                  const fx = next5[idx];
+                  return fx ? (
+                    <div
+                      key={idx}
+                      className={`fdr-${fx.fdr} py-1 px-0.5 rounded text-[10px] font-bold latin truncate`}
+                    >
+                      {fx.opp} ({fx.isHome ? 'ملعبه' : 'خارج'})
+                    </div>
+                  ) : (
+                    <div key={idx} className="text-[10px] text-[var(--muted)] py-1">—</div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+        {/* Desktop Table */}
+        <div className="hidden md:block table-wrap">
           <table>
             <thead>
               <tr>
                 <th>النادي</th>
-                <th>المتوسط</th>
-                <th>J1</th>
-                <th>J2</th>
-                <th>J3</th>
-                <th>J4</th>
-                <th>J5</th>
+                <th>متوسط الصعوبة</th>
+                <th>الجولة +1</th>
+                <th>الجولة +2</th>
+                <th>الجولة +3</th>
+                <th>الجولة +4</th>
+                <th>الجولة +5</th>
               </tr>
             </thead>
             <tbody>
@@ -1036,7 +1108,7 @@ export function AnalyticsView({
                           <span
                             className={`fdr-${fx.fdr} inline-block px-2 py-0.5 rounded text-[11px] font-bold latin`}
                           >
-                            {fx.opp} ({fx.isHome ? 'H' : 'A'})
+                            {fx.opp} ({fx.isHome ? 'ملعبه' : 'خارج'})
                           </span>
                         ) : (
                           <span className="text-xs text-[var(--muted)]">—</span>
@@ -1078,56 +1150,76 @@ export function AnalyticsView({
 
         <div className="surface-card p-3.5 sm:p-4 min-w-0">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <h3 className="font-bold text-sm">ترتيب الدوري الإنجليزي الحي · EPL Standings</h3>
+            <h3 className="font-bold text-sm">ترتيب الدوري الإنجليزي الحي</h3>
             <span className="text-[10.5px] text-[var(--muted)] latin">ESPN + TheSportsDB</span>
           </div>
           {eplTable.length > 0 ? (
-            <div className="table-wrap max-h-[270px] overflow-y-auto">
-              <table>
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>الفريق</th>
-                    <th>لعب</th>
-                    <th>ف</th>
-                    <th>ت</th>
-                    <th>خ</th>
-                    <th>+/-</th>
-                    <th>الفورمة</th>
-                    <th>نقاط</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {eplTable.map((r) => (
-                    <tr key={r.short || r.team}>
-                      <td className="num text-[var(--muted)]">{r.rank}</td>
-                      <td className="font-bold">
-                        <div className="flex items-center gap-1.5">
-                          {r.badge && (
-                            <img
-                              src={r.badge}
-                              alt={r.team}
-                              className="w-4 h-4 object-contain shrink-0"
-                              loading="lazy"
-                            />
-                          )}
-                          <span className="truncate">{r.team}</span>
-                        </div>
-                      </td>
-                      <td className="num">{r.played}</td>
-                      <td className="num">{r.wins}</td>
-                      <td className="num">{r.draws}</td>
-                      <td className="num">{r.losses}</td>
-                      <td className="num">{r.gd}</td>
-                      <td className="num text-[10px] tracking-wider latin text-[var(--muted)]">
-                        {r.form || '—'}
-                      </td>
-                      <td className="num font-black text-[var(--accent)]">{r.points}</td>
+            <>
+              <div className="md:hidden divide-y divide-[var(--line)] max-h-[290px] overflow-y-auto">
+                {eplTable.map((r) => (
+                  <div key={r.short || r.team} className="py-2 flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="num text-[var(--muted)] w-5 shrink-0">{r.rank}</span>
+                      {r.badge && (
+                        <img src={r.badge} alt={r.team} className="w-4 h-4 object-contain shrink-0" loading="lazy" />
+                      )}
+                      <span className="font-bold text-white truncate">{r.team}</span>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0 num">
+                      <FormDots form={r.form} compact />
+                      <span className="text-[11px] text-[var(--muted)]">لعب {r.played} · ف{r.wins}</span>
+                      <span className="font-black text-[var(--accent)]">{r.points} ن</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden md:block table-wrap max-h-[270px] overflow-y-auto">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th className="sticky start-0 bg-[#0D1424] z-10">الفريق</th>
+                      <th>لعب</th>
+                      <th>فاز</th>
+                      <th>تعادل</th>
+                      <th>خسر</th>
+                      <th>فارق الأهداف</th>
+                      <th>آخر 5 مباريات</th>
+                      <th>النقاط</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {eplTable.map((r) => (
+                      <tr key={r.short || r.team}>
+                        <td className="num text-[var(--muted)]">{r.rank}</td>
+                        <td className="sticky start-0 bg-[#0D1424] z-10 font-bold">
+                          <div className="flex items-center gap-1.5">
+                            {r.badge && (
+                              <img
+                                src={r.badge}
+                                alt={r.team}
+                                className="w-4 h-4 object-contain shrink-0"
+                                loading="lazy"
+                              />
+                            )}
+                            <span className="truncate">{r.team}</span>
+                          </div>
+                        </td>
+                        <td className="num">{r.played}</td>
+                        <td className="num">{r.wins}</td>
+                        <td className="num">{r.draws}</td>
+                        <td className="num">{r.losses}</td>
+                        <td className="num">{r.gd}</td>
+                        <td>
+                          <FormDots form={r.form} compact />
+                        </td>
+                        <td className="num font-black text-[var(--accent)]">{r.points}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           ) : (
             <p className="text-xs text-[var(--muted)]">
               جاري جلب جدول الترتيب أو غير متاح مؤقتاً.
@@ -1141,24 +1233,45 @@ export function AnalyticsView({
         <div className="surface-card p-3.5 sm:p-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <h3 className="font-bold text-sm">
-              تصنيف قوة الأندية الإحصائي · Dixon-Coles Team Attack &amp; Defense
+              تصنيف قوة الهجوم والدفاع للأندية (نموذج Dixon-Coles)
             </h3>
             <span className="text-[11px] text-[var(--muted)]">
-              بديل كمّي لـ FDR التقليدي (أعلى Attack وأقل Defense أفضل)
+              كلما زادت قوة الهجوم (+) وانخفضت قيمة الدفاع (−) كان الفريق أقوى
             </span>
           </div>
-          <div className="table-wrap max-h-[280px] overflow-y-auto">
+          <div className="md:hidden space-y-2 max-h-[300px] overflow-y-auto">
+            {bootstrap.dixonColesRatings.map((r) => (
+              <div key={r.teamId} className="surface-sub p-2.5 flex items-center justify-between gap-2 text-xs">
+                <div className="latin font-bold text-white">{r.shortName}</div>
+                <div className="num text-[11px] flex items-center gap-3">
+                  <span>
+                    هجوم:{' '}
+                    <strong className={r.attack >= 0 ? 'text-[var(--accent)]' : 'text-[var(--red)]'}>
+                      {r.attack >= 0 ? `+${r.attack.toFixed(2)}` : r.attack.toFixed(2)}
+                    </strong>
+                  </span>
+                  <span>
+                    دفاع:{' '}
+                    <strong className={r.defense <= 0 ? 'text-[var(--accent)]' : 'text-[var(--amber)]'}>
+                      {r.defense >= 0 ? `+${r.defense.toFixed(2)}` : r.defense.toFixed(2)}
+                    </strong>
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block table-wrap max-h-[280px] overflow-y-auto">
             <table>
               <thead>
                 <tr>
                   <th>النادي</th>
-                  <th className="num">Attack</th>
-                  <th className="num">Defense</th>
-                  <th className="num">Home xG</th>
-                  <th className="num">Away xG</th>
-                  <th className="num">Home xGC</th>
-                  <th className="num">Away xGC</th>
-                  <th className="num">مباريات</th>
+                  <th className="num">قوة الهجوم</th>
+                  <th className="num">صلابة الدفاع</th>
+                  <th className="num">أهداف متوقعة (أرضه)</th>
+                  <th className="num">أهداف متوقعة (خارجه)</th>
+                  <th className="num">استقبال متوقع (أرضه)</th>
+                  <th className="num">استقبال متوقع (خارجه)</th>
+                  <th className="num">المباريات</th>
                 </tr>
               </thead>
               <tbody>
@@ -1361,7 +1474,23 @@ export function HistoryView({
               secondary: e.highestScore,
             }))}
           />
-          <div className="table-wrap">
+          <div className="md:hidden divide-y divide-[var(--line)]">
+            {[...completedEvents].reverse().map((e) => (
+              <div key={e.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="font-bold text-white">الجولة {e.id}</div>
+                  <div className="num text-[11px] text-[var(--muted)]">
+                    {e.deadlineTime ? e.deadlineTime.slice(0, 10) : '—'}
+                  </div>
+                </div>
+                <div className="num text-end">
+                  <div className="font-bold text-[var(--accent)]">المتوسط: {e.averageEntryScore}</div>
+                  <div className="text-[11px] text-[var(--gold)]">الأعلى: {e.highestScore}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block table-wrap">
             <table>
               <thead>
                 <tr>
@@ -1374,7 +1503,7 @@ export function HistoryView({
               <tbody>
                 {[...completedEvents].reverse().map((e) => (
                   <tr key={e.id}>
-                    <td className="num font-bold">GW{e.id}</td>
+                    <td className="num font-bold">الجولة {e.id}</td>
                     <td className="num text-xs text-[var(--muted)]">
                       {e.deadlineTime ? e.deadlineTime.slice(0, 10) : '—'}
                     </td>
@@ -1461,11 +1590,11 @@ export function ConnectAccountModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4"
+      className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#111A2E] border border-[var(--line)] rounded-2xl p-4 sm:p-5 shadow-2xl"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto surface-menu rounded-2xl p-4 sm:p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">

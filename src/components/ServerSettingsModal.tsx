@@ -76,11 +76,11 @@ export function ServerSettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3"
+      className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg bg-[#0D1424] border border-[var(--line)] rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4"
+        className="w-full max-w-lg surface-menu rounded-2xl p-4 sm:p-5 space-y-4"
         onClick={(e) => e.stopPropagation()}
         dir="rtl"
       >
