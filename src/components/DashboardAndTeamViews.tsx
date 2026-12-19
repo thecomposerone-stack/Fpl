@@ -53,7 +53,7 @@ export function FdrBadge({ value }: { value: number }) {
   return (
     <span
       title={`درجة صعوبة المباراة: ${f} من 5 (الأخضر أسهل والأحمر أصعب)`}
-      className={`fdr-${f} inline-block px-1.5 py-0.5 rounded text-[10px] font-bold num leading-none`}
+      className={`fdr-${f} inline-block px-1.5 py-0.5 rounded text-[10px] font-bold num leading-none whitespace-nowrap shrink-0`}
     >
       صعوبة {f}
     </span>
@@ -1093,39 +1093,47 @@ export function MyTeamView({
         {/* Instant Non-Destructive Switcher Bar */}
         {aiRecommendedSquad && (
           <div className="pt-2.5 border-t border-[var(--line)] flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-            <div className="inline-flex rounded-xl bg-[#0B1325] p-1 border border-[var(--line)] self-start">
+            <div className="flex w-full md:w-auto rounded-xl bg-[#0B1325] p-1 border border-[var(--line)] gap-1">
               <button
                 onClick={() => {
                   setViewMode('mine');
                   setSelectedSwapId(null);
                 }}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                className={`flex-1 md:flex-none px-3 py-2 rounded-lg text-xs font-bold transition text-center leading-tight ${
                   !isAiView
                     ? 'bg-[var(--accent)] text-[#04170F]'
                     : 'text-[var(--muted)] hover:text-white'
                 }`}
               >
-                فريقي (My Team) · {myTeamXpTotal.toFixed(1)} xP
+                <span className="block">فريقي</span>
+                <span className="block text-[10px] font-semibold opacity-80">
+                  <span dir="ltr" className="bidi-isolate num">{myTeamXpTotal.toFixed(1)}</span> نقطة متوقعة
+                </span>
               </button>
               <button
                 onClick={() => {
                   setViewMode('ai');
                   setSelectedSwapId(null);
                 }}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition inline-flex items-center gap-1.5 whitespace-nowrap ${
+                className={`flex-1 md:flex-none px-3 py-2 rounded-lg text-xs font-bold transition text-center leading-tight ${
                   isAiView
                     ? 'bg-[var(--gold)] text-[#171102]'
                     : 'text-[var(--muted)] hover:text-white'
                 }`}
               >
-                <Sparkles size={13} />
-                تشكيلة الذكاء الاصطناعي · {aiTeamXpSingleGw.toFixed(1)} xP
+                <span className="flex items-center justify-center gap-1">
+                  <Sparkles size={12} />
+                  اقتراح الذكاء الاصطناعي
+                </span>
+                <span className="block text-[10px] font-semibold opacity-80">
+                  <span dir="ltr" className="bidi-isolate num">{aiTeamXpSingleGw.toFixed(1)}</span> نقطة متوقعة
+                </span>
               </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="text-[var(--muted)] num">
-                فارق xP:{' '}
+                فارق النقاط المتوقعة:{' '}
                 <b
                   className={
                     aiTeamXpSingleGw - myTeamXpTotal >= 0
@@ -1190,10 +1198,10 @@ export function MyTeamView({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto shrink-0">
+        <div className="grid grid-cols-2 sm:flex items-center gap-1.5 w-full sm:w-auto shrink-0">
           <button
             onClick={() => setTileViewMode('price')}
-            className={`btn-ghost px-2.5 min-h-[38px] text-[11px] ${
+            className={`btn-ghost px-2.5 min-h-[38px] text-[11px] text-center ${
               tileViewMode === 'price' ? 'active' : ''
             }`}
           >
@@ -1201,7 +1209,7 @@ export function MyTeamView({
           </button>
           <button
             onClick={() => setTileViewMode('xp')}
-            className={`btn-ghost px-2.5 py-1.5 text-[11px] whitespace-nowrap ${
+            className={`btn-ghost px-2.5 min-h-[38px] text-[11px] text-center ${
               tileViewMode === 'xp' ? 'active' : ''
             }`}
           >
@@ -1825,15 +1833,21 @@ export function PlayerExplorerView({
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-[var(--muted)] num flex items-center gap-1.5 flex-wrap">
-                      <span><span className="latin">{p.club}</span> · {posLabelAr(p.pos)}</span>
-                      <span dir="ltr" className="bidi-isolate">· £{p.price.toFixed(1)}m</span>
-                      <span>· ملكية {p.selectedByPercent.toFixed(1)}%</span>
+                    <div className="text-[11px] text-[var(--muted)] flex items-center gap-x-1.5 flex-wrap">
+                      <span className="whitespace-nowrap"><span className="latin">{p.club}</span> · {posLabelAr(p.pos)}</span>
+                      <span dir="ltr" className="bidi-isolate num whitespace-nowrap">£{p.price.toFixed(1)}m</span>
                     </div>
-                    <div className="flex items-center gap-1.5 mt-1">
+                    <div className="text-[10.5px] text-[var(--muted)] mt-0.5 flex items-center gap-x-2 flex-wrap">
+                      <span className="whitespace-nowrap">
+                        الملكية <span dir="ltr" className="bidi-isolate num">{p.selectedByPercent.toFixed(1)}%</span>
+                      </span>
+                      <span className="whitespace-nowrap">
+                        الخطورة <span dir="ltr" className="bidi-isolate num">{p.xgiPer90.toFixed(2)}</span>
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-1 flex-nowrap">
                       <FdrBadge value={p.nextFdr} />
-                      <span dir="ltr" className="latin text-[10px] text-[var(--muted)] bidi-isolate">{p.nextFixtureLabel}</span>
-                      <span className="num text-[10px] text-[var(--muted)]">· خطورة {p.xgiPer90.toFixed(2)}</span>
+                      <span dir="ltr" className="latin text-[10px] text-[var(--muted)] bidi-isolate whitespace-nowrap">{p.nextFixtureLabel}</span>
                     </div>
                   </div>
                 </button>
@@ -1842,9 +1856,15 @@ export function PlayerExplorerView({
                   onClick={() => onSelectPlayer(p)}
                   className="text-end shrink-0 ps-1"
                 >
-                  <div className="num font-black text-sm text-[var(--accent)]">متوقع {xp}</div>
-                  <div className="num text-[11px] text-[var(--gold)]">3 جولات: {xp3}</div>
-                  <div className="num text-[10px] text-[var(--muted)]">{p.totalPoints} نقطة</div>
+                  <div className="font-black text-sm text-[var(--accent)] whitespace-nowrap">
+                    متوقع <span dir="ltr" className="bidi-isolate num">{xp}</span>
+                  </div>
+                  <div className="text-[11px] text-[var(--gold)] whitespace-nowrap">
+                    3 جولات <span dir="ltr" className="bidi-isolate num">{xp3}</span>
+                  </div>
+                  <div className="text-[10px] text-[var(--muted)] whitespace-nowrap">
+                    <span dir="ltr" className="bidi-isolate num">{p.totalPoints}</span> نقطة
+                  </div>
                 </button>
               </div>
             );
