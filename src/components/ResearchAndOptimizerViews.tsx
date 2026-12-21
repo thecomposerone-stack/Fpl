@@ -97,31 +97,31 @@ export function ComparisonView({
     format: (v: number) => string;
   }> = [
     {
-      label: 'xP الجولة القادمة',
+      label: 'النقاط المتوقعة للجولة القادمة',
       better: 'high',
       values: selected.map((p) => calcPlayerXp(p, rankMode)),
       format: (v) => v.toFixed(1),
     },
     {
-      label: 'xP لـ 3 جولات',
+      label: 'النقاط المتوقعة لـ 3 جولات',
       better: 'high',
       values: selected.map((p) => calcHorizonXp(p, rankMode, 3)),
       format: (v) => v.toFixed(1),
     },
     {
-      label: per90 ? 'xG / 90' : 'xG الإجمالي',
+      label: per90 ? 'الأهداف المتوقعة (xG) / 90' : 'الأهداف المتوقعة (xG) الإجمالي',
       better: 'high',
       values: selected.map((p) => (per90 ? p.xgPer90 : p.xg)),
       format: (v) => v.toFixed(2),
     },
     {
-      label: per90 ? 'xA / 90' : 'xA الإجمالي',
+      label: per90 ? 'التمريرات الحاسمة المتوقعة (xA) / 90' : 'التمريرات الحاسمة المتوقعة (xA) الإجمالي',
       better: 'high',
       values: selected.map((p) => (per90 ? p.xaPer90 : p.xa)),
       format: (v) => v.toFixed(2),
     },
     {
-      label: per90 ? 'xGI / 90' : 'xGI الإجمالي',
+      label: per90 ? 'المساهمة المتوقعة في الأهداف (xGI) / 90' : 'المساهمة المتوقعة في الأهداف (xGI) الإجمالي',
       better: 'high',
       values: selected.map((p) => (per90 ? p.xgiPer90 : p.xgi)),
       format: (v) => v.toFixed(2),
@@ -151,7 +151,7 @@ export function ComparisonView({
       format: (v) => `£${v.toFixed(1)}m`,
     },
     {
-      label: 'متوسط FDR القادم',
+      label: 'متوسط صعوبة المباريات القادمة',
       better: 'low',
       values: selected.map((p) => p.avgFdr5),
       format: (v) => v.toFixed(2),
@@ -556,7 +556,7 @@ export function OptimizerView({
                           </button>
                         </div>
                         <span className="num text-xs font-black text-[var(--accent)] shrink-0">
-                          +{plan.netXpGain} xP
+                          +{plan.netXpGain} نقطة
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
@@ -622,7 +622,7 @@ export function OptimizerView({
                           ))}
                         </div>
                         <span className="num text-xs font-black text-[var(--gold)] shrink-0">
-                          +{plan.netXpGain} xP صافي
+                          +{plan.netXpGain} نقطة صافي
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
@@ -656,7 +656,7 @@ export function OptimizerView({
                 {currentBestXi && (
                   <p className="text-xs text-[var(--muted)] mt-0.5">
                     الخطة المثالية: <b className="num text-white">{currentBestXi.formation}</b> · القائد{' '}
-                    <b className="text-[var(--gold)]">{currentBestXi.captain.webName}</b> · إجمالي xP{' '}
+                    <b className="text-[var(--gold)]">{currentBestXi.captain.webName}</b> · إجمالي النقاط المتوقعة{' '}
                     <b className="num text-[var(--accent)]">{currentBestXi.totalXp}</b>
                   </p>
                 )}
@@ -698,7 +698,7 @@ export function OptimizerView({
                       )}
                     </span>
                     <span className="num text-[var(--accent)] font-bold shrink-0 ms-2">
-                      xP {calcPlayerXp(p, rankMode)}
+                      متوقع {calcPlayerXp(p, rankMode)}
                     </span>
                   </button>
                 ))}
@@ -720,7 +720,7 @@ export function OptimizerView({
                       <b className="text-white">{p.webName}</b>
                     </span>
                     <span className="num text-[var(--muted)] font-bold shrink-0 ms-2">
-                      xP {calcPlayerXp(p, rankMode)}
+                      متوقع {calcPlayerXp(p, rankMode)}
                     </span>
                   </button>
                 ))}
@@ -812,7 +812,7 @@ export function OptimizerView({
                 الخطة: <b className="num text-[var(--gold)]">{wcResult.formation}</b>
               </span>
               <span>
-                مجموع xP ({wcHorizon} GW):{' '}
+                مجموع النقاط المتوقعة ({wcHorizon} جولات):{' '}
                 <b className="num text-[var(--accent)]">{wcResult.totalXp}</b>
               </span>
               <span>
@@ -844,7 +844,7 @@ export function OptimizerView({
                       )}
                     </div>
                     <div className="text-[11px] text-[var(--accent)] num font-bold mt-0.5">
-                      xP {calcHorizonXp(p, wcMode, wcHorizon)}
+                      متوقع {calcHorizonXp(p, wcMode, wcHorizon)}
                     </div>
                   </button>
                 );
@@ -1333,7 +1333,7 @@ export function HistoryView({
           className="btn-accent px-4 py-2 text-xs inline-flex items-center gap-1.5 self-start whitespace-nowrap"
         >
           <Link2 size={14} />
-          {manager ? `متصل: #${manager.profile.id}` : 'ربط Entry ID'}
+          {manager ? `متصل: #${manager.profile.id}` : 'ربط رقم الفريق'}
         </button>
       </div>
 
@@ -1374,7 +1374,7 @@ export function HistoryView({
               />
             ) : (
               <p className="text-xs text-[var(--muted)] py-6 text-center">
-                مستورد عبر JSON المباشر — اربط Entry ID أو عرض ملخص الجولة {manager.profile.currentGw}:{' '}
+                مستورد عبر JSON المباشر — اربط رقم الفريق أو عرض ملخص الجولة {manager.profile.currentGw}:{' '}
                 <b className="num text-[var(--accent)]">{manager.profile.eventPoints} pts</b>
               </p>
             )}
@@ -1463,7 +1463,7 @@ export function HistoryView({
             <div className="min-w-0">
               <h3 className="font-bold text-sm">ملخص الموسم العالمي 2026/27 (GW1 → GW{bootstrap.currentGw})</h3>
               <p className="text-xs text-[var(--muted)] mt-1">
-                اربط رقم فريقك في FPL (Entry ID) لعرض سجل جولاتك الشخصي، الرقائق المتبقية، ونقاط الدكة الضائعة.
+                اربط رقم فريقك في FPL (رقم الفريق) لعرض سجل جولاتك الشخصي، الرقائق المتبقية، ونقاط الدكة الضائعة.
               </p>
             </div>
           </div>
@@ -1610,7 +1610,7 @@ export function ConnectAccountModal({
         <form onSubmit={handleFetchEntry} className="mt-4 space-y-3">
           <div>
             <label className="text-xs text-[var(--muted)] block mb-1">
-              رقم معرّف الفريق (Team / Entry ID) من رابط النقاط في موقع FPL
+              رقم معرّف الفريق (رقم الفريق) من رابط النقاط في موقع FPL
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
               <input

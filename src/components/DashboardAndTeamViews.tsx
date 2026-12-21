@@ -1010,7 +1010,7 @@ export function MyTeamView({
             </>
           ) : (
             <>
-              <span className="font-black text-[var(--accent)]">xP {xp}</span>
+              <span className="font-black text-[var(--accent)]">متوقع {xp}</span>
               <span className="text-[9px] text-[var(--muted)] latin hidden sm:inline">
                 {p.nextFixtureLabel}
               </span>
@@ -1320,7 +1320,7 @@ export function MyTeamView({
               />
             </div>
             <div className="flex justify-between text-xs mt-3 pt-2.5 border-t border-[var(--line)]">
-              <span className="text-[var(--muted)]">xP الأساسيين + C</span>
+              <span className="text-[var(--muted)]">نقاط الأساسيين + الكابتن</span>
               <b className="num text-base text-[var(--accent)]">{teamXpTotal.toFixed(1)}</b>
             </div>
             <div className="flex justify-between text-xs mt-1">
