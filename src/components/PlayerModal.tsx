@@ -205,14 +205,14 @@ function MatchFullScorecard({
           الأداء الهجومي الكامل · Attacking Threat
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-          <StatMiniCard label="xG / xGOT" value={`${match.xg.toFixed(2)} / ${match.xgot !== undefined ? match.xgot.toFixed(2) : '—'}`} highlight={match.xg >= 0.35} />
+          <StatMiniCard label="الأهداف المتوقعة / على المرمى" value={`${match.xg.toFixed(2)} / ${match.xgot !== undefined ? match.xgot.toFixed(2) : '—'}`} highlight={match.xg >= 0.35} />
           <StatMiniCard label="التسديدات (على المرمى)" value={`${val(match.shots)} (${val(match.shotsOnTarget)})`} />
           <StatMiniCard label="لمسات داخل الصندوق" value={val(match.touchesInBox)} />
           <StatMiniCard label="فرص محققة مهدرة" value={val(match.bigChancesMissed)} />
           <StatMiniCard label="نقاط Threat" value={match.threat.toFixed(1)} />
           <StatMiniCard label="ركلات جزاء (سجل/أضاع)" value={`${val(match.penaltiesScored)} / ${val(match.penaltiesMissed)}`} />
           <StatMiniCard label="حالات التسلل" value={val(match.offsides)} />
-          <StatMiniCard label="إجمالي المساهمات xGI" value={match.xgi.toFixed(2)} highlight={match.xgi >= 0.4} />
+          <StatMiniCard label="إجمالي المساهمات المتوقعة (xGI)" value={match.xgi.toFixed(2)} highlight={match.xgi >= 0.4} />
         </div>
       </div>
 
@@ -222,7 +222,7 @@ function MatchFullScorecard({
           الصناعة، التمرير والمجهود البدني · Creation &amp; Physical
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-          <StatMiniCard label="xA المتوقعة" value={match.xa.toFixed(2)} highlight={match.xa >= 0.25} />
+          <StatMiniCard label="التمريرات الحاسمة المتوقعة (xA)" value={match.xa.toFixed(2)} highlight={match.xa >= 0.25} />
           <StatMiniCard label="فرص مصنوعة" value={val(match.chancesCreated)} highlight={(match.chancesCreated || 0) >= 2} />
           <StatMiniCard
             label="التمريرات الصحيحة"
@@ -341,7 +341,7 @@ function UpcomingFixtureForecastCard({
             {clubShort} vs {forecast.opponentShort} ({forecast.isHome ? 'H' : 'A'})
           </span>
           <span className={`fdr-${forecast.fdr} px-1.5 py-0.5 rounded text-[10px] font-bold num`}>
-            FDR {forecast.fdr}
+            صعوبة {forecast.fdr}
           </span>
           <span
             className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
@@ -360,7 +360,7 @@ function UpcomingFixtureForecastCard({
 
         <div className="text-xs num text-[var(--muted)]">
           توقع النموذج:{' '}
-          <b className="text-[var(--accent)] text-sm">{forecast.calibratedXp.toFixed(2)} xP</b>
+          <b className="text-[var(--accent)] text-sm">{forecast.calibratedXp.toFixed(2)} نقطة متوقعة</b>
           {forecast.kickoffTime && (
             <span className="ms-2">
               {new Date(forecast.kickoffTime).toLocaleDateString('en-GB', {
@@ -374,19 +374,19 @@ function UpcomingFixtureForecastCard({
 
       {isPostponed ? (
         <div className="p-4 rounded-xl bg-[var(--red)]/10 border border-[var(--red)]/30 text-xs text-[var(--red)] font-bold">
-          هذه المباراة مؤجلة أو ملغاة حالياً وفقاً للجدول المحدث؛ تم ضبط النقاط المتوقعة على 0.0 xP.
+          هذه المباراة مؤجلة أو ملغاة حالياً وفقاً للجدول المحدث؛ تم ضبط النقاط المتوقعة على 0.0 نقطة.
         </div>
       ) : (
         <>
           {/* Model Calibration Comparison + Dixon-Coles Match Strength */}
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5">
-            <StatMiniCard label="Calibrated xP" value={forecast.calibratedXp.toFixed(2)} highlight />
-            <StatMiniCard label="Raw Model xP" value={forecast.rawModelXp.toFixed(2)} />
+            <StatMiniCard label="النقاط المتوقعة (معايَرة)" value={forecast.calibratedXp.toFixed(2)} highlight />
+            <StatMiniCard label="النقاط المتوقعة (خام)" value={forecast.rawModelXp.toFixed(2)} />
             <StatMiniCard
               label="Official ep_next"
               value={forecast.officialEpNext !== null ? forecast.officialEpNext.toFixed(2) : '—'}
             />
-            <StatMiniCard label="Team λ (xG)" value={forecast.lambdaTeam.toFixed(2)} />
+            <StatMiniCard label="قوة هجوم الفريق (xG)" value={forecast.lambdaTeam.toFixed(2)} />
             <StatMiniCard label="Opp λ (xGC)" value={forecast.lambdaOpp.toFixed(2)} />
             <StatMiniCard label="Clean Sheet %" value={`${Math.round(forecast.teamCsProb * 100)}%`} highlight />
           </div>
@@ -627,8 +627,8 @@ export function PlayerModal({
     subTab === 'attack'
       ? [
           ['الأهداف', player.goalsScored],
-          ['xG الإجمالي', player.xg.toFixed(2)],
-          ['xG / 90', player.xgPer90.toFixed(2)],
+          ['الأهداف المتوقعة (xG) الإجمالي', player.xg.toFixed(2)],
+          ['الأهداف المتوقعة (xG) / 90', player.xgPer90.toFixed(2)],
           ['إجمالي التسديدات', g ? g.totalShots : '—'],
           ['على المرمى', g ? g.shotsOnTarget : '—'],
           ['لمسات الصندوق', g ? g.touchesInBox : '—'],
@@ -638,8 +638,8 @@ export function PlayerModal({
       : subTab === 'pass'
       ? [
           ['التمريرات الحاسمة', player.assists],
-          ['xA الإجمالي', player.xa.toFixed(2)],
-          ['xA / 90', player.xaPer90.toFixed(2)],
+          ['التمريرات الحاسمة المتوقعة (xA) الإجمالي', player.xa.toFixed(2)],
+          ['التمريرات الحاسمة المتوقعة (xA) / 90', player.xaPer90.toFixed(2)],
           ['فرص مصنوعة', g ? g.chancesCreated : '—'],
           ['تمريرات الثلث الأخير', g ? g.finalThirdPasses : '—'],
           ['عرضيات دقيقة', g ? g.accurateCrosses : '—'],
@@ -651,7 +651,7 @@ export function PlayerModal({
           ['مراوغات ناجحة', g ? g.successfulDribbles : '—'],
           ['ثنائيات هوائية رابحة', g ? g.aerialDuelsWon : '—'],
           ['السرعة القصوى (كم/س)', g && g.topSpeed > 0 ? g.topSpeed.toFixed(1) : '—'],
-          ['xGI / 90', player.xgiPer90.toFixed(2)],
+          ['المساهمة المتوقعة (xGI) / 90', player.xgiPer90.toFixed(2)],
           ['ICT Index', player.ictIndex.toFixed(1)],
           ['Influence', player.influence.toFixed(1)],
           ['مباريات محللة', g ? g.matchesTracked : '—'],
@@ -746,7 +746,7 @@ export function PlayerModal({
           {/* Primary KPIs */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 text-center">
             <div className="surface-sub p-3">
-              <div className="text-[11px] text-[var(--muted)]">xP المعاير (Calibrated)</div>
+              <div className="text-[11px] text-[var(--muted)]">النقاط المتوقعة (معايَرة)</div>
               <div className="num font-bold text-xl text-[var(--accent)] mt-0.5">{xpNext}</div>
               {player.prediction && (
                 <div className="text-[10px] text-[var(--muted)] num mt-0.5">
@@ -755,7 +755,7 @@ export function PlayerModal({
               )}
             </div>
             <div className="surface-sub p-3">
-              <div className="text-[11px] text-[var(--muted)]">xP 3 / 5 جولات</div>
+              <div className="text-[11px] text-[var(--muted)]">النقاط المتوقعة لـ 3 / 5 جولات</div>
               <div className="num font-bold text-xl text-[var(--gold)] mt-0.5">{xp3}</div>
               {player.prediction && (
                 <div className="text-[10px] text-[var(--muted)] num mt-0.5">
@@ -1149,7 +1149,7 @@ export function PlayerModal({
                           <th>الخصم والنتيجة</th>
                           <th>الحالة</th>
                           <th className="num">دق / E[Min]</th>
-                          <th className="num">النقاط / xP</th>
+                          <th className="num">النقاط / المتوقعة</th>
                           <th className="num">G / A</th>
                           <th className="num">xG / xA</th>
                           <th className="num">DefCon / CS%</th>
@@ -1177,14 +1177,14 @@ export function PlayerModal({
                                 </td>
                                 <td className="text-[11px]">
                                   <span className={isPost ? 'text-[var(--red)] font-bold' : 'text-[var(--blue)]'}>
-                                    {isPost ? 'مؤجلة' : `قادمة · FDR ${f.fdr}`}
+                                    {isPost ? 'مؤجلة' : `قادمة · صعوبة ${f.fdr}`}
                                   </span>
                                 </td>
                                 <td className="num text-[var(--muted)]">
                                   {f.minutes.expectedMinutes.toFixed(0)}&apos;
                                 </td>
                                 <td className="num font-black text-[var(--gold)]">
-                                  {f.calibratedXp.toFixed(2)} xP
+                                  {f.calibratedXp.toFixed(2)} نقطة
                                 </td>
                                 <td className="num text-[var(--muted)]">—</td>
                                 <td className="num text-xs text-[var(--muted)]">
@@ -1296,7 +1296,7 @@ export function PlayerModal({
                 <>
                   <ShotMapPitch shots={summary.shots} />
                   <p className="text-[11px] text-[var(--muted)] mt-2">
-                    ذهبي = هدف · أزرق = تصدي · أخضر = خارج/مصدودة · الحجم = xG
+                    ذهبي = هدف · أزرق = تصدي · أخضر = خارج/مصدودة · الحجم = قيمة الفرصة (xG)
                   </p>
                 </>
               ) : (

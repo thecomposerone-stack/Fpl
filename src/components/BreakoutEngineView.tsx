@@ -389,7 +389,7 @@ export function BreakoutEngineView({
 
               <div className="grid grid-cols-3 gap-2 shrink-0">
                 <div className="bg-[#0B1325] border border-[var(--line)] rounded-xl px-3 py-2 text-center">
-                  <div className="text-[10px] text-[var(--muted)]">xG متوقع</div>
+                  <div className="text-[10px] text-[var(--muted)]">أهداف متوقعة (xG)</div>
                   <div className="num text-sm font-black text-white">
                     {activeFixture.homeLambda.toFixed(2)} – {activeFixture.awayLambda.toFixed(2)}
                   </div>
@@ -496,7 +496,7 @@ export function BreakoutEngineView({
                         </div>
                         <div className="text-end shrink-0">
                           <div className="num text-xs font-black text-[var(--gold)]">
-                            {c.breakoutScore} · xP {c.expectedXp.toFixed(1)}
+                            {c.breakoutScore} · متوقع {c.expectedXp.toFixed(1)}
                           </div>
                           <div className="num text-[10px] text-[var(--accent)]">
                             ×{c.surgeMultiplier.toFixed(2)} توهّج
@@ -592,7 +592,7 @@ export function BreakoutEngineView({
                         </div>
                         <div className="text-end shrink-0">
                           <div className="num text-xs font-black text-[var(--gold)]">
-                            {c.breakoutScore} · xP {c.expectedXp.toFixed(1)}
+                            {c.breakoutScore} · متوقع {c.expectedXp.toFixed(1)}
                           </div>
                           <div className="num text-[10px] text-[var(--accent)]">
                             ×{c.surgeMultiplier.toFixed(2)} توهّج
