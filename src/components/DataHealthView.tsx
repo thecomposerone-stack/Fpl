@@ -130,9 +130,9 @@ export function EspnMatchInspectorModal({
             <div className="text-[11px] text-[var(--muted)] num">
               ESPN Event #{eventId}
               {detail?.fplFixtureId ? ` · FPL Fixture #${detail.fplFixtureId}` : ''}
-              {detail?.gw ? ` · GW${detail.gw}` : ''}
+              {detail?.gw ? ` · الجولة ${detail.gw}` : ''}
             </div>
-            <h3 className="text-base sm:text-lg font-black text-white truncate">
+            <h3 className="text-base sm:text-lg font-black text-white truncate latin text-start" dir={detail ? 'ltr' : 'rtl'}>
               {detail
                 ? `${detail.homeTeam.fplShort} (${detail.homeTeam.espnAbbr}) ${
                     detail.homeTeam.score ?? '-'

@@ -89,5 +89,33 @@
     "module": "ModelRegistry",
     "event": "MODEL_ROLLBACK",
     "detail": "switched active model from v1.0.0-dc-baseline to v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-19T08:29:38.412Z",
+    "level": "WARN",
+    "module": "ModelRegistry",
+    "event": "MODEL_ROLLBACK",
+    "detail": "switched active model from v2.0.0-oracle-kalman-dc to v1.0.0-dc-baseline"
+  },
+  {
+    "timestamp": "2026-12-19T08:29:38.413Z",
+    "level": "WARN",
+    "module": "ModelRegistry",
+    "event": "MODEL_ROLLBACK",
+    "detail": "switched active model from v1.0.0-dc-baseline to v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-19T08:32:18.188Z",
+    "level": "WARN",
+    "module": "ModelRegistry",
+    "event": "MODEL_ROLLBACK",
+    "detail": "switched active model from v2.0.0-oracle-kalman-dc to v1.0.0-dc-baseline"
+  },
+  {
+    "timestamp": "2026-12-19T08:32:18.189Z",
+    "level": "WARN",
+    "module": "ModelRegistry",
+    "event": "MODEL_ROLLBACK",
+    "detail": "switched active model from v1.0.0-dc-baseline to v2.0.0-oracle-kalman-dc"
   }
 ]

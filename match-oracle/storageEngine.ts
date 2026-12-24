@@ -511,6 +511,14 @@ export class OracleStorageEngine {
       );
       const idx = evalIdxByPredId.get(p.predictionId);
       if (idx !== undefined) {
+        const cur = evals[idx];
+        if (
+          cur.status !== 'PENDING' &&
+          cur.actualHomeGoals === actualHomeGoals &&
+          cur.actualAwayGoals === actualAwayGoals
+        ) {
+          continue;
+        }
         evals[idx] = rec;
       } else {
         evals.push(rec);

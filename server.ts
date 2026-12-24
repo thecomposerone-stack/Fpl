@@ -1372,9 +1372,7 @@ async function createServer() {
 
   // Allow seamless connectivity from Android APK WebView, localhost, and hosted clients
   app.use((req, res, next) => {
-    const origin = req.headers.origin;
-    res.setHeader('Access-Control-Allow-Origin', origin || '*');
-    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
@@ -1561,7 +1559,10 @@ async function createServer() {
           opponentTeamId: oppId,
           opponentShort: oppTeam?.shortName || (fx ? (fx.teamH === player.teamId ? fx.teamAShort : fx.teamHShort) : 'EPL'),
           wasHome,
-          totalPoints: cur.event_points !== '' ? dPts : breakdown.total,
+          totalPoints:
+            cur.event_points !== '' && cur.event_points !== undefined
+              ? dPts
+              : breakdown.total,
           minutes: dMin,
           goalsScored: dGoals,
           assists: dAssists,
@@ -1933,21 +1934,35 @@ async function createServer() {
 
   app.post('/api/fpl/human-vs-model/evaluate', async (req, res) => {
     try {
-      const locks = Array.isArray((req.body as { locks?: unknown })?.locks)
-        ? ((req.body as { locks: HumanPredictionLock[] }).locks)
+      const rawLocks = Array.isArray((req.body as { locks?: unknown })?.locks)
+        ? ((req.body as { locks: unknown[] }).locks)
         : [];
+      const locks = rawLocks
+        .slice(0, 50)
+        .filter((item): item is HumanPredictionLock => Boolean(item && typeof item === 'object'));
       const { bootstrap, dataset } = await getBootstrap(false);
       const playerNameMap = new Map(bootstrap.players.map((p) => [p.id, p.webName]));
 
       const comparisons: HumanVsModelGwComparison[] = locks.map((lk) => {
-        const gwStats = dataset.gwPlayerStatsByGw.get(lk.gw);
-        const humanCaptainName = playerNameMap.get(lk.captainId) || `#${lk.captainId}`;
-        const modelCaptainName = playerNameMap.get(lk.modelCaptainId) || `#${lk.modelCaptainId}`;
+        const gwNum = Math.max(1, Math.min(38, Math.round(Number(lk.gw) || 0)));
+        const captainId = Math.round(Number(lk.captainId) || 0);
+        const viceCaptainId = Math.round(Number(lk.viceCaptainId) || 0);
+        const modelCaptainId = Math.round(Number(lk.modelCaptainId) || 0);
+        const starterIds = Array.isArray(lk.starterIds)
+          ? lk.starterIds.slice(0, 11).map((id) => Math.round(Number(id) || 0)).filter((id) => id > 0)
+          : [];
+        const modelXiIds = Array.isArray(lk.modelXiIds)
+          ? lk.modelXiIds.slice(0, 11).map((id) => Math.round(Number(id) || 0)).filter((id) => id > 0)
+          : [];
 
-        if (!gwStats || lk.gw > dataset.latestCompletedGw) {
+        const gwStats = dataset.gwPlayerStatsByGw.get(gwNum);
+        const humanCaptainName = playerNameMap.get(captainId) || `#${captainId}`;
+        const modelCaptainName = playerNameMap.get(modelCaptainId) || `#${modelCaptainId}`;
+
+        if (!gwStats || gwNum > dataset.latestCompletedGw) {
           return {
-            gw: lk.gw,
-            lockedAt: lk.lockedAt,
+            gw: gwNum,
+            lockedAt: String(lk.lockedAt || ''),
             humanCaptainName,
             modelCaptainName,
             humanCaptainPts: null,
@@ -1956,7 +1971,7 @@ async function createServer() {
             modelXiActualPts: null,
             deltaPts: null,
             status: 'pending',
-            notes: lk.notes || '',
+            notes: typeof lk.notes === 'string' ? lk.notes.slice(0, 300) : '',
           };
         }
 
@@ -1972,19 +1987,19 @@ async function createServer() {
           return r ? nVal(r.minutes) : 0;
         };
 
-        const humanCapMin = getMin(lk.captainId);
-        const effectiveHumanCapId = humanCapMin > 0 ? lk.captainId : lk.viceCaptainId;
+        const humanCapMin = getMin(captainId);
+        const effectiveHumanCapId = humanCapMin > 0 ? captainId : viceCaptainId;
         const humanCaptainPts = getPts(effectiveHumanCapId);
         const humanXiActualPts =
-          (lk.starterIds || []).reduce((s, id) => s + getPts(id), 0) + humanCaptainPts;
+          starterIds.reduce((s, id) => s + getPts(id), 0) + humanCaptainPts;
 
-        const modelCaptainPts = getPts(lk.modelCaptainId);
+        const modelCaptainPts = getPts(modelCaptainId);
         const modelXiActualPts =
-          (lk.modelXiIds || []).reduce((s, id) => s + getPts(id), 0) + modelCaptainPts;
+          modelXiIds.reduce((s, id) => s + getPts(id), 0) + modelCaptainPts;
 
         return {
-          gw: lk.gw,
-          lockedAt: lk.lockedAt,
+          gw: gwNum,
+          lockedAt: String(lk.lockedAt || ''),
           humanCaptainName,
           modelCaptainName,
           humanCaptainPts,
@@ -1993,7 +2008,7 @@ async function createServer() {
           modelXiActualPts,
           deltaPts: Number((humanXiActualPts - modelXiActualPts).toFixed(1)),
           status: 'evaluated',
-          notes: lk.notes || '',
+          notes: typeof lk.notes === 'string' ? lk.notes.slice(0, 300) : '',
         };
       });
 
@@ -2025,10 +2040,15 @@ async function createServer() {
   });
 
   app.get('/api/fpl/espn/match/:eventId', async (req, res) => {
+    const eventId = String(req.params.eventId || '').trim();
+    if (!/^\d{4,15}$/.test(eventId)) {
+      res.status(400).json({ error: 'INVALID_EVENT_ID', message: 'معرّف المباراة غير صالح.' });
+      return;
+    }
     try {
       const bundle = await getBootstrap(false);
       const detail = await getEspnMatchDetail({
-        espnEventId: req.params.eventId,
+        espnEventId: eventId,
         bootstrap: bundle.bootstrap,
         matchesByGw: bundle.dataset.matchesByGw,
         teamByCode: bundle.dataset.teamByCode,

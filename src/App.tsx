@@ -911,10 +911,13 @@ export default function App() {
 
         const eh = parsed?.entry_history;
         const resolvedBank =
-          eh && typeof eh.bank === 'number'
-            ? eh.bank >= 25
-              ? Number((eh.bank / 10).toFixed(1))
-              : Number(eh.bank.toFixed(1))
+          eh && typeof eh.bank === 'number' && Number.isFinite(eh.bank)
+            ? Number(
+                Math.max(
+                  0,
+                  Number.isInteger(eh.bank) ? eh.bank / 10 : eh.bank
+                ).toFixed(1)
+              )
             : Number(Math.max(0, bankInput).toFixed(1));
 
         const resolvedEntryId =

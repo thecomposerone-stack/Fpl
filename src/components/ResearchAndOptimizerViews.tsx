@@ -1349,7 +1349,7 @@ export function HistoryView({
                   <div className="font-bold text-sm mt-1">
                     {used.length > 0 ? (
                       <span className="text-[var(--gold)] num">
-                        مُفعّلة (GW{used.map((u) => u.event).join(', ')})
+                        مُفعّلة (الجولة {used.map((u) => u.event).join(', ')})
                       </span>
                     ) : (
                       <span className="text-[var(--accent)]">متاحة للاستخدام</span>
@@ -1366,7 +1366,7 @@ export function HistoryView({
               <LineTrendChart
                 invertY
                 data={manager.history.map((h) => ({
-                  label: `GW${h.event}`,
+                  label: `ج${h.event}`,
                   value: h.overallRank || 0,
                   subLabel: `${h.points} pts`,
                 }))}
@@ -1390,7 +1390,7 @@ export function HistoryView({
                     <div key={row.event} className="surface-card p-3 flex items-center justify-between gap-2 text-xs">
                       <div>
                         <div className="font-bold text-white num">
-                          GW{row.event} · <span className="text-[var(--accent)]">{row.points} pts</span>
+                          الجولة {row.event} · <span className="text-[var(--accent)]">{row.points} نقطة</span>
                           {ev?.averageEntryScore ? (
                             <span className="text-[var(--muted)] font-normal"> (Avg {ev.averageEntryScore})</span>
                           ) : null}
@@ -1433,7 +1433,7 @@ export function HistoryView({
                         const ev = completedEvents.find((e) => e.id === row.event);
                         return (
                           <tr key={row.event}>
-                            <td className="num font-bold">GW{row.event}</td>
+                            <td className="num font-bold">الجولة {row.event}</td>
                             <td className="num font-black text-[var(--accent)]">{row.points}</td>
                             <td className="num text-[var(--muted)]">{ev?.averageEntryScore ?? '—'}</td>
                             <td className="num font-bold">{row.totalPoints}</td>
@@ -1461,7 +1461,7 @@ export function HistoryView({
           <div className="flex items-start gap-3">
             <Trophy className="text-[var(--gold)] shrink-0 mt-0.5" size={20} />
             <div className="min-w-0">
-              <h3 className="font-bold text-sm">ملخص الموسم العالمي 2026/27 (GW1 → GW{bootstrap.currentGw})</h3>
+              <h3 className="font-bold text-sm">ملخص الموسم العالمي 2026/27 (الجولة 1 إلى {bootstrap.currentGw})</h3>
               <p className="text-xs text-[var(--muted)] mt-1">
                 اربط رقم فريقك في FPL (Entry ID) لعرض سجل جولاتك الشخصي، الرقائق المتبقية، ونقاط الدكة الضائعة.
               </p>
@@ -1469,7 +1469,7 @@ export function HistoryView({
           </div>
           <DualBarChart
             data={completedEvents.map((e) => ({
-              label: `GW${e.id}`,
+              label: `ج${e.id}`,
               primary: e.averageEntryScore,
               secondary: e.highestScore,
             }))}

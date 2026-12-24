@@ -112,12 +112,12 @@ function MatchFullScorecard({
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="num font-black text-xs px-2 py-0.5 rounded bg-[var(--accent)]/15 text-[var(--accent)]">
-            GW{match.round}
+            الجولة {match.round}
           </span>
-          <span className="font-bold text-sm text-white latin">
+          <span className="font-bold text-sm text-white latin" dir="ltr">
             {clubShort} vs {match.opponentShort} ({match.wasHome ? 'H' : 'A'})
           </span>
-          <span className="num text-xs font-black text-[var(--gold)] px-1.5 py-0.5 rounded bg-white/5">
+          <span className="num text-xs font-black text-[var(--gold)] px-1.5 py-0.5 rounded bg-white/5" dir="ltr">
             {scoreLabel}
           </span>
           <span
@@ -127,7 +127,7 @@ function MatchFullScorecard({
                 : 'bg-white/5 text-[var(--muted)]'
             }`}
           >
-            {match.isLive ? 'مباشر LIVE' : 'نهائية FT'}
+            {match.isLive ? 'مباشر الآن' : 'انتهت'}
             {match.isProvisionalBonus ? ' · بونص مؤقت' : ''}
           </span>
         </div>
@@ -335,13 +335,13 @@ function UpcomingFixtureForecastCard({
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="num font-black text-xs px-2 py-0.5 rounded bg-[var(--blue)]/15 text-[var(--blue)]">
-            GW{forecast.gw}
+            الجولة {forecast.gw}
           </span>
-          <span className="font-bold text-sm text-white latin">
+          <span className="font-bold text-sm text-white latin" dir="ltr">
             {clubShort} vs {forecast.opponentShort} ({forecast.isHome ? 'H' : 'A'})
           </span>
           <span className={`fdr-${forecast.fdr} px-1.5 py-0.5 rounded text-[10px] font-bold num`}>
-            FDR {forecast.fdr}
+            صعوبة {forecast.fdr}
           </span>
           <span
             className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
@@ -351,7 +351,7 @@ function UpcomingFixtureForecastCard({
             }`}
           >
             {forecast.status === 'postponed'
-              ? 'مؤجلة Postponed'
+              ? 'مؤجلة'
               : forecast.status === 'cancelled'
               ? 'ملغاة Cancelled'
               : 'مجدولة قادمة'}
@@ -1170,14 +1170,14 @@ export function PlayerModal({
                                   isSelected ? 'bg-[var(--blue)]/15' : 'hover:bg-white/[0.03]'
                                 }`}
                               >
-                                <td className="num font-bold text-[var(--blue)]">GW{f.gw}</td>
-                                <td className="latin text-xs whitespace-nowrap">
+                                <td className="num font-bold text-[var(--blue)]">الجولة {f.gw}</td>
+                                <td className="latin text-xs whitespace-nowrap" dir="ltr">
                                   <span className="font-bold text-white">{f.opponentShort}</span>{' '}
                                   <span className="text-[var(--muted)]">({f.isHome ? 'H' : 'A'})</span>
                                 </td>
                                 <td className="text-[11px]">
                                   <span className={isPost ? 'text-[var(--red)] font-bold' : 'text-[var(--blue)]'}>
-                                    {isPost ? 'مؤجلة' : `قادمة · FDR ${f.fdr}`}
+                                    {isPost ? 'مؤجلة' : `قادمة · صعوبة ${f.fdr}`}
                                   </span>
                                 </td>
                                 <td className="num text-[var(--muted)]">
@@ -1216,8 +1216,8 @@ export function PlayerModal({
                                 isSelected ? 'bg-[var(--accent)]/12' : 'hover:bg-white/[0.03]'
                               }`}
                             >
-                              <td className="num font-bold text-white">GW{m.round}</td>
-                              <td className="latin text-xs whitespace-nowrap">
+                              <td className="num font-bold text-white">الجولة {m.round}</td>
+                              <td className="latin text-xs whitespace-nowrap" dir="ltr">
                                 <span className="font-bold text-white">{m.opponentShort}</span>{' '}
                                 <span className="text-[var(--muted)]">({m.wasHome ? 'H' : 'A'})</span>{' '}
                                 <span className="text-[var(--gold)] font-bold num">{sc}</span>

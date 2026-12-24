@@ -520,7 +520,7 @@ export function ShotMapPitch({ shots }: { shots: ShotEvent[] }) {
             stroke="#0A0F1E"
             strokeWidth="0.9"
           >
-            <title>{`GW${s.gw} (${s.minute}') · ${s.outcome} · xG ${s.xg}`}</title>
+            <title>{`ج${s.gw} (${s.minute}') · ${s.outcome} · xG ${s.xg}`}</title>
           </circle>
         );
       })}
@@ -538,7 +538,7 @@ export function PlayerGwBars({ history }: { history: PlayerMatchHistory[] }) {
     <DualBarChart
       height={135}
       data={recent.map((h) => ({
-        label: `GW${h.round} ${h.opponentShort}`,
+        label: `ج${h.round} ${h.opponentShort}`,
         primary: h.totalPoints,
       }))}
     />

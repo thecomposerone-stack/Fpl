@@ -274,7 +274,9 @@ export async function loadCloudFplAccounts(userId: string): Promise<FplAccountSt
         formation,
         rankMode,
         bank: Math.max(0, Math.min(200, Number(data.bank) || 0)),
-        freeTransfers: Math.max(0, Math.min(5, Math.round(Number(data.freeTransfers) || 1))),
+        freeTransfers: Number.isFinite(Number(data.freeTransfers))
+          ? Math.max(0, Math.min(5, Math.round(Number(data.freeTransfers))))
+          : 1,
         captainId: Math.max(0, Math.round(Number(data.captainId) || 0)),
         viceCaptainId: Math.max(0, Math.round(Number(data.viceCaptainId) || 0)),
         starterIds: Array.isArray(data.starterIds) ? coerceIntArray(data.starterIds, 11) : [],
@@ -317,8 +319,10 @@ export async function saveCloudFplAccount(
       ? account.rankMode
       : 'balanced';
 
+  let opType: OperationTypeValue = existingSnapCheck(account.createdAt);
   try {
     const existingSnap = await getDoc(docRef);
+    opType = existingSnap.exists() ? OperationType.UPDATE : OperationType.CREATE;
     const payload = {
       id: safeAccountId,
       ownerId: user.uid,
@@ -341,11 +345,7 @@ export async function saveCloudFplAccount(
 
     await setDoc(docRef, payload);
   } catch (err) {
-    handleFirestoreError(
-      err,
-      existingSnapCheck(account.createdAt),
-      docPath
-    );
+    handleFirestoreError(err, opType, docPath);
   }
 }
 
