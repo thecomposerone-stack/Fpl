@@ -22,6 +22,8 @@ import type {
   ManagerBundle,
   OptimalSquadResult,
   Player,
+  PlayerSummaryResponse,
+  PositionCode,
   RankMode,
   SquadUpgradePlan,
 } from '../types/fpl';
@@ -42,10 +44,11 @@ import {
   ComparisonRadarChart,
   DualBarChart,
   LineTrendChart,
+  PlayerHeatmapPitch,
   XgXaScatterChart,
 } from './Charts';
 import { FdrBadge } from './DashboardAndTeamViews';
-import { FormDots } from './UxHelpers';
+import { FormDots, posLabelAr } from './UxHelpers';
 
 export function ComparisonView({
   bootstrap,
@@ -401,63 +404,50 @@ export function OptimizerView({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Unified Optimizer Sub-Tabs */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => onSetSubTab('upgrades')}
-          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
-            subTab === 'upgrades' ? 'active' : ''
-          }`}
-        >
-          <Cpu size={14} />
-          محسّن تشكيلتي ({upgradeAnalysis.singlePlans.length + upgradeAnalysis.doublePlans.length})
-        </button>
-        <button
-          onClick={() => onSetSubTab('transfers')}
-          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
-            subTab === 'transfers' ? 'active' : ''
-          }`}
-        >
-          <ArrowLeftRight size={14} />
-          محاكي الانتقالات والأسعار
-        </button>
-        <button
-          onClick={() => onSetSubTab('wildcard')}
-          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-            subTab === 'wildcard' ? 'active' : ''
-          }`}
-        >
-          <Sparkles size={14} />
-          مولّد World #1 (15 لاعباً)
-        </button>
+    <div className="space-y-3">
+      {/* Unified Optimizer Sub-Tabs via Labeled Dropdown */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--muted)] flex-1 sm:flex-none">
+          <Cpu size={14} className="text-[#10B981] shrink-0" />
+          <span className="whitespace-nowrap">نوع التحسين:</span>
+          <select
+            aria-label="نوع التحسين"
+            value={subTab}
+            onChange={(e) => onSetSubTab(e.target.value as 'upgrades' | 'transfers' | 'wildcard')}
+            className="input-dark px-3 text-xs font-bold text-white flex-1 sm:min-w-[230px]"
+          >
+            <option value="upgrades">محسّن تشكيلتي ({upgradeAnalysis.singlePlans.length + upgradeAnalysis.doublePlans.length})</option>
+            <option value="transfers">محاكي الانتقالات والأسعار</option>
+            <option value="wildcard">مولّد التشكيلة المثالية (15 لاعباً)</option>
+          </select>
+        </label>
       </div>
 
       {subTab === 'transfers' ? (
         transfersSlot
       ) : subTab === 'upgrades' ? (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h1 className="text-lg sm:text-2xl font-black">محسّن تشكيلتك الذكي · Squad Optimizer</h1>
+        <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-start">
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-xl font-black text-white">محسّن تشكيلتك الذكي</h1>
               <p className="text-xs text-[var(--muted)]">
-                يفحص لاعبي فريقك الـ 15، يكشف نقاط الضعف، ويقترح خطط تحسين (انتقال واحد أو انتقالين) مع أثرها الدقيق على التشكيلة الأساسية.
+                يفحص لاعبي فريقك الـ 15 ويكشف نقاط الضعف ويقترح خطط تطوير بنفس المركز فقط.
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <div className="flex gap-1">
-                {([1, 3, 5] as const).map((h) => (
-                  <button
-                    key={h}
-                    onClick={() => setUpgradeHorizon(h)}
-                    className={`btn-ghost px-2.5 py-1.5 text-xs num ${
-                      upgradeHorizon === h ? 'active' : ''
-                    }`}
-                  >
-                    {h} GW
-                  </button>
-                ))}
-              </div>
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
+                <span>المدة:</span>
+                <select
+                  aria-label="مدة التحسين"
+                  value={upgradeHorizon}
+                  onChange={(e) => setUpgradeHorizon(Number(e.target.value) as 1 | 3 | 5)}
+                  className="input-dark px-2.5 text-xs font-bold text-white"
+                >
+                  <option value={1}>جولة واحدة</option>
+                  <option value={3}>3 جولات</option>
+                  <option value={5}>5 جولات</option>
+                </select>
+              </label>
               <select
                 value={freeTransfers}
                 onChange={(e) => onSetFreeTransfers(Number(e.target.value))}
@@ -858,6 +848,160 @@ export function OptimizerView({
   );
 }
 
+function PlayerHeatmapSection({
+  players,
+  onSelectPlayer,
+}: {
+  players: Player[];
+  onSelectPlayer: (p: Player) => void;
+}) {
+  const [posFilter, setPosFilter] = useState<'ALL' | PositionCode>('ALL');
+
+  const candidates = useMemo(() => {
+    return players
+      .filter((p) => p.pos !== 'GKP' && p.minutes >= 180 && (posFilter === 'ALL' || p.pos === posFilter))
+      .sort((a, b) => b.xg - a.xg || b.threat - a.threat || b.totalPoints - a.totalPoints)
+      .slice(0, 60);
+  }, [players, posFilter]);
+
+  const [selectedId, setSelectedId] = useState<number>(() => candidates[0]?.id ?? players[0]?.id ?? 0);
+  const activePlayer = useMemo(
+    () => candidates.find((p) => p.id === selectedId) || candidates[0] || null,
+    [candidates, selectedId]
+  );
+
+  const [summary, setSummary] = useState<PlayerSummaryResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!activePlayer) return;
+    let alive = true;
+    setLoading(true);
+    apiFetch(`/api/fpl/player/${activePlayer.id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (alive) setSummary(data);
+      })
+      .catch(() => {
+        if (alive) setSummary(null);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [activePlayer?.id]);
+
+  const shots = summary?.shots || [];
+  const goalsCount = shots.filter((s) => s.outcome === 'goal').length;
+  const onTargetCount = shots.filter((s) => s.outcome === 'goal' || s.outcome === 'save').length;
+  const boxShots = shots.filter((s) => s.startX <= 18).length;
+  const totalShotXg = shots.reduce((s, x) => s + (x.xg || 0), 0);
+
+  return (
+    <section className="surface-card p-3 sm:p-4 space-y-3 text-start">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-sm sm:text-base font-black text-white">الخريطة الحرارية للاعبين (الموسم الكامل)</h2>
+          <p className="text-[11px] text-[var(--muted)]">
+            كثافة التمركز والتسديد الحقيقية مبنية على إحداثيات التسديدات من مصدر <span dir="ltr" className="ltr-inline">Core Insights</span> المجاني.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
+            <span>المركز:</span>
+            <select
+              aria-label="تصفية المركز للخريطة الحرارية"
+              value={posFilter}
+              onChange={(e) => {
+                const next = e.target.value as 'ALL' | PositionCode;
+                setPosFilter(next);
+              }}
+              className="input-dark px-2.5 text-xs font-bold text-white"
+            >
+              <option value="ALL">الكل</option>
+              <option value="FWD">هجوم</option>
+              <option value="MID">وسط</option>
+              <option value="DEF">دفاع</option>
+            </select>
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
+            <span>اللاعب:</span>
+            <select
+              aria-label="اختيار اللاعب للخريطة الحرارية"
+              value={activePlayer?.id ?? ''}
+              onChange={(e) => setSelectedId(Number(e.target.value))}
+              className="input-dark px-2.5 text-xs font-bold text-white min-w-[165px]"
+            >
+              {candidates.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.webName} ({p.club} · {posLabelAr(p.pos)})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-3 items-start">
+        <div className="min-w-0">
+          {loading ? (
+            <div className="aspect-[220/140] w-full rounded-xl bg-white/[0.04] animate-pulse border border-white/[0.06]" />
+          ) : (
+            <PlayerHeatmapPitch shots={shots} />
+          )}
+        </div>
+
+        <div className="space-y-2.5 min-w-0">
+          {activePlayer && (
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+              <div className="min-w-0">
+                <div className="font-black text-sm text-white truncate">{activePlayer.webName}</div>
+                <div className="text-[11px] text-[var(--muted)]">
+                  {activePlayer.club} · {posLabelAr(activePlayer.pos)} · <span dir="ltr" className="ltr-inline num">£{activePlayer.price.toFixed(1)}m</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectPlayer(activePlayer)}
+                className="btn-ghost px-3 text-xs font-bold whitespace-nowrap"
+              >
+                ملف اللاعب
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="surface-sub p-2.5 text-start">
+              <div className="text-[10.5px] text-[var(--muted)]">التسديدات المرصودة</div>
+              <div className="text-lg font-black text-white num mt-0.5">{shots.length}</div>
+            </div>
+            <div className="surface-sub p-2.5 text-start">
+              <div className="text-[10.5px] text-[var(--muted)]">على المرمى / أهداف</div>
+              <div className="text-lg font-black text-[#10B981] num mt-0.5">
+                {onTargetCount} <span className="text-xs text-[#F59E0B]">({goalsCount})</span>
+              </div>
+            </div>
+            <div className="surface-sub p-2.5 text-start">
+              <div className="text-[10.5px] text-[var(--muted)]">داخل منطقة الجزاء</div>
+              <div className="text-lg font-black text-white num mt-0.5">{boxShots}</div>
+            </div>
+            <div className="surface-sub p-2.5 text-start">
+              <div className="text-[10.5px] text-[var(--muted)]">إجمالي <span dir="ltr" className="ltr-inline">xG</span> الخريطة</div>
+              <div className="text-lg font-black text-white num mt-0.5">{totalShotXg.toFixed(2)}</div>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-[var(--muted)] leading-relaxed">
+            ملاحظة: تعتمد هذه الخريطة الحرارية على إحداثيات التسديدات الفعلية المجانية من <span dir="ltr" className="ltr-inline">Core Insights</span> (لا توفر SofaScore أو FotMob واجهات مجانية مفتوحة رسمياً).
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function AnalyticsView({
   bootstrap,
   rankMode,
@@ -949,36 +1093,23 @@ export function AnalyticsView({
   }, [bootstrap]);
 
   return (
-    <div className="space-y-4">
-      {/* Sub-Tabs: Analytics Hub vs Walk-Forward Backtest vs Multi-API Data Health */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => onSetSubTab('analytics')}
-          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
-            subTab === 'analytics' ? 'active' : ''
-          }`}
-        >
-          <BarChart3 size={14} />
-          التحليلات وترتيب الدوري
-        </button>
-        <button
-          onClick={() => onSetSubTab('backtest')}
-          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
-            subTab === 'backtest' ? 'active' : ''
-          }`}
-        >
-          <FlaskConical size={14} />
-          التحقق التاريخي ودقة النموذج
-        </button>
-        <button
-          onClick={() => onSetSubTab('data-health')}
-          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
-            subTab === 'data-health' ? 'active' : ''
-          }`}
-        >
-          <Database size={14} />
-          حالة المصادر الموثوقة
-        </button>
+    <div className="space-y-3">
+      {/* Sub-Tabs via Labeled Dropdown: Analytics vs Backtest vs Data Health */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--muted)] w-full sm:w-auto">
+          <BarChart3 size={14} className="text-[#10B981] shrink-0" />
+          <span className="whitespace-nowrap">عرض التحليلات:</span>
+          <select
+            aria-label="عرض التحليلات"
+            value={subTab}
+            onChange={(e) => onSetSubTab(e.target.value as 'analytics' | 'backtest' | 'data-health')}
+            className="input-dark px-3 text-xs font-bold text-white flex-1 sm:min-w-[220px]"
+          >
+            <option value="analytics">الخرائط الحرارية والتحليلات</option>
+            <option value="backtest">التحقق التاريخي ودقة النموذج</option>
+            <option value="data-health">حالة المصادر الموثوقة</option>
+          </select>
+        </label>
       </div>
 
       {subTab === 'data-health' ? (
@@ -987,25 +1118,27 @@ export function AnalyticsView({
         backtestSlot
       ) : (
         <>
-          <div>
-            <h1 className="text-lg sm:text-2xl font-black">مركز التحليلات المتقدمة · Analytics Hub</h1>
+          <div className="text-start">
+            <h1 className="text-base sm:text-xl font-black text-white">مركز التحليلات والخرائط الحرارية</h1>
             <p className="text-xs text-[var(--muted)]">
-              خريطة xG/90 مقابل xA/90 التفاعلية، مصفوفة صعوبة المباريات لـ 5 جولات، وترتيب الدوري الإنجليزي المدمج من ESPN و TheSportsDB.
+              خرائط حرارية حقيقية لإحداثيات التسديدات طوال الموسم، مقارنة <span dir="ltr" className="ltr-inline">xG/90</span> مقابل <span dir="ltr" className="ltr-inline">xA/90</span>، وصعوبة المباريات القادمة.
             </p>
           </div>
 
+          <PlayerHeatmapSection players={bootstrap.players} onSelectPlayer={onSelectPlayer} />
+
       {/* Scatter + Differentials */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-3">
-        <div className="surface-card p-3.5 sm:p-4 min-w-0">
+        <div className="surface-card p-3 sm:p-4 min-w-0 text-start">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <h3 className="font-bold text-sm">جودة الفرص: xG/90 مقابل xA/90</h3>
+            <h3 className="font-bold text-sm text-white">جودة الفرص: <span dir="ltr" className="ltr-inline">xG/90</span> مقابل <span dir="ltr" className="ltr-inline">xA/90</span></h3>
             <span className="text-[11px] text-[var(--muted)]">انقر على أي نقطة لفتح ملف اللاعب</span>
           </div>
           <XgXaScatterChart players={bootstrap.players} onSelectPlayer={onSelectPlayer} />
-          <div className="flex flex-wrap gap-3 text-[11px] text-[var(--muted)] mt-1">
-            <span className="text-[#FFC24B]">● FWD</span>
-            <span className="text-[#00E68C]">● MID</span>
-            <span className="text-[#4EA8FF]">● DEF</span>
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--muted)] mt-1">
+            <span className="text-[#F59E0B]">● هجوم</span>
+            <span className="text-[#10B981]">● وسط</span>
+            <span className="text-[#60A5FA]">● دفاع</span>
           </div>
         </div>
 

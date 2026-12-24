@@ -108,9 +108,9 @@ export function InfoHint({
         }}
         title={text}
         aria-label={title || 'شرح المصطلح'}
-        className="inline-flex items-center justify-center w-4 h-4 rounded-full text-[var(--muted)] hover:text-[var(--accent)] transition cursor-pointer"
+        className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[var(--muted)] hover:text-[#10B981] transition cursor-pointer"
       >
-        <HelpCircle size={12} />
+        <HelpCircle size={13} />
       </button>
       {open && (
         <span
@@ -266,7 +266,7 @@ export function FirstVisitGuide({
           type="button"
           onClick={onDismiss}
           title="إخفاء دليل البدء"
-          className="btn-ghost min-w-[40px] min-h-[40px] grid place-items-center shrink-0"
+          className="btn-ghost min-w-[44px] min-h-[44px] grid place-items-center shrink-0"
         >
           <X size={16} />
         </button>
@@ -354,7 +354,7 @@ export function GlossaryModal({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={onClose}
-            className="btn-ghost min-w-[40px] min-h-[40px] grid place-items-center shrink-0"
+            className="btn-ghost min-w-[44px] min-h-[44px] grid place-items-center shrink-0"
           >
             <X size={16} />
           </button>
@@ -366,7 +366,7 @@ export function GlossaryModal({ onClose }: { onClose: () => void }) {
               key={cat}
               type="button"
               onClick={() => setFilter(cat)}
-              className={`btn-ghost px-3 py-1.5 text-xs font-bold min-h-[36px] ${
+              className={`btn-ghost px-3.5 text-xs font-bold min-h-[44px] ${
                 filter === cat ? 'active' : ''
               }`}
             >

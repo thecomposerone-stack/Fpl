@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Cloud,
   Flame,
+  History,
   LayoutDashboard,
   Link2,
   LogIn,
@@ -76,6 +77,8 @@ import { PlayerModal } from './components/PlayerModal';
 import { AuthAccountModal } from './components/AuthAccountModal';
 import { ServerSettingsModal } from './components/ServerSettingsModal';
 import { FirstVisitGuide, GlossaryModal } from './components/UxHelpers';
+import { DeadlineCountdown } from './components/DeadlineCountdown';
+import { UpsideDrawer } from './components/UpsideDrawer';
 import { apiFetch } from './utils/apiClient';
 
 const LOCAL_STORAGE_KEY = 'fpl_edge_accounts_v2';
@@ -258,6 +261,8 @@ export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [serverModalOpen, setServerModalOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [upsideDrawerOpen, setUpsideDrawerOpen] = useState(false);
+  const [planToast, setPlanToast] = useState<string | null>(null);
   const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
     try {
       return localStorage.getItem(ONBOARDING_DISMISS_KEY) === '1';
@@ -1114,9 +1119,9 @@ export default function App() {
   // Loading & Error Gates
   if (bootLoading && !bootstrap) {
     return (
-      <div className="min-h-screen bg-[#070B14] text-slate-100 grid place-items-center p-4" dir="rtl">
+      <div className="min-h-screen bg-[#0B0F14] text-slate-100 grid place-items-center p-4" dir="rtl">
         <div className="surface-card max-w-md w-full p-6 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--accent)]/15 border border-[var(--accent)]/35 grid place-items-center mx-auto text-[var(--accent)]">
+          <div className="w-12 h-12 rounded-2xl bg-[#10B981]/15 border border-[#10B981]/35 grid place-items-center mx-auto text-[#10B981]">
             <RefreshCw size={22} className="animate-spin" />
           </div>
           <div className="space-y-1">
@@ -1132,7 +1137,7 @@ export default function App() {
 
   if (bootError || !bootstrap) {
     return (
-      <div className="min-h-screen bg-[#070B14] text-slate-100 grid place-items-center p-4" dir="rtl">
+      <div className="min-h-screen bg-[#0B0F14] text-slate-100 grid place-items-center p-4" dir="rtl">
         <div className="surface-card max-w-md w-full p-6 text-center space-y-4">
           <h1 className="text-lg font-black text-white">تعذر الاتصال ببيانات الموسم</h1>
           <p className="text-xs text-[var(--red)]">{bootError || 'خطأ غير معروف'}</p>
@@ -1163,146 +1168,103 @@ export default function App() {
     );
   }
 
-  const navItems: Array<{ id: TabId; label: string; desc: string; icon: React.ReactNode }> = [
-    { id: 'dashboard', label: 'المركز القيادي', desc: 'ملخص الجولة وأهم القرارات', icon: <LayoutDashboard size={15} /> },
-    { id: 'team', label: 'فريقي', desc: 'التشكيلة والقائد والبدلاء', icon: <Briefcase size={15} /> },
-    { id: 'players', label: 'اللاعبون', desc: 'البحث والمقارنة والمتابعة', icon: <Search size={15} /> },
-    { id: 'optimizer', label: 'المُحسِّن', desc: 'أفضل انتقال وخطط التطوير', icon: <Wand2 size={15} /> },
-    { id: 'breakout', label: 'الاختراق', desc: 'اللاعبون المرشحون للتألق', icon: <Flame size={15} /> },
-    { id: 'season', label: 'قرار الموسم', desc: 'تقييم الاستراتيجيات والموسم', icon: <Sparkles size={15} /> },
-    { id: 'oracle', label: 'توقعات الدوري', desc: 'نتائج واحتمالات المباريات', icon: <Target size={15} /> },
-    { id: 'analytics', label: 'التحليلات والمصادر', desc: 'الترتيب والاختبار وصحة البيانات', icon: <BarChart3 size={15} /> },
+  // Strictly 5 primary segmented rail tabs (per design specification)
+  type RailId = 'dashboard' | 'team' | 'oracle' | 'analytics' | 'history';
+  const railTabs: Array<{ id: RailId; label: string; icon: React.ReactNode }> = [
+    { id: 'dashboard', label: 'القيادة', icon: <LayoutDashboard size={15} /> },
+    { id: 'team', label: 'التشكيلة', icon: <Briefcase size={15} /> },
+    { id: 'oracle', label: 'التوقعات', icon: <Target size={15} /> },
+    { id: 'analytics', label: 'التحليلات', icon: <BarChart3 size={15} /> },
+    { id: 'history', label: 'السجل', icon: <History size={15} /> },
   ];
-  const activeNavItem = navItems.find((n) => n.id === activeTab) || navItems[0];
+
+  const activeRailId: RailId =
+    activeTab === 'dashboard'
+      ? dashboardSubTab === 'history'
+        ? 'history'
+        : 'dashboard'
+      : activeTab === 'team'
+      ? 'team'
+      : activeTab === 'oracle'
+      ? 'oracle'
+      : 'analytics';
+
+  const handleSelectRailTab = (id: RailId) => {
+    setNavMenuOpen(false);
+    setAccountMenuOpen(false);
+    if (id === 'dashboard') {
+      setDashboardSubTab('overview');
+      setActiveTab('dashboard');
+    } else if (id === 'history') {
+      setDashboardSubTab('history');
+      setActiveTab('dashboard');
+    } else {
+      setActiveTab(id);
+    }
+  };
+
+  const extraToolItems: Array<{ id: TabId; label: string; desc: string; icon: React.ReactNode }> = [
+    { id: 'players', label: 'اللاعبون والمقارنة', desc: 'استكشاف ومراقبة اللاعبين', icon: <Search size={14} /> },
+    { id: 'optimizer', label: 'بناء التشكيلة المثالية', desc: 'الانتقالات وخطط التطوير', icon: <Wand2 size={14} /> },
+    { id: 'breakout', label: 'مرصد التألق', desc: 'اللاعبون المرشحون للانفجار', icon: <Flame size={14} /> },
+    { id: 'season', label: 'قرار الموسم', desc: 'تقييم الاستراتيجيات والرقائق', icon: <Sparkles size={14} /> },
+  ];
+
+  const isToolSection =
+    activeTab === 'analytics' ||
+    activeTab === 'players' ||
+    activeTab === 'optimizer' ||
+    activeTab === 'breakout' ||
+    activeTab === 'season';
 
   const reachableProvidersCount = sourcesStatus?.reachableProviders ?? 0;
   const totalProvidersCount = sourcesStatus?.totalProviders || 5;
 
+  const handleApplyOptimalWithFeedback = () => {
+    handleAutoOptimizeTeam();
+    setPlanToast('تم تطبيق الخطة المقترحة وتعيين القائد على تشكيلتك.');
+    window.setTimeout(() => setPlanToast(null), 3200);
+  };
+
   return (
-    <div className="min-h-screen bg-[#070B14] text-slate-100 flex flex-col" dir="rtl">
-      {/* Opaque Sticky Header (above dark backdrop scrim z-40) */}
-      <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[#070B14]">
-        {/* Row 1: Brand + Aligned Pages Dropdown + Consolidated Account/Team Menu */}
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
-          {/* Start Cluster: Brand + Compact Pages Dropdown */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+    <div className="min-h-screen bg-[#0B0F14] text-slate-100 flex flex-col" dir="rtl">
+      {/* Compact Single-Row Sticky Context Bar */}
+      <header className="sticky top-0 z-50 bg-[#0B0F14] border-b border-white/[0.08]">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-13 flex items-center justify-between gap-2 sm:gap-4">
+          {/* Start Cluster: Brand + Single Source of Truth Season/GW */}
+          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             <button
-              onClick={() => {
-                setActiveTab('dashboard');
-                setNavMenuOpen(false);
-                setAccountMenuOpen(false);
-              }}
-              className="flex items-center gap-2 text-start shrink-0"
+              type="button"
+              onClick={() => handleSelectRailTab('dashboard')}
+              className="flex items-center gap-2 text-start shrink-0 min-h-[44px] cursor-pointer"
             >
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-[#00E59B] to-[#0891B2] grid place-items-center text-[#03150e] font-black shadow-lg shadow-emerald-500/20">
+              <span className="w-8 h-8 rounded-lg bg-[#10B981]/15 border border-[#10B981]/35 grid place-items-center text-[#10B981] shrink-0">
                 <Sparkles size={16} />
-              </div>
-              <div>
-                <div className="font-black text-xs sm:text-base tracking-tight text-white latin leading-none">
-                  FPL <span className="text-[var(--accent)]">EDGE</span>
-                </div>
-                <div className="text-[10px] text-[var(--muted)] num mt-0.5 hidden sm:block">
-                  {bootstrap.seasonLabel} · الحالية ج{bootstrap.currentGw} · القادمة ج{bootstrap.nextGw}
-                </div>
-                <div className="text-[10px] text-[var(--muted)] num mt-0.5 sm:hidden">
-                  الحالية ج{bootstrap.currentGw} · القادمة ج{bootstrap.nextGw}
-                </div>
-              </div>
+              </span>
+              <span className="font-black text-sm sm:text-base tracking-tight text-white latin whitespace-nowrap">
+                FPL <span className="text-[#10B981]">EDGE</span>
+              </span>
             </button>
 
-            <span className="h-5 w-px bg-[var(--line)] shrink-0 hidden sm:block" aria-hidden="true" />
+            <span className="h-4 w-px bg-white/[0.12] shrink-0 hidden sm:block" aria-hidden="true" />
 
-            {/* Aligned Pages Dropdown Menu */}
-            <div className="relative" ref={navMenuRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setAccountMenuOpen(false);
-                  setNavMenuOpen((prev) => !prev);
-                }}
-                aria-expanded={navMenuOpen}
-                aria-haspopup="menu"
-                className={`h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition ${
-                  navMenuOpen
-                    ? 'border-[var(--accent)]/60 bg-[var(--accent)]/15 text-white'
-                    : 'border-[var(--line)] bg-[#0D1424] hover:border-[var(--accent)]/40 text-white'
-                }`}
-              >
-                <span className="text-[var(--accent)] shrink-0">{activeNavItem.icon}</span>
-                <span className="hidden xs:inline sm:inline">{activeNavItem.label}</span>
-                <span className="xs:hidden sm:hidden">الأقسام</span>
-                <ChevronDown
-                  size={14}
-                  className={`text-[var(--muted)] shrink-0 transition-transform ${
-                    navMenuOpen ? 'rotate-180 text-[var(--accent)]' : ''
-                  }`}
-                />
-              </button>
-
-              {navMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label="أقسام المنصة"
-                  className="fixed sm:absolute top-[60px] sm:top-full inset-x-3 sm:inset-x-auto sm:start-0 sm:mt-2 sm:w-[340px] surface-menu p-2.5 z-[60] space-y-1 max-h-[calc(100vh-80px)] overflow-y-auto"
-                >
-                  <div className="px-2.5 py-1 text-[11px] font-bold text-[var(--muted)] flex items-center justify-between">
-                    <span>أقسام المنصة</span>
-                    <span className="num text-[10px] text-[var(--accent)]">
-                      الحالية ج{bootstrap.currentGw} · القادمة ج{bootstrap.nextGw}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 gap-1">
-                    {navItems.map((item) => {
-                      const isActive = activeTab === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          role="menuitem"
-                          onClick={() => {
-                            setActiveTab(item.id);
-                            setNavMenuOpen(false);
-                          }}
-                          className={`w-full px-3 py-2.5 rounded-xl text-start flex items-center gap-2.5 transition ${
-                            isActive
-                              ? 'bg-[var(--accent)] text-[#03150e] font-extrabold'
-                              : 'hover:bg-white/[0.06] text-slate-100'
-                          }`}
-                        >
-                          <span className={isActive ? 'text-[#03150e]' : 'text-[var(--accent)]'}>
-                            {item.icon}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-xs font-bold leading-tight">
-                              {item.label}
-                            </span>
-                            <span
-                              className={`block text-[10.5px] mt-0.5 ${
-                                isActive ? 'text-[#03150e]/85' : 'text-[var(--muted)]'
-                              }`}
-                            >
-                              {item.desc}
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+            {/* Season & GW Context — Single Source of Truth */}
+            <div className="hidden md:flex items-center gap-2 text-xs text-[var(--muted)] whitespace-nowrap shrink-0">
+              <span dir="ltr" className="num bidi-isolate text-slate-200 font-semibold">
+                {bootstrap.seasonLabel}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span dir="ltr" className="num bidi-isolate text-white font-bold">
+                GW{bootstrap.currentGw} → GW{bootstrap.nextGw}
+              </span>
             </div>
           </div>
 
-          {/* End Cluster: Glossary (Desktop) + Single Consolidated Account & Team Dropdown */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setGlossaryOpen(true)}
-              className="hidden lg:inline-flex btn-ghost h-10 px-3 text-xs font-bold items-center gap-1.5 whitespace-nowrap"
-              title="شرح مبسط للمصطلحات وطريقة الاستخدام"
-            >
-              <BookOpen size={14} className="text-[var(--accent)]" />
-              <span>دليل المصطلحات</span>
-            </button>
+          {/* Center/End: Compact GW (mobile) + Live Amber Countdown + Team/Account Button */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="hidden sm:flex items-center">
+              <DeadlineCountdown deadline={bootstrap.nextDeadline} compact />
+            </div>
 
             <div className="relative" ref={accountMenuRef}>
               <button
@@ -1313,12 +1275,12 @@ export default function App() {
                 }}
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
-                className={`h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition ${
+                className={`min-h-[44px] px-3 sm:px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                   accountMenuOpen
-                    ? 'border-[var(--accent)]/60 bg-[var(--accent)]/15 text-white'
-                    : user
-                    ? 'border-[var(--accent)]/40 bg-[#0D1424] text-white hover:border-[var(--accent)]/70'
-                    : 'border-[var(--blue)]/45 bg-[#0D1424] text-white hover:border-[var(--blue)]/80'
+                    ? 'border-[#10B981]/60 bg-[#10B981]/15 text-white'
+                    : activeAccount?.entryId
+                    ? 'border-white/[0.12] bg-[#111827] text-white hover:border-[#10B981]/50'
+                    : 'border-[#10B981]/45 bg-[#111827] text-[#34D399] hover:border-[#10B981]'
                 }`}
               >
                 {user?.photoURL ? (
@@ -1328,32 +1290,26 @@ export default function App() {
                     className="w-5 h-5 rounded-full object-cover shrink-0"
                     referrerPolicy="no-referrer"
                   />
-                ) : user ? (
-                  <Users size={14} className="text-[var(--accent)] shrink-0" />
+                ) : activeAccount?.entryId ? (
+                  <Users size={14} className="text-[#10B981] shrink-0" />
                 ) : (
-                  <LogIn size={14} className="text-[var(--blue)] shrink-0" />
+                  <Link2 size={14} className="text-[#10B981] shrink-0" />
                 )}
-                <span className="max-w-[95px] sm:max-w-[140px] truncate">
-                  {user
-                    ? activeAccount?.label || user.displayName || 'حسابي'
-                    : activeAccount?.entryId
-                    ? `فريقي #${activeAccount.entryId}`
-                    : 'الحساب والفريق'}
+                <span className="max-w-[96px] sm:max-w-[140px] truncate">
+                  {activeAccount?.entryId ? (
+                    <span dir="ltr" className="num bidi-isolate">
+                      #{activeAccount.entryId}
+                    </span>
+                  ) : user ? (
+                    activeAccount?.label || user.displayName || 'حسابي'
+                  ) : (
+                    'ربط الفريق'
+                  )}
                 </span>
-                {user && (
-                  <span className="hidden sm:inline-flex items-center gap-0.5 text-[10px] text-[var(--accent)]">
-                    {cloudSyncStatus === 'synced' ? (
-                      <CheckCircle2 size={11} />
-                    ) : (
-                      <Cloud size={11} />
-                    )}
-                    <span className="num">{accounts.length}</span>
-                  </span>
-                )}
                 <ChevronDown
                   size={14}
                   className={`text-[var(--muted)] shrink-0 transition-transform ${
-                    accountMenuOpen ? 'rotate-180 text-[var(--accent)]' : ''
+                    accountMenuOpen ? 'rotate-180 text-[#10B981]' : ''
                   }`}
                 />
               </button>
@@ -1361,48 +1317,58 @@ export default function App() {
               {accountMenuOpen && (
                 <div
                   role="menu"
-                  aria-label="إدارة الحساب والفريق والإعدادات"
+                  aria-label="إدارة الفريق والحساب والإعدادات"
                   className="fixed sm:absolute top-[60px] sm:top-full inset-x-3 sm:inset-x-auto sm:end-0 sm:mt-2 sm:w-[320px] surface-menu p-3 z-[60] space-y-3 max-h-[calc(100vh-80px)] overflow-y-auto"
                 >
+                  {/* Season / GW + Mobile Countdown */}
+                  <div className="md:hidden rounded-xl border border-white/[0.08] bg-[#131A22] px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <span dir="ltr" className="num bidi-isolate font-bold text-white">
+                      GW{bootstrap.currentGw} → GW{bootstrap.nextGw}
+                    </span>
+                    <DeadlineCountdown deadline={bootstrap.nextDeadline} compact />
+                  </div>
+
                   {/* Account Summary */}
-                  <div className="rounded-xl border border-[var(--line)] bg-[#0D1424] p-2.5 flex items-center justify-between gap-2">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#131A22] p-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-white truncate">
-                        {user ? user.displayName || user.email || 'حساب Google متصل' : 'زائر محلي (بدون مزامنة سحابية)'}
+                      <div className="text-xs font-bold text-white truncate">
+                        {user
+                          ? user.displayName || user.email || 'حساب Google متصل'
+                          : 'زائر محلي'}
                       </div>
-                      <div className="text-[11px] text-[var(--muted)] num mt-0.5">
-                        {activeAccount?.entryId
-                          ? `الفريق المربوط: #${activeAccount.entryId}`
-                          : 'لم يتم ربط رقم فريق فانتازي بعد'}
+                      <div className="text-[11px] text-[var(--muted)] mt-0.5">
+                        {activeAccount?.entryId ? (
+                          <>
+                            الفريق:{' '}
+                            <span dir="ltr" className="num bidi-isolate text-slate-200 font-bold">
+                              #{activeAccount.entryId}
+                            </span>
+                          </>
+                        ) : (
+                          'لم يتم ربط رقم فريق بعد'
+                        )}
                       </div>
                     </div>
                     {user && (
-                      <span className="text-[10px] font-bold text-[#00E68C] px-2 py-0.5 rounded bg-[#00E68C]/10 shrink-0">
+                      <span className="text-[10.5px] font-bold text-[#10B981] shrink-0">
                         متصل
                       </span>
                     )}
                   </div>
 
-                  {/* Quick Account & Team Actions */}
+                  {/* Quick Actions */}
                   <div className="grid grid-cols-1 gap-1.5">
                     <button
                       type="button"
                       onClick={() => {
                         setAccountMenuOpen(false);
-                        setAuthModalOpen(true);
+                        setConnectModalOpen(true);
                       }}
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#0D1424] hover:bg-white/[0.06] border border-[var(--line)] text-xs font-bold text-white flex items-center justify-between gap-2"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#131A22] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-white flex items-center justify-between gap-2 cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2">
-                        {user ? (
-                          <Users size={14} className="text-[var(--accent)]" />
-                        ) : (
-                          <LogIn size={14} className="text-[var(--blue)]" />
-                        )}
-                        {user ? 'إدارة الحسابات والمزامنة السحابية' : 'تسجيل الدخول عبر Google'}
-                      </span>
-                      <span className="text-[10.5px] text-[var(--muted)] num">
-                        {accounts.length} حساب
+                        <Link2 size={14} className="text-[#10B981]" />
+                        {activeAccount?.entryId ? 'تبديل أو تحديث الفريق' : 'ربط فريقي برقم الفريق'}
                       </span>
                     </button>
 
@@ -1410,19 +1376,21 @@ export default function App() {
                       type="button"
                       onClick={() => {
                         setAccountMenuOpen(false);
-                        setConnectModalOpen(true);
+                        setAuthModalOpen(true);
                       }}
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#0D1424] hover:bg-white/[0.06] border border-[var(--line)] text-xs font-bold text-white flex items-center justify-between gap-2"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#131A22] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-white flex items-center justify-between gap-2 cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <Link2 size={14} className="text-[var(--accent)]" />
-                        {activeAccount?.entryId ? 'تغيير أو تحديث فريق فانتازي' : 'ربط فريقي برقم الفريق'}
+                        {user ? (
+                          <Users size={14} className="text-[#10B981]" />
+                        ) : (
+                          <LogIn size={14} className="text-[var(--blue)]" />
+                        )}
+                        {user ? 'إدارة الحسابات السحابية' : 'تسجيل الدخول عبر Google'}
                       </span>
-                      {activeAccount?.entryId ? (
-                        <span className="text-[10.5px] text-[var(--accent)] num">
-                          #{activeAccount.entryId}
-                        </span>
-                      ) : null}
+                      <span dir="ltr" className="text-[11px] text-[var(--muted)] num bidi-isolate">
+                        {accounts.length}
+                      </span>
                     </button>
 
                     <button
@@ -1431,21 +1399,49 @@ export default function App() {
                         setAccountMenuOpen(false);
                         setGlossaryOpen(true);
                       }}
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#0D1424] hover:bg-white/[0.06] border border-[var(--line)] text-xs font-bold text-white flex items-center justify-between gap-2"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#131A22] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-white flex items-center justify-between gap-2 cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <BookOpen size={14} className="text-[var(--accent)]" />
-                        دليل المصطلحات وطريقة القراءة
+                        <BookOpen size={14} className="text-[#10B981]" />
+                        دليل المصطلحات
                       </span>
                     </button>
                   </div>
 
-                  {/* Play Style Selector */}
-                  <div className="border-t border-[var(--line)] pt-2.5 space-y-1.5">
-                    <div className="text-[11px] font-bold text-[var(--muted)]">
-                      أسلوب الترشيح المفضّل:
+                  {/* Additional Analytical Tools */}
+                  <div className="border-t border-white/[0.08] pt-2.5 space-y-1">
+                    <div className="text-[11px] font-bold text-[var(--muted)] px-1 pb-0.5">
+                      أدوات إضافية
                     </div>
-                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-[var(--line)] bg-[#0D1424]">
+                    {extraToolItems.map((tool) => (
+                      <button
+                        key={tool.id}
+                        type="button"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          setActiveTab(tool.id);
+                        }}
+                        className={`w-full min-h-[44px] px-3 rounded-xl text-start flex items-center gap-2.5 text-xs transition cursor-pointer ${
+                          activeTab === tool.id
+                            ? 'bg-[#10B981]/15 text-[#34D399] font-bold'
+                            : 'text-slate-200 hover:bg-white/[0.05]'
+                        }`}
+                      >
+                        <span className="text-[#10B981] shrink-0">{tool.icon}</span>
+                        <span className="min-w-0">
+                          <span className="block font-bold">{tool.label}</span>
+                          <span className="block text-[10.5px] text-[var(--muted)]">
+                            {tool.desc}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Play Style Selector */}
+                  <div className="border-t border-white/[0.08] pt-2.5 space-y-1.5">
+                    <div className="text-[11px] font-bold text-[var(--muted)]">أسلوب الترشيح</div>
+                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-white/[0.08] bg-[#0B0F14]">
                       {(['safe', 'balanced', 'upside'] as RankMode[]).map((mode) => (
                         <button
                           key={mode}
@@ -1453,9 +1449,9 @@ export default function App() {
                           onClick={() =>
                             updateActiveAccount((acc) => ({ ...acc, rankMode: mode }))
                           }
-                          className={`py-1.5 rounded-lg text-[11px] font-bold transition ${
+                          className={`min-h-[38px] rounded-lg text-[11px] font-bold transition cursor-pointer ${
                             rankMode === mode
-                              ? 'bg-[var(--accent)] text-[#03150e]'
+                              ? 'bg-[#10B981] text-[#05140E]'
                               : 'text-[var(--muted)] hover:text-white'
                           }`}
                         >
@@ -1466,29 +1462,25 @@ export default function App() {
                   </div>
 
                   {/* Data Providers Sync */}
-                  <div className="border-t border-[var(--line)] pt-2.5 flex items-center justify-between gap-2">
+                  <div className="border-t border-white/[0.08] pt-2.5 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
                       <Activity
                         size={13}
-                        className={
-                          syncingSources ? 'animate-spin text-[var(--blue)]' : 'text-[var(--accent)]'
-                        }
+                        className={syncingSources ? 'animate-spin text-[var(--blue)]' : 'text-[#10B981]'}
                       />
-                      <span>مصادر البيانات المتصلة:</span>
-                      <span className="font-bold text-white num">
+                      <span>المصادر:</span>
+                      <span dir="ltr" className="font-bold text-white num bidi-isolate">
                         {reachableProvidersCount}/{totalProvidersCount}
                       </span>
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        handleFullSync();
-                      }}
+                      onClick={() => handleFullSync()}
                       disabled={syncingSources}
-                      className="btn-ghost px-2.5 py-1.5 text-[11px] font-bold inline-flex items-center gap-1"
+                      className="btn-ghost px-3 min-h-[38px] text-[11px] font-bold inline-flex items-center gap-1.5"
                     >
-                      <RefreshCw size={11} className={syncingSources ? 'animate-spin' : ''} />
-                      تحديث
+                      <RefreshCw size={12} className={syncingSources ? 'animate-spin' : ''} />
+                      <span>تحديث</span>
                     </button>
                   </div>
                 </div>
@@ -1496,42 +1488,53 @@ export default function App() {
             </div>
           </div>
         </div>
-
-        {/* Row 2: Smooth Horizontal Scrollable Quick-Tab Strip (Zero Text Clipping on Mobile) */}
-        <nav
-          aria-label="التنقل السريع بين الأقسام"
-          className="border-t border-white/[0.06] bg-[#070B14]"
-        >
-          <div className="max-w-[1440px] mx-auto px-3 sm:px-5 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {navItems.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    setNavMenuOpen(false);
-                    setAccountMenuOpen(false);
-                  }}
-                  className={`whitespace-nowrap shrink-0 min-h-[34px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition ${
-                    isActive
-                      ? 'bg-[var(--accent)] text-[#03150e] font-extrabold shadow-sm'
-                      : 'bg-[#0D1424] text-slate-300 border border-white/[0.07] hover:text-white hover:border-[var(--accent)]/40'
-                  }`}
-                >
-                  <span className={isActive ? 'text-[#03150e]' : 'text-[var(--accent)]'}>
-                    {item.icon}
-                  </span>
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
       </header>
 
-      {/* Dark Backdrop Scrim When Dropdown Menus Are Open (Eliminates Bleed-Through) */}
+      {/* Fixed Bottom Navigation Bar — 5 Primary Tabs, Zero Horizontal Scroll */}
+      <nav
+        aria-label="التنقل الرئيسي"
+        className="fixed bottom-0 inset-x-0 z-50 bg-[#0B0F14] border-t border-white/[0.08]"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      >
+        <div className="max-w-[720px] mx-auto grid grid-cols-5 h-[58px]">
+          {railTabs.map((tab) => {
+            const isActive = activeRailId === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handleSelectRailTab(tab.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition cursor-pointer ${
+                  isActive ? 'text-[#10B981]' : 'text-[var(--muted)] hover:text-white'
+                }`}
+              >
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-3 h-[2px] rounded-b bg-[#10B981]"
+                  />
+                )}
+                <span className="shrink-0">{tab.icon}</span>
+                <span className="truncate max-w-full px-1">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Subtle Plan Applied Toast */}
+      {planToast && (
+        <div
+          role="status"
+          className="fixed bottom-[72px] left-1/2 -translate-x-1/2 z-[80] bg-[#111827] border border-[#10B981]/50 text-white px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap"
+        >
+          <CheckCircle2 size={15} className="text-[#10B981]" />
+          <span>{planToast}</span>
+        </div>
+      )}
+
+      {/* Dark Backdrop Scrim When Dropdown Menus Are Open */}
       {(navMenuOpen || accountMenuOpen) && (
         <div
           aria-hidden="true"
@@ -1544,23 +1547,29 @@ export default function App() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-4 sm:py-6">
-        {!onboardingDismissed && (
-          <FirstVisitGuide
-            hasEntryId={Boolean(activeAccount?.entryId)}
-            onNavigate={setActiveTab}
-            onOpenConnect={() => setConnectModalOpen(true)}
-            onOpenGlossary={() => setGlossaryOpen(true)}
-            onDismiss={() => {
-              setOnboardingDismissed(true);
-              try {
-                localStorage.setItem(ONBOARDING_DISMISS_KEY, '1');
-              } catch {
-                // ignore storage limits
-              }
-            }}
-          />
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-[76px]">
+        {/* Compact Labeled Dropdown for the Analytics / Tools Cluster */}
+        {isToolSection && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--muted)] w-full sm:w-auto">
+              <BarChart3 size={14} className="text-[#10B981] shrink-0" />
+              <span className="whitespace-nowrap shrink-0">القسم التحليلي:</span>
+              <select
+                aria-label="القسم التحليلي"
+                value={activeTab}
+                onChange={(e) => setActiveTab(e.target.value as TabId)}
+                className="input-dark px-3 text-xs font-bold text-white flex-1 sm:min-w-[220px]"
+              >
+                <option value="analytics">المؤشرات والمصادر والخرائط الحرارية</option>
+                <option value="players">اللاعبون والمقارنة</option>
+                <option value="optimizer">المُحسِّن والانتقالات</option>
+                <option value="breakout">مرصد التألق</option>
+                <option value="season">قرار الموسم</option>
+              </select>
+            </label>
+          </div>
         )}
+
         {activeTab === 'dashboard' && (
           <DashboardView
             bootstrap={bootstrap}
@@ -1599,7 +1608,28 @@ export default function App() {
             }}
             onSelectPlayer={setSelectedPlayer}
             onOpenConnectModal={() => setConnectModalOpen(true)}
+            onApplyOptimalPlan={handleApplyOptimalWithFeedback}
+            onOpenUpsideDrawer={() => setUpsideDrawerOpen(true)}
           />
+        )}
+
+        {!onboardingDismissed && activeTab === 'dashboard' && dashboardSubTab === 'overview' && (
+          <div className="mt-4">
+            <FirstVisitGuide
+              hasEntryId={Boolean(activeAccount?.entryId)}
+              onNavigate={setActiveTab}
+              onOpenConnect={() => setConnectModalOpen(true)}
+              onOpenGlossary={() => setGlossaryOpen(true)}
+              onDismiss={() => {
+                setOnboardingDismissed(true);
+                try {
+                  localStorage.setItem(ONBOARDING_DISMISS_KEY, '1');
+                } catch {
+                  // ignore storage limits
+                }
+              }}
+            />
+          </div>
         )}
 
         {activeTab === 'team' && (
@@ -1752,7 +1782,7 @@ export default function App() {
                       getModeRankScore(a, rankMode, 3) -
                       getModeRankScore(b, rankMode, 3)
                   );
-                setSimOutId(samePos[0]?.id || starterIds[0] || null);
+                setSimOutId(samePos[0]?.id ?? null);
               }
               setSimInId(inId);
               setOptimizerSubTab('transfers');
@@ -1821,7 +1851,14 @@ export default function App() {
             setActiveTab('players');
           }}
           onSimulateTransferOut={(outId) => {
+            const outP = playerById.get(outId);
             setSimOutId(outId);
+            if (outP && simInId) {
+              const inP = playerById.get(simInId);
+              if (!inP || inP.pos !== outP.pos) {
+                setSimInId(null);
+              }
+            }
             setSelectedPlayer(null);
             setOptimizerSubTab('transfers');
             setActiveTab('optimizer');
@@ -1836,7 +1873,7 @@ export default function App() {
                     getModeRankScore(a, rankMode, 3) -
                     getModeRankScore(b, rankMode, 3)
                 );
-              if (samePos[0]) setSimOutId(samePos[0].id);
+              setSimOutId(samePos[0]?.id ?? null);
             }
             setSimInId(inId);
             setSelectedPlayer(null);
@@ -1890,6 +1927,23 @@ export default function App() {
       )}
 
       {glossaryOpen && <GlossaryModal onClose={() => setGlossaryOpen(false)} />}
+
+      <UpsideDrawer
+        open={upsideDrawerOpen}
+        onClose={() => setUpsideDrawerOpen(false)}
+        bootstrap={bootstrap}
+        manager={activeManagerBundle}
+        squadPlayers={squadPlayers}
+        optimalXi={optimalXi}
+        rankMode={rankMode}
+        syncingSources={syncingSources}
+        onSync={handleFullSync}
+        onOpenHistory={() => {
+          setDashboardSubTab('history');
+          setActiveTab('dashboard');
+        }}
+        onSelectPlayer={setSelectedPlayer}
+      />
     </div>
   );
 }

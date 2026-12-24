@@ -25,7 +25,7 @@ import {
   getPredictedMinutes,
 } from '../utils/fplEngine';
 import { apiFetch } from '../utils/apiClient';
-import { PlayerGwBars, ShotMapPitch } from './Charts';
+import { PlayerGwBars, PlayerHeatmapPitch } from './Charts';
 import { InfoHint, posLabelAr } from './UxHelpers';
 
 type ModalTab = 'model' | 'matches' | 'attack' | 'pass' | 'dribble' | 'defence' | 'fpl';
@@ -818,29 +818,25 @@ export function PlayerModal({
             </div>
           </div>
 
-          {/* Sub-tabs */}
-          <div className="flex flex-wrap gap-1.5 mt-4">
-            {(
-              [
-                ['model', 'التحليل الاحتمالي (10k محاكاة)'],
-                ['matches', `المباريات والجدول (${reversedHistory.length + upcomingForecasts.length})`],
-                ['attack', 'الهجوم والتسديد'],
-                ['pass', 'الصناعة والتمريرات'],
-                ['dribble', 'المراوغة والبدني'],
-                ['defence', 'الدفاع'],
-                ['fpl', 'أرقام فانتازي'],
-              ] as Array<[ModalTab, string]>
-            ).map(([k, lbl]) => (
-              <button
-                key={k}
-                onClick={() => setSubTab(k)}
-                className={`btn-ghost px-3 min-h-[36px] text-xs ${
-                  subTab === k ? 'active' : ''
-                }`}
+          {/* Sub-tabs via Labeled Dropdown */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--muted)] w-full sm:w-auto">
+              <span className="whitespace-nowrap shrink-0">القسم التفصيلي:</span>
+              <select
+                aria-label="القسم التفصيلي للاعب"
+                value={subTab}
+                onChange={(e) => setSubTab(e.target.value as ModalTab)}
+                className="input-dark px-3 text-xs font-bold text-white flex-1 sm:min-w-[230px]"
               >
-                {lbl}
-              </button>
-            ))}
+                <option value="model">التحليل الاحتمالي (10,000 محاكاة)</option>
+                <option value="matches">المباريات والجدول ({reversedHistory.length + upcomingForecasts.length})</option>
+                <option value="attack">الهجوم والتسديد</option>
+                <option value="pass">الصناعة والتمريرات</option>
+                <option value="dribble">المراوغة والبدني</option>
+                <option value="defence">الدفاع</option>
+                <option value="fpl">أرقام فانتازي</option>
+              </select>
+            </label>
           </div>
 
           {/* Probabilistic Prediction Engine & 10,000-MC Breakdown */}
@@ -1281,28 +1277,17 @@ export function PlayerModal({
             </div>
           )}
 
-          {/* Shot Map + GW Match History Bars */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+          {/* Heatmap / Shot Map + GW Match History Bars */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
             <div className="surface-sub p-3 min-w-0">
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="font-bold text-sm">خريطة التسديدات الحقيقية · Shot Map</h4>
-                <span className="text-[11px] text-[var(--muted)] num">
-                  {loading ? '...' : `${summary?.shots.length ?? 0} تسديدة`}
-                </span>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <h4 className="font-bold text-xs sm:text-sm text-white text-start">الخريطة الحرارية والتسديدات</h4>
+                <span className="text-[10.5px] text-[var(--muted)] whitespace-nowrap">الموسم الكامل</span>
               </div>
               {loading ? (
                 <div className="h-[135px] rounded-xl bg-white/5 animate-pulse" />
-              ) : summary && summary.shots.length > 0 ? (
-                <>
-                  <ShotMapPitch shots={summary.shots} />
-                  <p className="text-[11px] text-[var(--muted)] mt-2">
-                    ذهبي = هدف · أزرق = تصدي · أخضر = خارج/مصدودة · الحجم = xG
-                  </p>
-                </>
               ) : (
-                <div className="h-[135px] rounded-xl border border-[var(--line)] flex items-center justify-center text-xs text-[var(--muted)] text-center px-3">
-                  لا توجد تسديدات مسجلة في الجولات المكتملة لهذا اللاعب.
-                </div>
+                <PlayerHeatmapPitch shots={summary?.shots || []} compact />
               )}
             </div>
 

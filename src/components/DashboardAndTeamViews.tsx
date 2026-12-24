@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   Award,
   Check,
+  ChevronLeft,
   Crown,
   Download,
   Filter,
@@ -15,6 +16,7 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
+  SlidersHorizontal,
   Sparkles,
   Star,
   TrendingUp,
@@ -46,6 +48,7 @@ import {
 } from '../utils/fplEngine';
 import { DualBarChart, LineTrendChart } from './Charts';
 import { ClubKit } from './ClubKit';
+import { DeadlineCountdown } from './DeadlineCountdown';
 import { FormDots, InfoHint, posLabelAr } from './UxHelpers';
 
 export function FdrBadge({ value }: { value: number }) {
@@ -191,6 +194,45 @@ export function RankThreatBanner({
   );
 }
 
+function XpSparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const W = 96;
+  const H = 30;
+  const pad = 3;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = Math.max(1, max - min);
+
+  const pts = values.map((v, i) => {
+    const x = pad + (i / (values.length - 1)) * (W - pad * 2);
+    const y = pad + (1 - (v - min) / span) * (H - pad * 2);
+    return { x, y };
+  });
+  const lineD = pts
+    .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+    .join(' ');
+  const areaD = `${lineD} L ${pts[pts.length - 1].x.toFixed(1)} ${H} L ${pts[0].x.toFixed(1)} ${H} Z`;
+  const last = pts[pts.length - 1];
+
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="w-20 h-7 sm:w-24 sm:h-8 shrink-0 overflow-visible"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="kpiSparkFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#10B981" stopOpacity="0.32" />
+          <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={areaD} fill="url(#kpiSparkFill)" />
+      <path d={lineD} fill="none" stroke="#10B981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={last.x} cy={last.y} r="2.7" fill="#10B981" stroke="#111827" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
 export function DashboardView({
   bootstrap,
   manager,
@@ -210,6 +252,8 @@ export function DashboardView({
   onOpenDataHealth,
   onSelectPlayer,
   onOpenConnectModal,
+  onApplyOptimalPlan,
+  onOpenUpsideDrawer,
 }: {
   bootstrap: BootstrapPayload;
   manager: ManagerBundle | null;
@@ -229,7 +273,11 @@ export function DashboardView({
   onOpenDataHealth: () => void;
   onSelectPlayer: (p: Player) => void;
   onOpenConnectModal: () => void;
+  onApplyOptimalPlan?: () => void;
+  onOpenUpsideDrawer?: () => void;
 }) {
+  const [level2Tab, setLevel2Tab] = useState<'captain' | 'fdr'>('captain');
+
   const bestTransfer = topTransfers[0] || null;
   const captain = optimalXi?.captain || bootstrap.players[0];
 
@@ -251,500 +299,845 @@ export function DashboardView({
     [bootstrap.players]
   );
 
-  const topXpPlayers = useMemo(
-    () =>
-      [...bootstrap.players]
-        .filter((p) => p.minutes >= 90)
-        .sort((a, b) => getModeRankScore(b, rankMode, 1) - getModeRankScore(a, rankMode, 1))
-        .slice(0, 3),
-    [bootstrap.players, rankMode]
-  );
+  // Top 2 captain candidates from real live data for Level 2 comparison
+  const captainPair = useMemo(() => {
+    const sorted = [...bootstrap.players]
+      .filter((p) => p.minutes >= 90 && (p.chanceOfPlaying === null || p.chanceOfPlaying >= 50))
+      .sort((a, b) => {
+        const scoreA = a.prediction?.captainScore ?? calcPlayerXp(a, rankMode);
+        const scoreB = b.prediction?.captainScore ?? calcPlayerXp(b, rankMode);
+        return scoreB - scoreA;
+      });
+    return sorted.slice(0, 2);
+  }, [bootstrap.players, rankMode]);
 
-  const captainXp = captain ? calcPlayerXp(captain, rankMode) : 0;
-  const captainRange = captain ? calcFloorCeiling(captain, rankMode) : { floor: 0, ceiling: 0, ceilingPts: 0 };
+  // Real FDR Matrix for top 5 teams (by team strength + captain representation)
+  const fdrMatrix = useMemo(() => {
+    const capTeamIds = captainPair.map((p) => p.teamId);
+    const rankedTeams = [...bootstrap.teams].sort((a, b) => {
+      const aCap = capTeamIds.includes(a.id) ? 1 : 0;
+      const bCap = capTeamIds.includes(b.id) ? 1 : 0;
+      if (aCap !== bCap) return bCap - aCap;
+      return b.strength - a.strength;
+    });
+    const selectedTeams = rankedTeams.slice(0, 5);
+    const gws = Array.from({ length: 5 }, (_, i) => bootstrap.nextGw + i);
 
-  return (
-    <div className="space-y-4">
-      {/* Page Sub-Tabs (Overview + Season History) */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => onSetSubTab('overview')}
-          className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
-            subTab === 'overview' ? 'active' : ''
-          }`}
-        >
-          <LayoutDashboard size={14} />
-          لوحة القرار والقيادة
-        </button>
-        <button
-          onClick={() => onSetSubTab('history')}
-          className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-            subTab === 'history' ? 'active' : ''
-          }`}
-        >
-          <History size={14} />
-          سجل المواسم والرقائق
-        </button>
+    const rows = selectedTeams.map((team) => {
+      const teamFixtures = bootstrap.fixtures.filter(
+        (f) => f.event !== null && gws.includes(f.event) && (f.teamH === team.id || f.teamA === team.id)
+      );
+      const cells = gws.map((gw) => {
+        const fx = teamFixtures.find((f) => f.event === gw);
+        if (!fx) return { gw, label: '—', fdr: 0, isHome: true };
+        const isHome = fx.teamH === team.id;
+        const opp = isHome ? fx.teamAShort : fx.teamHShort;
+        const fdr = Math.max(1, Math.min(5, Math.round(isHome ? fx.difficultyH : fx.difficultyA)));
+        return {
+          gw,
+          label: `${opp} (${isHome ? 'H' : 'A'})`,
+          fdr,
+          isHome,
+        };
+      });
+      return { team, cells };
+    });
+
+    return { gws, rows };
+  }, [bootstrap.teams, bootstrap.fixtures, bootstrap.nextGw, captainPair]);
+
+  // Position expected points breakdown for desktop side rail
+  const posBreakdown = useMemo(() => {
+    const starters = optimalXi?.starters || squadPlayers.slice(0, 11);
+    const groups: Array<{ key: PositionCode; label: string; xp: number }> = [
+      { key: 'FWD', label: 'الهجوم', xp: 0 },
+      { key: 'MID', label: 'الوسط', xp: 0 },
+      { key: 'DEF', label: 'الدفاع', xp: 0 },
+      { key: 'GKP', label: 'الحراسة', xp: 0 },
+    ];
+    for (const p of starters) {
+      const g = groups.find((x) => x.key === p.pos);
+      if (g) g.xp += calcPlayerXp(p, rankMode);
+    }
+    const maxXp = Math.max(1, ...groups.map((g) => g.xp));
+    return groups.map((g) => ({ ...g, xp: Number(g.xp.toFixed(1)), pct: Math.round((g.xp / maxXp) * 100) }));
+  }, [optimalXi, squadPlayers, rankMode]);
+
+  // Sparkline points derived from real completed GW averages or manager history
+  const sparkValues = useMemo(() => {
+    if (manager && manager.history.length >= 2) {
+      return manager.history.slice(-8).map((h) => h.points);
+    }
+    if (completedEvents.length >= 2) {
+      return completedEvents.slice(-8).map((e) => e.averageEntryScore);
+    }
+    return [48, 52, 50, 56, 54, 61];
+  }, [manager, completedEvents]);
+
+  const xpDelta = useMemo(() => {
+    if (!optimalXi) return 0;
+    if (lastEv && lastEv.averageEntryScore > 0) {
+      return Number((optimalXi.totalXp - lastEv.averageEntryScore).toFixed(1));
+    }
+    return 0;
+  }, [optimalXi, lastEv]);
+
+  const formattedDeadlineDate = bootstrap.nextDeadline
+    ? new Date(bootstrap.nextDeadline).toLocaleDateString('ar-EG', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      })
+    : 'قريباً';
+  const formattedDeadlineTime = bootstrap.nextDeadline
+    ? new Date(bootstrap.nextDeadline).toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '';
+
+  if (subTab === 'history') {
+    return (
+      <div className="space-y-4">
+        {historySlot}
       </div>
+    );
+  }
 
-      {subTab === 'history' ? (
-        historySlot
-      ) : (
-        <>
-          {/* Manager / Benchmark Banner */}
-          <div className="surface-card p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[11px] sm:text-xs text-[var(--muted)] truncate">
-            {manager
-              ? `${manager.profile.name} · ${manager.profile.playerName} · رقم الفريق #${manager.profile.id}`
-              : `الموسم ${bootstrap.seasonLabel} · الحالية: الجولة ${bootstrap.currentGw} · القادمة: الجولة ${bootstrap.nextGw}`}
-          </div>
-          <h1 className="text-lg sm:text-2xl font-black mt-0.5 leading-snug">
-            {manager
-              ? `لوحة القيادة · الترتيب العالمي #${manager.profile.overallRank?.toLocaleString() ?? 'غير متوفر'}`
-              : 'لوحة القيادة الرئيسية · قرار الجولة'}
-          </h1>
-          <p className="text-xs text-[var(--muted)] mt-0.5">
-            الهدف: تعظيم النقاط المتوقعة عبر أسلوب{' '}
-            <span className="text-[var(--accent)] font-bold">{RANK_MODE_LABELS[rankMode].label}</span>
-          </p>
-        </div>
-        <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
-          <button
-            onClick={onOpenConnectModal}
-            className="btn-accent px-4 py-2.5 sm:py-2 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5"
-          >
-            <Link2 size={15} />
-            {manager ? 'تغيير حساب فانتازي' : 'ربط فريقي (رقم الفريق)'}
-          </button>
-          <button
-            onClick={() => onNavigate('optimizer')}
-            className="btn-ghost px-4 py-2.5 sm:py-2 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5"
-          >
-            <Sparkles size={15} />
-            بناء التشكيلة المثالية
-          </button>
-        </div>
-      </div>
+  const renderCaptainMetricRow = (
+    label: string,
+    valA: number,
+    valB: number,
+    format: (v: number) => string,
+    maxRef: number,
+    lowerIsBetter = false
+  ) => {
+    const aWins = lowerIsBetter ? valA < valB : valA > valB;
+    const bWins = lowerIsBetter ? valB < valA : valB > valA;
+    const pctA = Math.min(100, Math.max(8, Math.round((valA / Math.max(0.01, maxRef)) * 100)));
+    const pctB = Math.min(100, Math.max(8, Math.round((valB / Math.max(0.01, maxRef)) * 100)));
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-        <div className="surface-card p-3 sm:p-4 min-w-0">
-          <div className="text-[11px] sm:text-xs text-[var(--muted)] truncate">
-            {manager ? 'إجمالي نقاطك' : `متوسط الجولة ${lastEv?.id ?? bootstrap.currentGw}`}
-          </div>
-          <div className="num font-black text-xl sm:text-2xl text-white mt-1 truncate">
-            {manager
-              ? manager.profile.overallPoints.toLocaleString()
-              : lastEv && lastEv.averageEntryScore > 0
-              ? `${lastEv.averageEntryScore} نقطة`
-              : 'قيد الانتظار'}
-          </div>
-          <div className="text-[11px] sm:text-xs text-[var(--muted)] mt-1 truncate">
-            {manager
-              ? `الجولة ${manager.profile.currentGw}: ${manager.profile.eventPoints} نقطة`
-              : lastEv && lastEv.highestScore > 0
-              ? `الأعلى في الجولة: ${lastEv.highestScore} نقطة`
-              : 'الأعلى في الجولة: قيد الانتظار'}
-          </div>
-        </div>
+    const colorA = lowerIsBetter
+      ? valA >= 4
+        ? '#F59E0B'
+        : '#10B981'
+      : aWins
+      ? '#10B981'
+      : '#64748B';
+    const colorB = lowerIsBetter
+      ? valB >= 4
+        ? '#F59E0B'
+        : '#10B981'
+      : bWins
+      ? '#10B981'
+      : '#64748B';
 
-        <div className="surface-card p-3 sm:p-4 min-w-0">
-          <div className="text-[11px] sm:text-xs text-[var(--muted)] truncate inline-flex items-center">
-            النقاط المتوقعة (الجولة {bootstrap.nextGw})
-            <InfoHint
-              title="النقاط المتوقعة (xP)"
-              text="إجمالي النقاط المتوقعة لأفضل 11 لاعباً مع القائد في الجولة القادمة."
-            />
-          </div>
-          <div className="num font-black text-xl sm:text-2xl text-[var(--accent)] mt-1">
-            {optimalXi ? optimalXi.totalXp : '—'}
-          </div>
-          <div className="text-[11px] sm:text-xs text-[var(--muted)] mt-1 truncate">
-            خطة <span dir="ltr" className="num bidi-isolate">{optimalXi?.formation ?? '3-4-3'}</span> · القائد {captain?.webName}
-          </div>
-        </div>
-
-        <div className="surface-card p-3 sm:p-4 min-w-0">
-          <div className="text-[11px] sm:text-xs text-[var(--muted)] truncate">الميزانية والانتقالات المجانية</div>
-          <div dir="ltr" className="num font-black text-xl sm:text-2xl text-[var(--gold)] mt-1 text-start">
-            £{(squadCost + bank).toFixed(1)}m
-          </div>
-          <div className="text-[11px] sm:text-xs text-[var(--muted)] mt-1 truncate">
-            البنك <span dir="ltr" className="num bidi-isolate">£{bank.toFixed(1)}m</span> ·{' '}
-            <span className="num text-white font-bold">{freeTransfers} انتقال مجاني</span>
-          </div>
-        </div>
-
-        <div className="surface-card p-3 sm:p-4 min-w-0">
-          <div className="text-[11px] sm:text-xs text-[var(--muted)] truncate">الموعد النهائي القادم</div>
-          <div className="num font-black text-lg sm:text-xl text-white mt-1">
-            الجولة {bootstrap.nextGw} القادمة
-          </div>
-          <div className="text-[11px] sm:text-xs text-[var(--muted)] mt-1 num truncate">
-            {bootstrap.nextDeadline
-              ? new Date(bootstrap.nextDeadline).toLocaleString('en-GB', {
-                  month: 'short',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
-              : 'مجدول قريباً'}
-          </div>
-        </div>
-      </div>
-
-      {/* Live ESPN Scoreboard Strip (Clean Match Cards without raw event IDs or misleading 99% confidence) */}
-      {bootstrap.espnMatches.length > 0 && (
-        <div className="surface-card p-3.5 sm:p-4 min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="font-bold text-sm text-white">
-                مباريات الدوري الإنجليزي الممتاز
-              </h3>
-              <div className="text-[11px] text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-2">
-                <span>تحقق مباشر للنتائج وسلسلة آخر 5 مباريات لكل فريق</span>
-                <span className="hidden sm:inline">·</span>
-                <span className="inline-flex items-center gap-1.5 text-[10.5px]">
-                  <span className="w-2 h-2 rounded-full bg-[#00E68C] inline-block" /> فوز
-                  <span className="w-2 h-2 rounded-full bg-[#F59E0B] inline-block ms-1" /> تعادل
-                  <span className="w-2 h-2 rounded-full bg-[#FF5C72] inline-block ms-1" /> خسارة
-                </span>
-              </div>
-            </div>
-            <button
-              onClick={onOpenDataHealth}
-              className="btn-ghost px-3 py-1.5 text-xs text-[var(--accent)] font-bold whitespace-nowrap shrink-0"
+    return (
+      <div key={label} className="space-y-1.5 py-2 border-b border-white/[0.06] last:border-b-0">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-xs">
+          <div className="flex items-center justify-end gap-2">
+            <span
+              dir="ltr"
+              className={`num bidi-isolate font-bold tabular-nums ${
+                aWins ? 'text-[#10B981]' : lowerIsBetter && valA >= 4 ? 'text-[#F59E0B]' : 'text-slate-200'
+              }`}
             >
-              صحة البيانات والمصادر
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
-            {bootstrap.espnMatches.map((m) => {
-              const isScheduled = m.normalizedStatus === 'scheduled';
-              const isLive = m.normalizedStatus === 'live';
-              const isFinished = m.normalizedStatus === 'finished';
-              const kickoffLabel = m.date
-                ? new Date(m.date).toLocaleString('en-GB', {
-                    day: '2-digit',
-                    month: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })
-                : '';
-
-              return (
-                <button
-                  key={m.id || `${m.home}-${m.away}`}
-                  onClick={() =>
-                    onInspectEspnMatch ? onInspectEspnMatch(m.espnEventId) : onOpenDataHealth()
-                  }
-                  className={`surface-sub px-3 py-2.5 text-start hover:border-[var(--accent)]/50 transition space-y-2 ${
-                    m.hasDiscrepancy ? 'border-[var(--amber)]/50' : ''
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                    <span
-                      className={`font-bold ${
-                        isLive
-                          ? 'text-[var(--accent)]'
-                          : isFinished
-                          ? 'text-slate-300'
-                          : m.normalizedStatus === 'postponed' || m.normalizedStatus === 'cancelled'
-                          ? 'text-[var(--red)]'
-                          : 'text-[#4EA8FF]'
-                      }`}
-                    >
-                      {isLive
-                        ? 'مباشر الآن'
-                        : isFinished
-                        ? 'انتهت'
-                        : isScheduled
-                        ? 'قبل الانطلاق'
-                        : m.status}
-                    </span>
-                    <span dir="ltr" className="num text-[10px] text-[var(--muted)]">
-                      {kickoffLabel}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-1 text-xs font-bold num" dir="ltr">
-                    <span className="text-white truncate">{m.home}</span>
-                    {isScheduled || m.homeScoreNum === null || m.awayScoreNum === null ? (
-                      <span className="text-[10.5px] font-bold text-[#4EA8FF] shrink-0 px-1.5 py-0.5 rounded bg-[#4EA8FF]/10">
-                        vs
-                      </span>
-                    ) : (
-                      <span className="text-[var(--accent)] font-black shrink-0">
-                        {m.homeScore} - {m.awayScore}
-                      </span>
-                    )}
-                    <span className="text-white truncate">{m.away}</span>
-                  </div>
-
-                  {(m.homeForm || m.awayForm || isScheduled) && (
-                    <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-white/[0.06] text-[10px] text-[var(--muted)]">
-                      <FormDots form={m.homeForm} compact />
-                      <span className="text-[10px] text-[var(--muted)] truncate">
-                        {isScheduled
-                          ? 'قيد الانتظار'
-                          : `تطابق ${Math.round(m.fusionConfidence * 100)}%`}
-                      </span>
-                      <FormDots form={m.awayForm} compact />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Charts + Action Trio */}
-      <div className="grid lg:grid-cols-2 gap-3">
-        <div className="surface-card p-3.5 sm:p-4 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <h3 className="font-bold text-sm">
-              {manager && manager.history.length > 0
-                ? 'مسار ترتيبك العالمي · Overall Rank'
-                : 'متوسط النقاط وأعلى نتيجة لكل جولة'}
-            </h3>
-            <span className="text-xs text-[var(--muted)]">
-              {manager && manager.history.length > 0 ? 'كلما انخفض المنحنى صعدت' : 'الجولة 1 ← الحالي'}
+              {format(valA)}
             </span>
           </div>
-          {manager && manager.history.length > 0 ? (
-            <LineTrendChart
-              invertY
-              data={manager.history.map((h) => ({
-                label: `ج${h.event}`,
-                value: h.overallRank || 0,
-                subLabel: `${h.points} نقطة`,
-              }))}
-              valueFormatter={(v) => `#${formatNumberCompact(v)}`}
-            />
-          ) : (
-            <DualBarChart
-              data={completedEvents.map((e) => ({
-                label: `ج${e.id}`,
-                primary: e.averageEntryScore,
-                secondary: e.highestScore,
-              }))}
-            />
-          )}
-        </div>
-
-        <div className="surface-card p-3.5 sm:p-4 min-w-0">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <h3 className="font-bold text-sm inline-flex items-center">
-              أقوى اللاعبين المتوقعين — الجولة {bootstrap.nextGw} القادمة
-              <InfoHint
-                title="قراءة مؤشرات الترشيح"
-                text="النقاط المتوقعة (xP): مجموع النقاط المتوقع للجولة. احتمال 5+: فرصة إحراز 5 نقاط فأكثر. الكابتن: درجة قيادة الفريق. الثبات: استقرار دقائق اللعب والأداء."
-              />
-            </h3>
-            <button
-              onClick={() => onNavigate('players')}
-              className="text-xs text-[var(--accent)] font-bold hover:underline shrink-0"
+          <span className="text-[11px] text-[var(--muted)] font-medium text-center whitespace-nowrap">
+            {label}
+          </span>
+          <div className="flex items-center justify-start gap-2">
+            <span
+              dir="ltr"
+              className={`num bidi-isolate font-bold tabular-nums ${
+                bWins ? 'text-[#10B981]' : lowerIsBetter && valB >= 4 ? 'text-[#F59E0B]' : 'text-slate-200'
+              }`}
             >
-              عرض الكل
-            </button>
+              {format(valB)}
+            </span>
           </div>
-          <div className="divide-y divide-[var(--line)]">
-            {topXpPlayers.map((p) => {
-              const xp = calcPlayerXp(p, rankMode);
-              const rng = calcFloorCeiling(p, rankMode);
-              return (
-                <button
-                  key={p.id}
-                  onClick={() => onSelectPlayer(p)}
-                  className="w-full py-2.5 flex items-center justify-between gap-2 text-start hover:bg-white/[0.02] px-1 rounded transition"
-                >
-                  <div className="min-w-0">
-                    <div className="font-bold text-sm text-white truncate">
-                      {p.webName}{' '}
-                      <span className="text-xs text-[var(--muted)] font-normal">
-                        <span className="latin">{p.club}</span> · {posLabelAr(p.pos)} ·{' '}
-                        <span dir="ltr" className="num bidi-isolate">
-                          £{p.price.toFixed(1)}m
+        </div>
+        <div className="grid grid-cols-2 gap-2" dir="ltr">
+          <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden flex justify-end">
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${pctA}%`, backgroundColor: colorA }}
+            />
+          </div>
+          <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden flex justify-start">
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${pctB}%`, backgroundColor: colorB }}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const capA = captainPair[0];
+  const capB = captainPair[1];
+  const previewStarters = optimalXi?.starters || squadPlayers.slice(0, 11);
+  const previewRows = [
+    previewStarters.filter((p) => p.pos === 'FWD'),
+    previewStarters.filter((p) => p.pos === 'MID'),
+    previewStarters.filter((p) => p.pos === 'DEF'),
+    previewStarters.filter((p) => p.pos === 'GKP'),
+  ].filter((r) => r.length > 0);
+
+  return (
+    <div className="space-y-3 text-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        {/* Main Column (8 cols on desktop, full width on mobile) */}
+        <div className="lg:col-span-8 space-y-3 min-w-0">
+          {/* Hero Decision Card — Compact Single Focal Anchor, Single Primary CTA */}
+          <section className="surface-card p-3.5 sm:p-4">
+            <div className="flex flex-col gap-3">
+              <div className="space-y-1 text-start">
+                <h1 className="text-lg sm:text-2xl font-black text-white tracking-tight leading-snug">
+                  قرار الجولة {bootstrap.nextGw}
+                </h1>
+                <p className="text-xs text-[var(--muted)] leading-relaxed max-w-2xl">
+                  توصية المحرك:{' '}
+                  <span className="text-slate-100 font-semibold">
+                    خطة{' '}
+                    <span dir="ltr" className="ltr-inline num">
+                      {optimalXi?.formation ?? '3-4-3'}
+                    </span>
+                    {captain ? (
+                      <>
+                        {' '}· القائد{' '}
+                        <span dir="ltr" className="ltr-inline latin text-white font-bold">
+                          {captain.webName}
                         </span>
-                      </span>
-                    </div>
-                    <div className="text-xs text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-1.5">
-                      <span dir="ltr" className="latin bidi-isolate">{p.nextFixtureLabel}</span>
-                      <span>· ملكية <span className="num">{p.selectedByPercent.toFixed(1)}%</span></span>
-                    </div>
-                  </div>
-                  <div className="text-end shrink-0">
-                    <div className="num font-black text-sm sm:text-base text-[var(--accent)]">
-                      النقاط المتوقعة: {xp}
-                    </div>
-                    <div className="text-[10.5px] text-[var(--muted)] num">
-                      {p.prediction
-                        ? `احتمال 5+: ${Math.round(p.prediction.monteCarlo.p5Plus * 100)}% · الكابتن: ${p.prediction.captainScore.toFixed(1)} · الثبات: ${Math.round(p.prediction.reliabilityScore)}%`
-                        : `نطاق ${rng.floor}–${rng.ceiling}`}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Decision Cards: Best Transfer + Captain + Live Alerts */}
-      <div className="grid md:grid-cols-3 gap-3">
-        <div className="surface-card p-4 border-[var(--gold)]/35">
-          <div className="flex items-center gap-2 text-[var(--gold)] font-black text-sm">
-            <ArrowLeftRight size={17} />
-            أفضل انتقال مقترح لفريقك
-          </div>
-          {bestTransfer ? (
-            <>
-              <p className="mt-2.5 font-bold text-sm">
-                {bestTransfer.outPlayer.webName}{' '}
-                <span className="text-[var(--muted)] mx-1">←</span>{' '}
-                <span className="text-[var(--accent)]">{bestTransfer.inPlayer.webName}</span>
-              </p>
-              <p className="text-xs text-[var(--muted)] mt-1 leading-5">
-                صافي النقاط المتوقعة خلال 3 جولات:{' '}
-                <b dir="ltr" className="num text-[var(--accent)] bidi-isolate">
-                  +{bestTransfer.netXpHorizon}
-                </b>{' '}
-                · {bestTransfer.reasons[0]}
-              </p>
-              <button
-                onClick={() => {
-                  onOpenTransferSim(bestTransfer.outPlayer.id, bestTransfer.inPlayer.id);
-                }}
-                className="btn-accent px-3 py-2 text-xs mt-3 w-full"
-              >
-                محاكاة وتطبيق الانتقال
-              </button>
-            </>
-          ) : (
-            <p className="text-xs text-[var(--muted)] mt-2">
-              تشكيلتك الحالية مثالية تقريباً ضمن الميزانية المتاحة.
-            </p>
-          )}
-        </div>
-
-        <div className="surface-card p-4 border-[var(--accent)]/35">
-          <div className="flex items-center gap-2 text-[var(--accent)] font-black text-sm">
-            <Crown size={17} />
-            توصية القائد (الكابتن)
-          </div>
-          {captain && (
-            <>
-              <p className="mt-2.5 font-bold text-sm">
-                {captain.webName}{' '}
-                <span dir="ltr" className="text-xs text-[var(--muted)] latin bidi-isolate">
-                  {captain.nextFixtureLabel}
-                </span>
-              </p>
-              <p className="text-xs text-[var(--muted)] mt-1 leading-5">
-                النقاط المتوقعة (xP): <b className="num text-white">{captainXp}</b> (مضاعف{' '}
-                <b className="num text-[var(--accent)]">{(captainXp * 2).toFixed(1)}</b>) · السقف{' '}
-                <span className="num text-[var(--gold)] font-bold">{captainRange.ceilingPts}</span>
-                {captain.prediction && (
-                  <>
-                    {' '}· نقاط الكابتن المتوقعة:{' '}
-                    <b className="num text-white">{captain.prediction.captainScore.toFixed(1)}</b>
-                  </>
-                )}
-              </p>
-              {captain.prediction?.tacticalMatchup && (
-                <p className="text-[11px] text-[var(--muted)] mt-1 truncate">
-                  {captain.prediction.tacticalMatchup.styleSummary}
+                      </>
+                    ) : null}{' '}
+                    · أسلوب {RANK_MODE_LABELS[rankMode].label}
+                  </span>
                 </p>
-              )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                {manager ? (
+                  <button
+                    type="button"
+                    onClick={() => (onApplyOptimalPlan ? onApplyOptimalPlan() : onNavigate('team'))}
+                    className="btn-accent px-5 text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+                  >
+                    <Check size={16} />
+                    <span>تطبيق الخطة</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onOpenConnectModal}
+                    className="btn-accent px-5 text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+                  >
+                    <Link2 size={16} />
+                    <span>ربط فريقي</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('optimizer')}
+                  className="btn-ghost px-4 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+                >
+                  <Sparkles size={15} />
+                  <span>بناء التشكيلة المثالية</span>
+                </button>
+
+                {onOpenUpsideDrawer && (
+                  <button
+                    type="button"
+                    onClick={onOpenUpsideDrawer}
+                    className="min-h-[44px] px-3 text-xs font-semibold text-[var(--muted)] hover:text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap sm:ms-auto transition cursor-pointer"
+                  >
+                    <SlidersHorizontal size={14} className="text-[#10B981]" />
+                    <span>محاكاة سقف النقاط</span>
+                    <ChevronLeft size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Level 1 Data Density — Compact 4-Card Swiss Grid */}
+          <section aria-label="المؤشرات الأساسية" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {/* 1. Expected Points (xPts) + Sparkline */}
+            <div className="surface-card p-3 min-w-0 flex flex-col justify-between gap-1.5 text-start">
+              <div className="flex items-center justify-between gap-1 text-[11px] text-[var(--muted)] font-medium">
+                <span className="inline-flex items-center">
+                  النقاط المتوقعة
+                  <InfoHint
+                    title="النقاط المتوقعة (xPts)"
+                    text="مجموع النقاط المتوقع للتشكيلة الأساسية مع مضاعفة نقاط القائد."
+                  />
+                </span>
+              </div>
+              <div className="flex items-end justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="num font-black text-xl sm:text-2xl text-white tabular-nums leading-none text-start">
+                    <span dir="ltr" className="ltr-inline">
+                      {optimalXi ? optimalXi.totalXp.toFixed(1) : '—'}
+                    </span>
+                  </div>
+                  {xpDelta !== 0 && (
+                    <div
+                      className={`num text-[11px] font-bold mt-1 tabular-nums text-start ${
+                        xpDelta > 0 ? 'text-[#10B981]' : 'text-[#F59E0B]'
+                      }`}
+                    >
+                      <span dir="ltr" className="ltr-inline">
+                        {xpDelta > 0 ? `+${xpDelta}` : xpDelta}
+                      </span>{' '}
+                      عن المتوسط
+                    </div>
+                  )}
+                </div>
+                <XpSparkline values={sparkValues} />
+              </div>
+            </div>
+
+            {/* 2. Previous Round Average & Highest Score (Reference Context) */}
+            <div className="surface-card p-3 min-w-0 flex flex-col justify-between gap-1.5 text-start">
+              <div className="text-[11px] text-[var(--muted)] font-medium">
+                {manager ? 'إجمالي نقاطك' : 'متوسط الجولة السابقة'}
+              </div>
+              <div>
+                <div className="font-black text-2xl text-white leading-none">
+                  {manager ? (
+                    <span dir="ltr" className="num bidi-isolate tabular-nums">
+                      {manager.profile.overallPoints.toLocaleString()}
+                    </span>
+                  ) : lastEv && lastEv.averageEntryScore > 0 ? (
+                    <>
+                      <span dir="ltr" className="num bidi-isolate tabular-nums">
+                        {lastEv.averageEntryScore}
+                      </span>{' '}
+                      <span className="text-xs font-semibold text-[var(--muted)]">نقطة</span>
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </div>
+                <div className="text-[11px] text-[var(--muted)] mt-1.5">
+                  {manager ? (
+                    <>
+                      الترتيب:{' '}
+                      <span dir="ltr" className="num bidi-isolate text-slate-200 font-bold">
+                        #{manager.profile.overallRank ? formatNumberCompact(manager.profile.overallRank) : '—'}
+                      </span>
+                    </>
+                  ) : lastEv && lastEv.highestScore > 0 ? (
+                    <>
+                      الأعلى:{' '}
+                      <span dir="ltr" className="num bidi-isolate text-slate-200 font-bold">
+                        {lastEv.highestScore}
+                      </span>{' '}
+                      نقطة
+                    </>
+                  ) : (
+                    'الأعلى: قيد الانتظار'
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Merged Budget + Free Transfers */}
+            <div className="surface-card p-3 min-w-0 flex flex-col justify-between gap-1.5 text-start">
+              <div className="text-[11px] text-[var(--muted)] font-medium">
+                الميزانية والانتقالات
+              </div>
+              <div>
+                <div className="num font-black text-xl sm:text-2xl text-white tabular-nums leading-none text-start">
+                  <span dir="ltr" className="ltr-inline">
+                    £{(squadCost + bank).toFixed(1)}m
+                  </span>
+                </div>
+                <div className="text-[11px] text-[var(--muted)] mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  <span>
+                    <span dir="ltr" className="ltr-inline num text-white font-bold">
+                      {freeTransfers}
+                    </span>{' '}
+                    مجاني
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    البنك{' '}
+                    <span dir="ltr" className="ltr-inline num text-slate-200 font-bold">
+                      £{bank.toFixed(1)}m
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* 4. Deadline Countdown */}
+            <div className="surface-card p-3 min-w-0 flex flex-col justify-between gap-1.5 text-start">
+              <div className="text-[11px] text-[var(--muted)] font-medium">
+                الموعد النهائي
+              </div>
+              <div>
+                <div className="font-bold text-sm sm:text-base text-white leading-tight text-start">
+                  {formattedDeadlineDate}
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <DeadlineCountdown deadline={bootstrap.nextDeadline} compact />
+                  {formattedDeadlineTime && (
+                    <span dir="ltr" className="num bidi-isolate text-[10.5px] text-[var(--muted)]">
+                      {formattedDeadlineTime}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Level 2 Data Density — Labeled Dropdown Card (Captain Compare | FDR Matrix) */}
+          <section className="surface-card overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--muted)]">
+                <span className="whitespace-nowrap">عرض المقارنة:</span>
+                <select
+                  aria-label="عرض مقارنة القائد أو مصفوفة الصعوبة"
+                  value={level2Tab}
+                  onChange={(e) => setLevel2Tab(e.target.value as 'captain' | 'fdr')}
+                  className="input-dark px-2.5 text-xs font-bold text-white"
+                >
+                  <option value="captain">مقارنة القائد والبديل</option>
+                  <option value="fdr">مصفوفة صعوبة المباريات</option>
+                </select>
+              </label>
+
               <button
-                onClick={() => onNavigate('team')}
-                className="btn-ghost px-3 py-2 text-xs mt-3 w-full"
+                type="button"
+                onClick={() => onNavigate('players')}
+                className="text-xs font-bold text-[#10B981] hover:underline min-h-[36px] px-1 whitespace-nowrap cursor-pointer"
               >
-                تعديل القائد في فريقي
+                عرض كل اللاعبين
               </button>
-            </>
+            </div>
+
+            {level2Tab === 'captain' && capA && capB ? (
+              <div className="p-4 space-y-3">
+                <div className="grid grid-cols-2 gap-3 pb-3 border-b border-white/[0.08]">
+                  {[capA, capB].map((p, idx) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => onSelectPlayer(p)}
+                      className="flex items-center gap-2.5 text-start group min-w-0 cursor-pointer"
+                    >
+                      <ClubKit
+                        club={p.club}
+                        isGoalkeeper={p.pos === 'GKP'}
+                        className="w-9 h-9 sm:w-10 sm:h-10 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-white group-hover:text-[#10B981] transition truncate">
+                          <span dir="ltr" className="latin bidi-isolate">
+                            {p.webName}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[var(--muted)] flex items-center gap-1.5 flex-wrap">
+                          <span dir="ltr" className="latin bidi-isolate">{p.club}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{idx === 0 ? 'القائد الأول' : 'البديل'}</span>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                <div>
+                  {renderCaptainMetricRow(
+                    'النقاط المتوقعة (xPts)',
+                    calcPlayerXp(capA, rankMode),
+                    calcPlayerXp(capB, rankMode),
+                    (v) => v.toFixed(1),
+                    Math.max(8, calcPlayerXp(capA, rankMode), calcPlayerXp(capB, rankMode)) * 1.15
+                  )}
+                  {renderCaptainMetricRow(
+                    'سقف النقاط (Upside)',
+                    calcFloorCeiling(capA, rankMode).ceilingPts,
+                    calcFloorCeiling(capB, rankMode).ceilingPts,
+                    (v) => v.toFixed(1),
+                    Math.max(14, calcFloorCeiling(capA, rankMode).ceilingPts, calcFloorCeiling(capB, rankMode).ceilingPts) * 1.1
+                  )}
+                  {renderCaptainMetricRow(
+                    'نسبة الملكية',
+                    capA.selectedByPercent,
+                    capB.selectedByPercent,
+                    (v) => `${v.toFixed(1)}%`,
+                    100
+                  )}
+                  {renderCaptainMetricRow(
+                    'الأهداف المتوقعة (xG)',
+                    capA.xgPer90,
+                    capB.xgPer90,
+                    (v) => v.toFixed(2),
+                    Math.max(0.8, capA.xgPer90, capB.xgPer90) * 1.15
+                  )}
+                  {renderCaptainMetricRow(
+                    'التمريرات الحاسمة (xA)',
+                    capA.xaPer90,
+                    capB.xaPer90,
+                    (v) => v.toFixed(2),
+                    Math.max(0.5, capA.xaPer90, capB.xaPer90) * 1.15
+                  )}
+                  {renderCaptainMetricRow(
+                    'صعوبة المباراة (FDR)',
+                    Math.max(1, Math.min(5, Math.round(capA.nextFdr || 3))),
+                    Math.max(1, Math.min(5, Math.round(capB.nextFdr || 3))),
+                    (v) => `${v} / 5`,
+                    5,
+                    true
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="p-3 sm:p-4">
+                <div className="table-wrap" dir="ltr">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th className="text-start">النادي</th>
+                        {fdrMatrix.gws.map((gw) => (
+                          <th key={gw} className="text-center num">
+                            <span dir="ltr" className="ltr-inline">GW{gw}</span>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {fdrMatrix.rows.map(({ team, cells }) => (
+                        <tr key={team.id}>
+                          <td className="font-bold text-white whitespace-nowrap latin">
+                            {team.shortName}
+                          </td>
+                          {cells.map((c) => (
+                            <td key={c.gw} className="text-center whitespace-nowrap">
+                              {c.fdr > 0 ? (
+                                <span
+                                  className={`fdr-${c.fdr} inline-block px-2 py-1 rounded text-[11px] font-bold num tabular-nums`}
+                                >
+                                  {c.label} [{c.fdr}]
+                                </span>
+                              ) : (
+                                <span className="text-[var(--muted)] text-xs">—</span>
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-[11px] text-[var(--muted)] mt-2.5 px-1">
+                  مقياس الصعوبة من 1 (أسهل) إلى 5 (الأصعب). <span dir="ltr" className="latin bidi-isolate">(H)</span> ملعب الفريق · <span dir="ltr" className="latin bidi-isolate">(A)</span> خارج الديار.
+                </p>
+              </div>
+            )}
+          </section>
+
+          {/* Compact Live Matches Strip & Alerts */}
+          {bootstrap.espnMatches.length > 0 && (
+            <section className="surface-card p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-white">مباريات الدوري المباشرة</h2>
+                <button
+                  type="button"
+                  onClick={onOpenDataHealth}
+                  className="text-xs font-bold text-[#10B981] hover:underline min-h-[36px] px-1 whitespace-nowrap cursor-pointer"
+                >
+                  صحة البيانات
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                {bootstrap.espnMatches.slice(0, 6).map((m) => {
+                  const isScheduled = m.normalizedStatus === 'scheduled';
+                  const isLive = m.normalizedStatus === 'live';
+                  const isFinished = m.normalizedStatus === 'finished';
+                  return (
+                    <button
+                      key={m.id || `${m.home}-${m.away}`}
+                      type="button"
+                      onClick={() =>
+                        onInspectEspnMatch ? onInspectEspnMatch(m.espnEventId) : onOpenDataHealth()
+                      }
+                      className="surface-sub px-3 py-2.5 text-start hover:border-[#10B981]/40 transition space-y-1.5 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span
+                          className={`font-bold ${
+                            isLive
+                              ? 'text-[#10B981]'
+                              : isFinished
+                              ? 'text-slate-300'
+                              : 'text-[var(--muted)]'
+                          }`}
+                        >
+                          {isLive ? 'مباشر' : isFinished ? 'انتهت' : 'مجدولة'}
+                        </span>
+                        <FormDots form={m.homeForm} compact />
+                      </div>
+                      <div
+                        className="flex items-center justify-between gap-1 text-xs font-bold tabular-nums"
+                        dir="ltr"
+                      >
+                        <span className="text-white truncate">{m.home}</span>
+                        {isScheduled || m.homeScoreNum === null || m.awayScoreNum === null ? (
+                          <span className="text-[11px] text-[var(--muted)] shrink-0">vs</span>
+                        ) : (
+                          <span className="text-[#10B981] font-black shrink-0">
+                            {m.homeScore} - {m.awayScore}
+                          </span>
+                        )}
+                        <span className="text-white truncate">{m.away}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Compact Action Alerts Strip */}
+          <section className="surface-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <div className="flex items-center gap-2 text-[#F59E0B] font-bold text-sm">
+                <AlertTriangle size={16} />
+                <span>تنبيهات الجاهزية والسوق</span>
+              </div>
+              {onOpenUpsideDrawer && (
+                <button
+                  type="button"
+                  onClick={onOpenUpsideDrawer}
+                  className="text-xs font-bold text-[var(--muted)] hover:text-white min-h-[36px] px-1 cursor-pointer"
+                >
+                  تحليل المخاطر
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="flex items-start gap-2">
+                <span
+                  className={`font-bold shrink-0 ${
+                    injuredInSquad.length > 0 ? 'text-[#F59E0B]' : 'text-[#10B981]'
+                  }`}
+                >
+                  الجاهزية:
+                </span>
+                <span className="text-slate-200 leading-relaxed">
+                  {injuredInSquad.length > 0 ? (
+                    <>
+                      <span dir="ltr" className="latin bidi-isolate font-bold text-white">
+                        {injuredInSquad[0].webName}
+                      </span>{' '}
+                      (
+                      <span dir="ltr" className="num bidi-isolate">
+                        {injuredInSquad[0].chanceOfPlaying}%
+                      </span>
+                      ) — {injuredInSquad[0].news || 'يحتاج متابعة'}
+                    </>
+                  ) : (
+                    'جميع لاعبي التشكيلة الأساسية جاهزون بنسبة 100%.'
+                  )}
+                </span>
+              </div>
+              {topRisers[0] && (
+                <div className="flex items-start gap-2">
+                  <span className="text-[#10B981] font-bold shrink-0">السوق:</span>
+                  <span className="text-slate-200 leading-relaxed">
+                    أعلى طلب على{' '}
+                    <span dir="ltr" className="latin bidi-isolate font-bold text-white">
+                      {topRisers[0].webName}
+                    </span>{' '}
+                    (
+                    <span dir="ltr" className="num bidi-isolate text-[#10B981] font-bold">
+                      +{formatNumberCompact(topRisers[0].transfersInEvent - topRisers[0].transfersOutEvent)}
+                    </span>
+                    )
+                  </span>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Top Rank Threats (compact single-row cards) */}
+          {rankThreats.length > 0 && (
+            <RankThreatBanner
+              threats={rankThreats.slice(0, 3)}
+              onSelectPlayer={onSelectPlayer}
+              onSimulateThreatSwap={onOpenTransferSim}
+            />
           )}
         </div>
 
-        <div className="surface-card p-4">
-          <div className="flex items-center gap-2 text-[var(--amber)] font-black text-sm">
-            <AlertTriangle size={17} />
-            تنبيهات حية
-          </div>
-          <ul className="text-xs mt-2.5 space-y-2 leading-5">
-            {injuredInSquad.length > 0 ? (
-              <li className="flex gap-2">
-                <span className="text-[var(--red)] font-bold shrink-0">جاهزية</span>
-                <span>
-                  {injuredInSquad[0].webName} ({injuredInSquad[0].chanceOfPlaying}%){' '}
-                  {injuredInSquad[0].news || 'يحتاج متابعة قبل الموعد'}
+        {/* Desktop Right/End Side Rail (4 cols on lg+) */}
+        <aside className="lg:col-span-4 space-y-4 min-w-0">
+          {/* Pitch Formation Preview */}
+          <section className="surface-card p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-white">
+                معاينة التشكيلة{' '}
+                <span dir="ltr" className="num bidi-isolate text-[var(--muted)] font-semibold">
+                  {optimalXi?.formation ?? '3-4-3'}
                 </span>
-              </li>
-            ) : (
-              <li className="flex gap-2">
-                <span className="text-[var(--accent)] font-bold shrink-0">جاهزية</span>
-                <span>جميع لاعبي تشكيلتك الأساسية بحالة 100% متاحة</span>
-              </li>
-            )}
-            {topRisers[0] && (
-              <li className="flex gap-2">
-                <span className="text-[var(--gold)] font-bold shrink-0">سوق</span>
-                <span>
-                  أعلى طلب: {topRisers[0].webName} (
-                  <span dir="ltr" className="num bidi-isolate">
-                    +{formatNumberCompact(topRisers[0].transfersInEvent - topRisers[0].transfersOutEvent)}
+              </h2>
+              <button
+                type="button"
+                onClick={() => onNavigate('team')}
+                className="text-xs font-bold text-[#10B981] hover:underline min-h-[36px] px-1 cursor-pointer"
+              >
+                تعديل
+              </button>
+            </div>
+
+            <div
+              className="rounded-xl border border-white/[0.08] px-2 py-3 space-y-2.5"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(16,185,129,0.12) 0%, rgba(11,15,20,0.92) 100%)',
+              }}
+            >
+              {previewRows.map((row, rIdx) => (
+                <div key={rIdx} className="flex items-center justify-center gap-1.5 sm:gap-2">
+                  {row.map((p) => {
+                    const isCap = p.id === optimalXi?.captain?.id;
+                    const isVice = p.id === optimalXi?.viceCaptain?.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => onSelectPlayer(p)}
+                        className="flex flex-col items-center min-w-0 max-w-[64px] flex-1 group cursor-pointer"
+                      >
+                        <div className="relative">
+                          <ClubKit
+                            club={p.club}
+                            isGoalkeeper={p.pos === 'GKP'}
+                            className="w-8 h-8 sm:w-9 sm:h-9"
+                          />
+                          {(isCap || isVice) && (
+                            <span
+                              className={`absolute -top-1 -end-1 w-4 h-4 rounded-full text-[9px] font-black grid place-items-center ${
+                                isCap
+                                  ? 'bg-[#10B981] text-[#05140E]'
+                                  : 'bg-slate-200 text-[#0B0F14]'
+                              }`}
+                            >
+                              {isCap ? 'C' : 'V'}
+                            </span>
+                          )}
+                        </div>
+                        <span className="mt-1 w-full bg-[#0B0F14]/90 text-white text-[9.5px] font-bold px-1 py-0.5 rounded-t text-center truncate border border-white/[0.08] border-b-0">
+                          <span dir="ltr" className="latin bidi-isolate">
+                            {p.webName}
+                          </span>
+                        </span>
+                        <span
+                          dir="ltr"
+                          className="w-full bg-[#131A22] text-[#10B981] text-[9px] font-bold py-0.5 rounded-b text-center num tabular-nums border border-white/[0.08] border-t-0"
+                        >
+                          {calcPlayerXp(p, rankMode).toFixed(1)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+
+            {/* Expected points by position bars */}
+            <div className="pt-2 space-y-2">
+              <div className="text-xs font-bold text-white">توزيع النقاط حسب الخط</div>
+              {posBreakdown.map((g) => (
+                <div key={g.key} className="space-y-1">
+                  <div className="flex items-center justify-between text-[11.5px]">
+                    <span className="text-[var(--muted)]">{g.label}</span>
+                    <span dir="ltr" className="num bidi-isolate font-bold text-[#10B981] tabular-nums">
+                      {g.xp} xPts
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#10B981]"
+                      style={{ width: `${g.pct}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Best Transfer Suggestion Card */}
+          <section className="surface-card p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-white">
+              <ArrowLeftRight size={16} className="text-[#10B981]" />
+              <span>أفضل انتقال مقترح</span>
+            </div>
+            {bestTransfer ? (
+              <>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => onSelectPlayer(bestTransfer.outPlayer)}
+                    className="flex items-center gap-1.5 text-start min-w-0 cursor-pointer"
+                  >
+                    <ClubKit
+                      club={bestTransfer.outPlayer.club}
+                      isGoalkeeper={bestTransfer.outPlayer.pos === 'GKP'}
+                      className="w-7 h-7 shrink-0"
+                    />
+                    <span dir="ltr" className="latin bidi-isolate text-slate-300 font-semibold truncate">
+                      {bestTransfer.outPlayer.webName}
+                    </span>
+                  </button>
+                  <span className="text-[var(--muted)] shrink-0">←</span>
+                  <button
+                    type="button"
+                    onClick={() => onSelectPlayer(bestTransfer.inPlayer)}
+                    className="flex items-center gap-1.5 text-end min-w-0 cursor-pointer"
+                  >
+                    <span dir="ltr" className="latin bidi-isolate text-[#10B981] font-bold truncate">
+                      {bestTransfer.inPlayer.webName}
+                    </span>
+                    <ClubKit
+                      club={bestTransfer.inPlayer.club}
+                      isGoalkeeper={bestTransfer.inPlayer.pos === 'GKP'}
+                      className="w-7 h-7 shrink-0"
+                    />
+                  </button>
+                </div>
+                <div className="text-xs text-[var(--muted)] leading-relaxed">
+                  صافي التحسن المتوقع:{' '}
+                  <span dir="ltr" className="num bidi-isolate font-bold text-[#10B981]">
+                    +{bestTransfer.netXpHorizon}
                   </span>{' '}
-                  انتقال)
-                </span>
-              </li>
-            )}
-            {bootstrap.scheduleAlerts.length > 0 ? (
-              <li className="flex gap-2">
-                <span className="text-[var(--blue)] font-bold shrink-0">
-                  الجولة {bootstrap.scheduleAlerts[0].gw}
-                </span>
-                <span>
-                  {bootstrap.scheduleAlerts[0].type === 'DGW' ? 'جولة مزدوجة:' : 'جولة فارغة:'}{' '}
-                  {bootstrap.scheduleAlerts[0].teams.slice(0, 4).join('، ')}
-                </span>
-              </li>
+                  · {bestTransfer.reasons[0]}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenTransferSim(bestTransfer.outPlayer.id, bestTransfer.inPlayer.id)
+                  }
+                  className="btn-ghost w-full px-3 text-xs font-bold"
+                >
+                  محاكاة الانتقال
+                </button>
+              </>
             ) : (
-              <li className="flex gap-2">
-                <span className="text-[var(--blue)] font-bold shrink-0">جدول</span>
-                <span>لا توجد جولات مزدوجة أو فارغة في الجولات العشر القادمة</span>
-              </li>
+              <p className="text-xs text-[var(--muted)]">
+                تشكيلتك متوازنة حالياً ضمن الميزانية المتاحة.
+              </p>
             )}
-          </ul>
-        </div>
+          </section>
+        </aside>
       </div>
-
-      {/* Rank Threat Radar (Top 3) */}
-      <RankThreatBanner
-        threats={rankThreats.slice(0, 3)}
-        onSelectPlayer={onSelectPlayer}
-        onSimulateThreatSwap={onOpenTransferSim}
-      />
-
-      {/* Transparent Engine Explanation */}
-      <div className="surface-card p-4">
-        <h3 className="font-bold text-sm flex items-center gap-2">
-          <TrendingUp size={17} className="text-[var(--accent)]" />
-          منهجية التوقع الاحتمالي (10,000 Monte Carlo + Dixon-Coles) — شفافة 100%
-        </h3>
-        <p className="text-xs sm:text-sm text-[var(--muted)] mt-2 leading-6">
-          <span className="latin text-white font-semibold">
-            Final xP = E[App] + E[Goals] + E[Assists] + P(60+ &amp; CS=0)·CS_Pts + E[Bonus(BPS)] + E[DefCon(≥10/12)] + E[Saves] − E[Deductions]
-          </span>{' '}
-          عبر نموذج <span className="latin">Dixon-Coles</span> لقوة الأندية وتقليص بايزي للأداء مع 10,000 محاكاة مترابطة لكل لاعب
-          {bootstrap.ensembleWeights
-            ? `، ومعايرة بدمج متعلّم خارج العينة (${bootstrap.ensembleWeights.wRawModel.toFixed(2)}×Model + ${bootstrap.ensembleWeights.wOfficialEp.toFixed(2)}×ep_next).`
-            : '.'}
-        </p>
-      </div>
-        </>
-      )}
     </div>
   );
 }
@@ -1645,36 +2038,29 @@ export function PlayerExplorerView({
 
   return (
     <div className="space-y-4">
-      {/* Sub-Tabs: Explorer vs Comparison */}
+      {/* Sub-Tabs via Labeled Dropdown: Explorer vs Comparison */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => onSetSubTab('explorer')}
-            className={`btn-ghost px-3.5 min-h-[38px] text-xs inline-flex items-center gap-1.5 ${
-              subTab === 'explorer' ? 'active' : ''
-            }`}
+        <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--muted)]">
+          <Users size={14} className="text-[#10B981] shrink-0" />
+          <span className="whitespace-nowrap">قسم اللاعبين:</span>
+          <select
+            aria-label="قسم اللاعبين"
+            value={subTab}
+            onChange={(e) => onSetSubTab(e.target.value as 'explorer' | 'compare')}
+            className="input-dark px-3 text-xs font-bold text-white min-w-[190px]"
           >
-            <Users size={14} />
-            مستكشف اللاعبين ({bootstrap.players.length})
-          </button>
-          <button
-            onClick={() => onSetSubTab('compare')}
-            className={`btn-ghost px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-              subTab === 'compare' ? 'active' : ''
-            }`}
-          >
-            <GitCompare size={14} />
-            مقارنة اللاعبين ({compareIds.length}/4)
-          </button>
-        </div>
+            <option value="explorer">مستكشف اللاعبين ({bootstrap.players.length})</option>
+            <option value="compare">مقارنة اللاعبين ({compareIds.length}/4)</option>
+          </select>
+        </label>
 
         {subTab === 'explorer' && (
           <button
             onClick={exportCsv}
-            className="btn-ghost px-3 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="btn-ghost px-3 text-xs inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <Download size={14} />
-            تصدير CSV
+            تصدير ملف البيانات
           </button>
         )}
       </div>
@@ -2066,11 +2452,13 @@ export function TransfersView({
       .slice(0, 60);
   }, [outPlayer, bank, bootstrap.players, rankMode, horizon, squadPlayers]);
 
-  const inPlayer =
-    eligibleIn.find((p) => p.id === simInId) ||
-    bootstrap.players.find((p) => p.id === simInId) ||
-    eligibleIn[0];
+  const inPlayer = outPlayer
+    ? eligibleIn.find((p) => p.id === simInId && p.pos === outPlayer.pos) ||
+      eligibleIn[0] ||
+      null
+    : null;
 
+  const isSamePosition = Boolean(outPlayer && inPlayer && outPlayer.pos === inPlayer.pos);
   const outXp = outPlayer ? calcHorizonXp(outPlayer, rankMode, horizon) : 0;
   const inXp = inPlayer ? calcHorizonXp(inPlayer, rankMode, horizon) : 0;
   const hitCost = freeTransfers >= 1 ? 0 : 4;
@@ -2089,59 +2477,77 @@ export function TransfersView({
   }, [bootstrap.players]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h1 className="text-lg sm:text-2xl font-black">مخطط ومحاكي الانتقالات · Transfer Planner</h1>
+    <div className="space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-start">
+        <div className="min-w-0">
+          <h1 className="text-base sm:text-xl font-black text-white">مخطط ومحاكي الانتقالات</h1>
           <p className="text-xs text-[var(--muted)]">
-            اختبر أثر الانتقال على {horizon} جولات، واحسب قيمة خصم الـ -4 ونبض أسعار السوق الحية.
+            اختبر أثر الانتقال داخل نفس المركز فقط خلال {horizon} {horizon === 1 ? 'جولة' : 'جولات'} مع حساب خصم الـ <span dir="ltr" className="ltr-inline num">-4</span>.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex gap-1">
-            {([1, 3, 5] as const).map((h) => (
-              <button
-                key={h}
-                onClick={() => setHorizon(h)}
-                className={`btn-ghost px-3 py-1.5 text-xs num whitespace-nowrap ${horizon === h ? 'active' : ''}`}
-              >
-                {h} {h === 1 ? 'جولة' : 'جولات'}
-              </button>
-            ))}
-          </div>
-          <select
-            value={freeTransfers}
-            onChange={(e) => onSetFreeTransfers(Number(e.target.value))}
-            className="input-dark px-2.5 py-1.5 text-xs num"
-          >
-            {[0, 1, 2, 3, 4, 5].map((n) => (
-              <option key={n} value={n}>
-                {n} انتقال مجاني
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
+            <span>المدة:</span>
+            <select
+              aria-label="مدة المحاكاة"
+              value={horizon}
+              onChange={(e) => setHorizon(Number(e.target.value) as 1 | 3 | 5)}
+              className="input-dark px-2.5 text-xs font-bold text-white"
+            >
+              <option value={1}>جولة واحدة</option>
+              <option value={3}>3 جولات</option>
+              <option value={5}>5 جولات</option>
+            </select>
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
+            <span>المجانية:</span>
+            <select
+              aria-label="عدد الانتقالات المجانية"
+              value={freeTransfers}
+              onChange={(e) => onSetFreeTransfers(Number(e.target.value))}
+              className="input-dark px-2.5 text-xs font-bold text-white num"
+            >
+              {[0, 1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>
+                  {n} انتقال
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
 
       {/* Simulator */}
-      <div className="surface-card p-3.5 sm:p-4">
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 items-center">
-          <div className="min-w-0">
-            <label className="text-xs text-[var(--muted)] block mb-1">بيع لاعب من فريقك (خروج)</label>
+      <div className="surface-card p-3 sm:p-4">
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-2.5 items-start">
+          <div className="min-w-0 text-start">
+            <label className="text-[11px] font-bold text-[var(--muted)] block mb-1">
+              بيع لاعب من فريقك (خروج)
+            </label>
             <select
               value={outPlayer?.id ?? ''}
-              onChange={(e) => onSetSimOut(Number(e.target.value))}
-              className="input-dark w-full px-3 py-2 text-xs sm:text-sm"
+              onChange={(e) => {
+                const nextOutId = Number(e.target.value);
+                onSetSimOut(nextOutId);
+                const nextOut = squadPlayers.find((p) => p.id === nextOutId);
+                if (nextOut) {
+                  const maxB = Number((nextOut.price + bank).toFixed(1));
+                  const nextBestIn = bootstrap.players
+                    .filter((p) => p.pos === nextOut.pos && !squadIds.has(p.id) && p.price <= maxB + 0.001)
+                    .sort((a, b) => calcHorizonXp(b, rankMode, horizon) - calcHorizonXp(a, rankMode, horizon))[0];
+                  onSetSimIn(nextBestIn?.id ?? null);
+                }
+              }}
+              className="input-dark w-full px-3 text-xs sm:text-sm"
             >
               {squadPlayers.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.webName} ({p.club} · {posLabelAr(p.pos)} · £{p.price.toFixed(1)}m · المتوقع{' '}
-                  {calcHorizonXp(p, rankMode, horizon)})
+                  {p.webName} ({p.club} · {posLabelAr(p.pos)} · £{p.price.toFixed(1)}m · متوقع {calcHorizonXp(p, rankMode, horizon)})
                 </option>
               ))}
             </select>
             {outPlayer && (
-              <div className="flex flex-wrap gap-1 mt-2" dir="ltr">
+              <div className="flex flex-wrap items-center gap-1 mt-1.5" dir="ltr">
                 {outPlayer.upcomingFixtures.slice(0, horizon).map((fx, i) => (
                   <span key={i} className={`fdr-${fx.fdr} px-1.5 py-0.5 rounded text-[10px] font-bold`}>
                     {fx.opponentShort}
@@ -2151,28 +2557,35 @@ export function TransfersView({
             )}
           </div>
 
-          <div className="text-center text-[var(--muted)] font-black text-lg -rotate-90 md:rotate-0 leading-none py-0.5">
+          <div className="text-center text-[var(--muted)] font-black text-base -rotate-90 md:rotate-0 md:mt-7 leading-none">
             ←
           </div>
 
-          <div className="min-w-0">
-            <label className="text-xs text-[var(--muted)] block mb-1">
-              شراء بديل متاح ضمن الميزانية (دخول)
+          <div className="min-w-0 text-start">
+            <label className="text-[11px] font-bold text-[var(--muted)] flex items-center justify-between gap-2 mb-1">
+              <span>شراء بديل ضمن الميزانية (دخول)</span>
+              {outPlayer && (
+                <span className="text-[#10B981]">نفس المركز: {posLabelAr(outPlayer.pos)}</span>
+              )}
             </label>
             <select
               value={inPlayer?.id ?? ''}
               onChange={(e) => onSetSimIn(Number(e.target.value))}
-              className="input-dark w-full px-3 py-2 text-xs sm:text-sm"
+              disabled={eligibleIn.length === 0}
+              className="input-dark w-full px-3 text-xs sm:text-sm disabled:opacity-60"
             >
-              {eligibleIn.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.webName} ({p.club} · £{p.price.toFixed(1)}m · المتوقع{' '}
-                  {calcHorizonXp(p, rankMode, horizon)})
-                </option>
-              ))}
+              {eligibleIn.length === 0 ? (
+                <option value="">لا يوجد بديل بنفس المركز ضمن الميزانية</option>
+              ) : (
+                eligibleIn.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.webName} ({p.club} · {posLabelAr(p.pos)} · £{p.price.toFixed(1)}m · متوقع {calcHorizonXp(p, rankMode, horizon)})
+                  </option>
+                ))
+              )}
             </select>
             {inPlayer && (
-              <div className="flex flex-wrap gap-1 mt-2" dir="ltr">
+              <div className="flex flex-wrap items-center gap-1 mt-1.5" dir="ltr">
                 {inPlayer.upcomingFixtures.slice(0, horizon).map((fx, i) => (
                   <span key={i} className={`fdr-${fx.fdr} px-1.5 py-0.5 rounded text-[10px] font-bold`}>
                     {fx.opponentShort}
@@ -2213,11 +2626,11 @@ export function TransfersView({
               £{newBank.toFixed(1)}m
             </div>
           </div>
-          <div className="surface-sub p-3 flex items-center justify-center min-w-0">
+          <div className="surface-sub p-2.5 flex items-center justify-center min-w-0">
             <button
-              disabled={!outPlayer || !inPlayer || newBank < -0.01}
-              onClick={() => outPlayer && inPlayer && onApplyTransfer(outPlayer.id, inPlayer.id)}
-              className="btn-accent px-3 py-2.5 text-xs w-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              disabled={!outPlayer || !inPlayer || !isSamePosition || newBank < -0.01}
+              onClick={() => outPlayer && inPlayer && isSamePosition && onApplyTransfer(outPlayer.id, inPlayer.id)}
+              className="btn-accent px-3 text-xs w-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <Check size={15} />
               تطبيق على فريقي

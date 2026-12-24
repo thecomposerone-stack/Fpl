@@ -442,50 +442,29 @@ export function EplOracleView() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="grid grid-cols-3 sm:flex items-center gap-1 p-1 rounded-xl border border-[var(--line)] bg-[#070B14]/70 w-full sm:w-auto">
-            <button
-              onClick={() => setSubTab('predictions')}
-              className={`px-2.5 sm:px-3 min-h-[38px] rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 ${
-                subTab === 'predictions'
-                  ? 'bg-[var(--accent)] text-[#03150e]'
-                  : 'text-[var(--muted)] hover:text-white'
-              }`}
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--muted)] flex-1 sm:flex-none">
+            <Target size={14} className="text-[#10B981] shrink-0" />
+            <span className="whitespace-nowrap">عرض التوقعات:</span>
+            <select
+              aria-label="عرض التوقعات"
+              value={subTab}
+              onChange={(e) => setSubTab(e.target.value as 'predictions' | 'history' | 'analytics')}
+              className="input-dark px-3 text-xs font-bold text-white flex-1 sm:min-w-[160px]"
             >
-              <Target size={13} />
-              التوقعات
-            </button>
-            <button
-              onClick={() => setSubTab('history')}
-              className={`px-2.5 sm:px-3 min-h-[38px] rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 ${
-                subTab === 'history'
-                  ? 'bg-[var(--accent)] text-[#03150e]'
-                  : 'text-[var(--muted)] hover:text-white'
-              }`}
-            >
-              <History size={13} />
-              سجل المباريات
-            </button>
-            <button
-              onClick={() => setSubTab('analytics')}
-              className={`px-2.5 sm:px-3 min-h-[38px] rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 ${
-                subTab === 'analytics'
-                  ? 'bg-[var(--accent)] text-[#03150e]'
-                  : 'text-[var(--muted)] hover:text-white'
-              }`}
-            >
-              <BarChart3 size={13} />
-              الدقة والاختبار
-            </button>
-          </div>
+              <option value="predictions">التوقعات القادمة</option>
+              <option value="history">سجل المباريات</option>
+              <option value="analytics">الدقة والاختبار</option>
+            </select>
+          </label>
 
           <button
             onClick={handleSyncFixtures}
             disabled={syncing}
-            className="btn-ghost px-3 min-h-[40px] text-xs font-bold inline-flex items-center justify-center gap-1.5 w-full sm:w-auto"
+            className="btn-ghost px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
             <RefreshCw size={13} className={syncing ? 'animate-spin text-[var(--accent)]' : ''} />
-            تحديث ومطابقة النتائج
+            تحديث النتائج
           </button>
         </div>
       </div>

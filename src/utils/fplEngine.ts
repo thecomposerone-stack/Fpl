@@ -440,6 +440,7 @@ export function findBestTransfers(
     const maxBudget = Number((outP.price + bank).toFixed(1));
 
     for (const inP of topPoolByPos[outP.pos]) {
+      if (outP.pos !== inP.pos) continue;
       if (inP.price > maxBudget + 0.001) continue;
       const inClubCount =
         (clubCounts.get(inP.teamId) || 0) - (inP.teamId === outP.teamId ? 1 : 0);

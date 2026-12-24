@@ -1677,8 +1677,8 @@ async function createServer() {
         });
       }
 
-      // Load shots across the most recent 6 played GWs for the ShotMapPitch
-      const recentShotGws = matchedGws.slice(-6);
+      // Load shots across all played GWs for the PlayerHeatmapPitch & ShotMapPitch
+      const recentShotGws = matchedGws;
       const shotBatches = await Promise.all(
         recentShotGws.map((gw) => getShotsForGwPlayer(gw, playerId))
       );
