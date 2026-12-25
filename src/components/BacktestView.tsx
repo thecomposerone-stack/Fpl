@@ -510,7 +510,7 @@ export function BacktestView({
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-bold text-sm flex items-center gap-1.5">
                   <Sparkles size={16} className="text-[var(--gold)]" />
-                  تحقق محرك الانفجارات خارج العينة · Breakout Engine OOS Validation
+                  اختبار ترتيب اللاعبين الصاعدين (موسم 2025-26)
                 </h3>
                 <span className="text-[11px] num text-[var(--muted)]">
                   الجولة {report.breakoutOosSummary.evaluatedGws[0]} إلى الجولة{' '}
@@ -521,21 +521,21 @@ export function BacktestView({
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                 <div className="surface-sub p-2.5">
-                  <div className="text-[10.5px] text-[var(--muted)]">متوسط أفضل 20 Breakout</div>
+                  <div className="text-[10.5px] text-[var(--muted)]">متوسط نقاط أفضل 20</div>
                   <div className="num font-black text-lg text-[var(--accent)] mt-0.5">
-                    {report.breakoutOosSummary.top20AvgPts.toFixed(2)} pts
+                    {report.breakoutOosSummary.top20AvgPts.toFixed(2)}
                   </div>
                   <div className="text-[10.5px] text-[var(--muted)] num">
-                    مقابل {report.breakoutOosSummary.leagueStarterAvgPts.toFixed(2)} للأساسيين
+                    مقابل {report.breakoutOosSummary.leagueStarterAvgPts.toFixed(2)} لكل اللاعبين
                   </div>
                 </div>
                 <div className="surface-sub p-2.5">
-                  <div className="text-[10.5px] text-[var(--muted)]">مضاعف التفوق (Uplift)</div>
+                  <div className="text-[10.5px] text-[var(--muted)]">مضاعف التفوق</div>
                   <div className="num font-black text-lg text-[var(--gold)] mt-0.5">
                     {report.breakoutOosSummary.upliftMultiplier.toFixed(2)}×
                   </div>
                   <div className="text-[10.5px] text-[var(--muted)] num">
-                    نسبة 5+ (Top 10): {report.breakoutOosSummary.top10HitRate5PlusPct.toFixed(1)}%
+                    نسبة 5+ في أفضل 10: {report.breakoutOosSummary.top10HitRate5PlusPct.toFixed(1)}%
                   </div>
                 </div>
                 <div className="surface-sub p-2.5 col-span-2 sm:col-span-1">
@@ -549,7 +549,7 @@ export function BacktestView({
                 </div>
               </div>
               <p className="text-[11px] text-[var(--muted)] leading-5">
-                تحقق زمني صارم لقوة مطابقة السمات البدنية والبيانات الحركية لـ Opta مع هشاشة الخصوم قبل انطلاق كل جولة.
+                الترتيب بالنقاط المتوقعة. الدرجة التكتيكية (السرعة وبيانات المباريات) وصفية ولم تُختبر تاريخياً.
               </p>
             </div>
           )}

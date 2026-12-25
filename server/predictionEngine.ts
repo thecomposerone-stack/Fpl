@@ -24,6 +24,7 @@ import {
   type PlayerMatchOptaRow,
   type TeamTacticalSummary,
 } from './tacticalEngine.ts';
+import { buildMarketGoals, type MarketQuote } from './marketOdds.ts';
 
 export interface HistoricalMatchRecord {
   gw: number;
@@ -189,6 +190,8 @@ export function buildPerGwHistoryFeatures(params: {
 }
 
 export interface DixonColesFit {
+  /** أهداف السوق للجولة القادمة، مفتاحها `${teamH}:${teamA}` */
+  market?: Map<string, { home: number; away: number; over25: number | null }>;
   mu: number;
   homeAdv: number;
   rho: number;
@@ -238,6 +241,46 @@ const POS_BASE_BPS_90: Record<PositionCode, number> = {
   DEF: 11.2,
   MID: 11.8,
   FWD: 8.6,
+};
+
+/**
+ * Tunable constants of the existing indicators. Values are checked by
+ * scripts/accuracy-backtest.ts; change them only together with a new run.
+ */
+/** [معامل حصة اللعب، معامل النقاط] لكل مركز. */
+const POS_CALIBRATION: Record<PositionCode, [number, number]> = {
+  GKP: [0.0035, 1.0188],
+  DEF: [-0.2999, 0.9756],
+  MID: [-0.2908, 1.1072],
+  FWD: [0.2275, 0.9848],
+};
+
+export const TUNING = {
+  marketWeight: 0.5, // وزن أهداف السوق مقابل نموذج الفريق (عند توفر السعر)
+  // playing time
+  recencyDecay: 0.7,
+  seasonRateWeight: 1.15,
+  nailedBoost: 0.1,
+  benchedStartMult: 0.62,
+  benchedAppMult: 0.78,
+  cameoMult: 1.0,
+  earlyOffMult: 0.8,
+  zeroDecay: 0.7,
+  startCap: 0.968,
+  nailedCap: 0.94,
+  startPriorRate: 0.68,
+  smallSample: 1.0,
+  // team goals
+  matchDecay: 0.01,
+  teamPriorWeight: 4.6,
+  xgBlend: 0.9,
+  // points components
+  assistScale: 1.3,
+  defConScale: 1.12,
+  defBonusCutShift: 4,
+  attBonusCutShift: 1,
+  // future gameweeks: null = derived from the ensemble weights
+  futureSlope: null as number | null,
 };
 
 function clamp(v: number, min: number, max: number): number {
@@ -304,15 +347,15 @@ export function fitDixonColesModel(
 
   const weighted = finishedMatches.map((m) => {
     const age = Math.max(0, referenceGw - m.gw);
-    const w = Math.exp(-0.055 * age);
+    const w = Math.exp(-TUNING.matchDecay * age);
     // Blend 72% actual goals + 28% match xG (when available) to dampen early-season finish variance
     const effHome =
       m.homeXg !== null && m.homeXg !== undefined && Number.isFinite(m.homeXg)
-        ? m.homeGoals * 0.72 + clamp(m.homeXg, 0, 5.5) * 0.28
+        ? m.homeGoals * (1 - TUNING.xgBlend) + clamp(m.homeXg, 0, 5.5) * TUNING.xgBlend
         : m.homeGoals;
     const effAway =
       m.awayXg !== null && m.awayXg !== undefined && Number.isFinite(m.awayXg)
-        ? m.awayGoals * 0.72 + clamp(m.awayXg, 0, 5.5) * 0.28
+        ? m.awayGoals * (1 - TUNING.xgBlend) + clamp(m.awayXg, 0, 5.5) * TUNING.xgBlend
         : m.awayGoals;
     totalGoals += (effHome + effAway) * w;
     homeGoalsW += effHome * w;
@@ -332,7 +375,7 @@ export function fitDixonColesModel(
   );
 
   // Regularized Multiplicative Poisson / Log-Linear Iterative Fitting
-  const priorWeight = 4.6; // Shrinkage strength toward prior (prevents 1-match spikes pushing lambda > 3.2)
+  const priorWeight = TUNING.teamPriorWeight; // Shrinkage strength toward prior (prevents 1-match spikes pushing lambda > 3.2)
   const priorAtk = new Map(attack);
   const priorDef = new Map(defense);
 
@@ -546,16 +589,23 @@ export function estimateFixtureStrength(
   const atkO = fit.attack.get(opponentId) || 0;
   const defO = fit.defense.get(opponentId) || 0;
 
-  const lambdaTeam = clamp(
+  let lambdaTeam = clamp(
     Math.exp(fit.mu + (isHome ? fit.homeAdv : 0) + atkT + defO),
     0.35,
     3.6
   );
-  const lambdaOpp = clamp(
+  let lambdaOpp = clamp(
     Math.exp(fit.mu + (isHome ? 0 : fit.homeAdv) + atkO + defT),
     0.35,
     3.6
   );
+
+  const mk = fit.market?.get(isHome ? `${teamId}:${opponentId}` : `${opponentId}:${teamId}`);
+  if (mk) {
+    const w = TUNING.marketWeight;
+    lambdaTeam = clamp(lambdaTeam ** (1 - w) * (isHome ? mk.home : mk.away) ** w, 0.35, 3.6);
+    lambdaOpp = clamp(lambdaOpp ** (1 - w) * (isHome ? mk.away : mk.home) ** w, 0.35, 3.6);
+  }
 
   const joint = buildDixonColesJointTable(lambdaTeam, lambdaOpp, fit.rho);
 
@@ -567,7 +617,7 @@ export function estimateFixtureStrength(
     lambdaTeam: round2(lambdaTeam),
     lambdaOpp: round2(lambdaOpp),
     teamCsProb: round3(joint.teamCsProb),
-    over25Prob: round3(joint.over25Prob),
+    over25Prob: round3(mk?.over25 ?? joint.over25Prob),
     homeAdv: round2(isHome ? Math.exp(fit.homeAdv) : 1 / Math.exp(fit.homeAdv)),
     postponedOrCancelled,
   };
@@ -626,7 +676,7 @@ export function predictPlayingTime(
   for (let i = 0; i < recent8.length; i++) {
     const r = recent8[i];
     const age = recent8.length - 1 - i;
-    const w = Math.exp(-0.34 * age); // Emphasize last 3–5 GWs strongly while preserving 8-GW memory
+    const w = Math.exp(-TUNING.recencyDecay * age); // Emphasize last 3–5 GWs strongly while preserving 8-GW memory
     const started = r.starts > 0 || r.minutes >= 55;
     const played = r.minutes > 0;
     wStartSum += w * (started ? 1 : 0);
@@ -667,11 +717,11 @@ export function predictPlayingTime(
     else break;
   }
 
-  const sampleRegress = history.length <= 2 ? 0.58 : 0.14;
+  const sampleRegress = history.length <= 2 ? 0.58 : TUNING.smallSample;
   let baseStartProb =
     wTotal > 0
-      ? (wStartSum + 1.15 * seasonStartRate + sampleRegress * 0.68) /
-        (wTotal + 1.15 + sampleRegress)
+      ? (wStartSum + TUNING.seasonRateWeight * seasonStartRate + sampleRegress * TUNING.startPriorRate) /
+        (wTotal + TUNING.seasonRateWeight + sampleRegress)
       : player.starts > 0
       ? clamp(player.minutes / Math.max(90, activeSpan * 78), 0.15, 0.94)
       : player.minutes >= 30
@@ -689,19 +739,19 @@ export function predictPlayingTime(
   // Sharpen extremes: nailed consecutive starters vs immediate last-GW benchings & multi-week DNPs
   const lastRow = history.length > 0 ? history[history.length - 1] : null;
   if (consecutiveStarts >= 4) {
-    baseStartProb = clamp(baseStartProb * 0.68 + 0.32 * 0.975, baseStartProb, 0.985);
+    baseStartProb = clamp(baseStartProb * (1 - TUNING.nailedBoost) + TUNING.nailedBoost * 0.975, baseStartProb, 0.985);
     baseAppProb = Math.max(baseAppProb, baseStartProb + 0.012);
   }
   if (lastRow && lastRow.minutes === 0) {
-    baseStartProb *= 0.62;
-    baseAppProb *= 0.78;
+    baseStartProb *= TUNING.benchedStartMult;
+    baseAppProb *= TUNING.benchedAppMult;
   } else if (lastRow && lastRow.minutes < 40 && lastRow.starts === 0) {
-    baseStartProb *= 0.72;
+    baseStartProb *= TUNING.cameoMult;
   } else if (lastRow && lastRow.minutes < 65 && player.pos !== 'GKP') {
-    baseStartProb *= 0.80;
+    baseStartProb *= TUNING.earlyOffMult;
   }
   if (consecutiveZero >= 2) {
-    const zeroDecay = Math.pow(0.45, Math.min(4, consecutiveZero - 1));
+    const zeroDecay = Math.pow(TUNING.zeroDecay, Math.min(4, consecutiveZero - 1));
     baseStartProb *= zeroDecay;
     baseAppProb *= Math.pow(0.62, Math.min(4, consecutiveZero - 1));
   }
@@ -710,7 +760,7 @@ export function predictPlayingTime(
   const doubtPenalty =
     player.chanceOfPlaying !== null && player.chanceOfPlaying < 95 ? 0.84 : 1.0;
 
-  const maxStartCap = player.pos === 'GKP' ? 0.99 : consecutiveStarts >= 4 ? 0.985 : 0.968;
+  const maxStartCap = player.pos === 'GKP' ? 0.99 : consecutiveStarts >= 4 ? TUNING.nailedCap : TUNING.startCap;
   const maxAppCap = player.pos === 'GKP' ? 0.992 : consecutiveStarts >= 4 ? 0.988 : 0.978;
   baseStartProb = clamp(baseStartProb * availProb * doubtPenalty, 0, maxStartCap);
   baseAppProb = clamp(Math.max(baseStartProb, baseAppProb * availProb), baseStartProb, maxAppCap);
@@ -1255,8 +1305,8 @@ export function simulatePlayerGameweek(
       rates.npxg90 * Math.pow(teamAttackRatio, 0.72) * matchup.matchupFactor * momMult;
     const penGoalsExpFull90 = rates.penGoalsPerTeamGoal * fStr.lambdaTeam;
     const xaRateFull90 =
-      rates.xa90 * Math.pow(teamAttackRatio, 0.70) * 0.94 * matchup.matchupFactor * momMult;
-    const defConRateFull90 = rates.defCon90 * matchup.defConMatchupFactor;
+      rates.xa90 * Math.pow(teamAttackRatio, 0.70) * TUNING.assistScale * matchup.matchupFactor * momMult;
+    const defConRateFull90 = rates.defCon90 * matchup.defConMatchupFactor * TUNING.defConScale;
     const savesRateFull90 =
       player.pos === 'GKP' ? rates.saves90 * Math.pow(oppAttackRatio, 0.55) : 0;
 
@@ -1343,7 +1393,7 @@ export function simulatePlayerGameweek(
     const h5Fixtures = player.upcomingFixtures.filter(
       (f) => f.gw >= targetGw && f.gw <= targetGw + 4 && !f.postponedOrCancelled
     );
-    const futureSlope = clamp(ensembleWeights.wRawModel + ensembleWeights.wOfficialEp * 0.5, 0.75, 1.05);
+    const futureSlope = TUNING.futureSlope ?? clamp(ensembleWeights.wRawModel + ensembleWeights.wOfficialEp * 0.5, 0.75, 1.05);
     const h3Raw = h3Fixtures.reduce(
       (s, fx) =>
         s + Math.max(0, ensembleWeights.bias + futureSlope * calcAnalyticalFixture(fx, 0, 1, null).xp),
@@ -1508,10 +1558,10 @@ export function simulatePlayerGameweek(
       xaRateFull90:
         rates.xa90 *
         Math.pow(teamAttackRatio, 0.70) *
-        0.94 *
+        TUNING.assistScale *
         matchup.matchupFactor *
         rates.momentumFactor,
-      defConRateFull90: rates.defCon90 * matchup.defConMatchupFactor,
+      defConRateFull90: rates.defCon90 * matchup.defConMatchupFactor * TUNING.defConScale,
       savesRateFull90: player.pos === 'GKP' ? rates.saves90 * Math.pow(oppAttackRatio, 0.55) : 0,
       ycRateFull90: rates.yc90,
       rcRateFull90: rates.rc90,
@@ -1679,10 +1729,11 @@ export function simulatePlayerGameweek(
       const bonus2Cut = 26.5 + matchGoalScale * 0.8 + sampleStandardNormal(rand) * 4.0;
       const bonus1Cut = 21.5 + matchGoalScale * 0.65 + sampleStandardNormal(rand) * 3.6;
 
+      const cutShift = isKeeperOrDef ? TUNING.defBonusCutShift : TUNING.attBonusCutShift;
       let bonusPts = 0;
-      if (trialBps >= bonus3Cut) bonusPts = 3;
-      else if (trialBps >= bonus2Cut) bonusPts = 2;
-      else if (trialBps >= bonus1Cut) bonusPts = 1;
+      if (trialBps >= bonus3Cut + cutShift) bonusPts = 3;
+      else if (trialBps >= bonus2Cut + cutShift) bonusPts = 2;
+      else if (trialBps >= bonus1Cut + cutShift) bonusPts = 1;
 
       if (f === 0) {
         if (bonusPts === 3) b3++;
@@ -1754,7 +1805,7 @@ export function simulatePlayerGameweek(
   const officialEpNext = round2(Math.max(0, player.epNext));
 
   // Learned stacking ensemble (falls back to rawModelXp if official ep_next is unavailable/0)
-  const calibratedXp =
+  const stackedXp =
     officialEpNext > 0
       ? round2(
           clamp(
@@ -1766,6 +1817,13 @@ export function simulatePlayerGameweek(
           )
         )
       : round2(clamp(rawModelXp + ensembleWeights.bias * 0.35, 0, 24));
+  // تصحيح تقدمي لكل مركز، تعلّم من 2023-25 واختُبر على 2025-26 (docs/accuracy.md)
+  const [calMin, calSlope] = POS_CALIBRATION[player.pos];
+  const playShare = clamp(totalExpMinutes / 70, 0, 1);
+  const calibratedXp =
+    stackedXp > 0
+      ? round2((stackedXp + Math.max(0, calMin * playShare + calSlope * stackedXp)) / 2)
+      : stackedXp;
 
   // Horizon 3 & 5 GW calibrated projections (next GW uses MC mean + stacking, future GWs use fixture+tactical decay)
   const future3 = player.upcomingFixtures.filter(
@@ -1778,7 +1836,7 @@ export function simulatePlayerGameweek(
     rawModelXp > 0.4
       ? clamp(1 + ((calibratedXp - rawModelXp) / Math.max(2.6, rawModelXp)) * 0.45, 0.88, 1.12)
       : 1.0;
-  const futureSlope = clamp(ensembleWeights.wRawModel + ensembleWeights.wOfficialEp * 0.5, 0.75, 1.05);
+  const futureSlope = TUNING.futureSlope ?? clamp(ensembleWeights.wRawModel + ensembleWeights.wOfficialEp * 0.5, 0.75, 1.05);
   const future3Xp = future3.reduce(
     (s, fx) =>
       s +
@@ -1863,20 +1921,8 @@ export function simulatePlayerGameweek(
     )
   );
 
-  // Captain #1 Score: deterministic goal-talisman & role-threat utility (zero 1600-trial quantile RNG noise)
-  const expGoalsPerMatch = sumExpG / trials;
-  const expAssistsPerMatch = sumExpA / trials;
-  const posCaptainMult =
-    player.pos === 'FWD' ? 1.07 : player.pos === 'MID' ? 1.0 : player.pos === 'DEF' ? 0.72 : 0.65;
-  const captainScore = round2(
-    (calibratedXp * 0.72 +
-      expGoalsPerMatch * 3.8 +
-      expAssistsPerMatch * 1.4 +
-      (rates.roleAdjustedThreat / 100) * 1.6 +
-      (player.penaltiesOrder === 1 ? 0.45 : 0) +
-      (primaryMin.pStart >= 0.85 ? 0.6 : primaryMin.pStart >= 0.68 ? 0 : -1.4)) *
-      posCaptainMult
-  );
+  // الكابتن = أعلى نقاط متوقعة: تفوق على الصيغة المركّبة السابقة في الاختبار التاريخي
+  const captainScore = calibratedXp;
 
   // Three Non-Distorting Ranking Utility Scores (do NOT alter calibratedXp!)
   const safeScore = round2(
@@ -2281,6 +2327,8 @@ export function attachPredictionsToBootstrap(params: {
   learnedWeights: LearnedEnsembleWeights;
   calibrators?: ProbabilityCalibrators;
   trials?: number;
+  /** أسعار ما قبل المباراة للجولة القادمة (اختياري) */
+  marketQuotes?: MarketQuote[];
 }): {
   playersWithPredictions: Player[];
   dixonColesRatings: DixonColesTeamRating[];
@@ -2339,6 +2387,9 @@ export function attachPredictionsToBootstrap(params: {
   }
 
   const fit = fitDixonColesModel(teams, finishedMatches, nextGw);
+  if (params.marketQuotes?.length) {
+    fit.market = buildMarketGoals(params.marketQuotes, teams, fixtures.filter((f) => f.event === nextGw));
+  }
   const dixonColesRatings = buildDixonColesRatingsList(teams, fit);
   const teamById = new Map(teams.map((t) => [t.id, t]));
 

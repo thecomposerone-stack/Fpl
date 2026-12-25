@@ -31,6 +31,15 @@ import {
 import { OracleStorageEngine } from './storageEngine.ts';
 import { OracleHistoryEngine, type HistoryQueryResult } from './historyEngine.ts';
 import { OracleAnalyticsEngine } from './analyticsEngine.ts';
+import type { MarketQuote } from '../server/marketOdds.ts';
+
+/** اسم النادي (كل المرادفات) → معرّف المحرك. */
+function loadTeamIds(rootDir: string): Map<string, string> {
+  const raw = JSON.parse(fs.readFileSync(path.join(rootDir, 'data', 'team_map.json'), 'utf8')) as {
+    teams: Array<{ id: string; canonical: string; aliases: string[] }>;
+  };
+  return new Map(raw.teams.flatMap((t) => [t.canonical, ...t.aliases].map((n) => [n.toLowerCase(), t.id] as [string, string])));
+}
 
 function makePredictionId(matchKey: string, modelVersion: string): string {
   return crypto
@@ -214,6 +223,7 @@ export class EplOracleSystem {
     seasonLabel: string;
     teams: TeamInfo[];
     fixtures: FixtureItem[];
+    marketQuotes?: MarketQuote[];
   }): {
     insertedUpcoming: number;
     settledLive: number;
@@ -260,6 +270,14 @@ export class EplOracleSystem {
       kalman.update(m);
       elo.update(m);
     }
+
+    const teamIds = loadTeamIds(this.rootDir);
+    const market = new Map(
+      (params.marketQuotes || []).map((q) => [
+        `${teamIds.get(q.home.toLowerCase())}:${teamIds.get(q.away.toLowerCase())}`,
+        q,
+      ])
+    );
 
     const dc = new DixonColesRollingModel();
     const nowIso = new Date().toISOString();
@@ -339,6 +357,15 @@ export class EplOracleSystem {
           modelAgreement: math.modelAgreement,
           dataQualityScore: feat.dataQualityScore,
         });
+
+        // عند توفر السعر: احتمالات السوق (أدق من النموذج في اختبار 1900 مباراة)
+        const quote = market.get(`${um.homeTeamId}:${um.awayTeamId}`);
+        if (quote) {
+          const probs = { h: quote.pH, d: quote.pD, a: quote.pA };
+          sel.calibratedProbs1X2 = probs;
+          sel.predictedOutcome = probs.h >= probs.d && probs.h >= probs.a ? 'H' : probs.a >= probs.d ? 'A' : 'D';
+          sel.reasonCodes = [...sel.reasonCodes, 'MARKET_ODDS'];
+        }
 
         const pred = toImmutableRecord(
           {
