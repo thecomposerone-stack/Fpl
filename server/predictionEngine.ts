@@ -24,6 +24,7 @@ import {
   type PlayerMatchOptaRow,
   type TeamTacticalSummary,
 } from './tacticalEngine.ts';
+import { buildMarketGoals, type MarketQuote } from './marketOdds.ts';
 
 export interface HistoricalMatchRecord {
   gw: number;
@@ -189,6 +190,8 @@ export function buildPerGwHistoryFeatures(params: {
 }
 
 export interface DixonColesFit {
+  /** أهداف السوق للجولة القادمة، مفتاحها `${teamH}:${teamA}` */
+  market?: Map<string, { home: number; away: number; over25: number | null }>;
   mu: number;
   homeAdv: number;
   rho: number;
@@ -244,7 +247,16 @@ const POS_BASE_BPS_90: Record<PositionCode, number> = {
  * Tunable constants of the existing indicators. Values are checked by
  * scripts/accuracy-backtest.ts; change them only together with a new run.
  */
+/** [معامل حصة اللعب، معامل النقاط] لكل مركز. */
+const POS_CALIBRATION: Record<PositionCode, [number, number]> = {
+  GKP: [0.0035, 1.0188],
+  DEF: [-0.2999, 0.9756],
+  MID: [-0.2908, 1.1072],
+  FWD: [0.2275, 0.9848],
+};
+
 export const TUNING = {
+  marketWeight: 0.5, // وزن أهداف السوق مقابل نموذج الفريق (عند توفر السعر)
   // playing time
   recencyDecay: 0.7,
   seasonRateWeight: 1.15,
@@ -577,16 +589,23 @@ export function estimateFixtureStrength(
   const atkO = fit.attack.get(opponentId) || 0;
   const defO = fit.defense.get(opponentId) || 0;
 
-  const lambdaTeam = clamp(
+  let lambdaTeam = clamp(
     Math.exp(fit.mu + (isHome ? fit.homeAdv : 0) + atkT + defO),
     0.35,
     3.6
   );
-  const lambdaOpp = clamp(
+  let lambdaOpp = clamp(
     Math.exp(fit.mu + (isHome ? 0 : fit.homeAdv) + atkO + defT),
     0.35,
     3.6
   );
+
+  const mk = fit.market?.get(isHome ? `${teamId}:${opponentId}` : `${opponentId}:${teamId}`);
+  if (mk) {
+    const w = TUNING.marketWeight;
+    lambdaTeam = clamp(lambdaTeam ** (1 - w) * (isHome ? mk.home : mk.away) ** w, 0.35, 3.6);
+    lambdaOpp = clamp(lambdaOpp ** (1 - w) * (isHome ? mk.away : mk.home) ** w, 0.35, 3.6);
+  }
 
   const joint = buildDixonColesJointTable(lambdaTeam, lambdaOpp, fit.rho);
 
@@ -598,7 +617,7 @@ export function estimateFixtureStrength(
     lambdaTeam: round2(lambdaTeam),
     lambdaOpp: round2(lambdaOpp),
     teamCsProb: round3(joint.teamCsProb),
-    over25Prob: round3(joint.over25Prob),
+    over25Prob: round3(mk?.over25 ?? joint.over25Prob),
     homeAdv: round2(isHome ? Math.exp(fit.homeAdv) : 1 / Math.exp(fit.homeAdv)),
     postponedOrCancelled,
   };
@@ -1786,7 +1805,7 @@ export function simulatePlayerGameweek(
   const officialEpNext = round2(Math.max(0, player.epNext));
 
   // Learned stacking ensemble (falls back to rawModelXp if official ep_next is unavailable/0)
-  const calibratedXp =
+  const stackedXp =
     officialEpNext > 0
       ? round2(
           clamp(
@@ -1798,6 +1817,13 @@ export function simulatePlayerGameweek(
           )
         )
       : round2(clamp(rawModelXp + ensembleWeights.bias * 0.35, 0, 24));
+  // تصحيح تقدمي لكل مركز، تعلّم من 2023-25 واختُبر على 2025-26 (docs/accuracy.md)
+  const [calMin, calSlope] = POS_CALIBRATION[player.pos];
+  const playShare = clamp(totalExpMinutes / 70, 0, 1);
+  const calibratedXp =
+    stackedXp > 0
+      ? round2((stackedXp + Math.max(0, calMin * playShare + calSlope * stackedXp)) / 2)
+      : stackedXp;
 
   // Horizon 3 & 5 GW calibrated projections (next GW uses MC mean + stacking, future GWs use fixture+tactical decay)
   const future3 = player.upcomingFixtures.filter(
@@ -1895,20 +1921,8 @@ export function simulatePlayerGameweek(
     )
   );
 
-  // Captain #1 Score: deterministic goal-talisman & role-threat utility (zero 1600-trial quantile RNG noise)
-  const expGoalsPerMatch = sumExpG / trials;
-  const expAssistsPerMatch = sumExpA / trials;
-  const posCaptainMult =
-    player.pos === 'FWD' ? 1.07 : player.pos === 'MID' ? 1.0 : player.pos === 'DEF' ? 0.72 : 0.65;
-  const captainScore = round2(
-    (calibratedXp * 0.72 +
-      expGoalsPerMatch * 3.8 +
-      expAssistsPerMatch * 1.4 +
-      (rates.roleAdjustedThreat / 100) * 1.6 +
-      (player.penaltiesOrder === 1 ? 0.45 : 0) +
-      (primaryMin.pStart >= 0.85 ? 0.6 : primaryMin.pStart >= 0.68 ? 0 : -1.4)) *
-      posCaptainMult
-  );
+  // الكابتن = أعلى نقاط متوقعة: تفوق على الصيغة المركّبة السابقة في الاختبار التاريخي
+  const captainScore = calibratedXp;
 
   // Three Non-Distorting Ranking Utility Scores (do NOT alter calibratedXp!)
   const safeScore = round2(
@@ -2313,6 +2327,8 @@ export function attachPredictionsToBootstrap(params: {
   learnedWeights: LearnedEnsembleWeights;
   calibrators?: ProbabilityCalibrators;
   trials?: number;
+  /** أسعار ما قبل المباراة للجولة القادمة (اختياري) */
+  marketQuotes?: MarketQuote[];
 }): {
   playersWithPredictions: Player[];
   dixonColesRatings: DixonColesTeamRating[];
@@ -2371,6 +2387,9 @@ export function attachPredictionsToBootstrap(params: {
   }
 
   const fit = fitDixonColesModel(teams, finishedMatches, nextGw);
+  if (params.marketQuotes?.length) {
+    fit.market = buildMarketGoals(params.marketQuotes, teams, fixtures.filter((f) => f.event === nextGw));
+  }
   const dixonColesRatings = buildDixonColesRatingsList(teams, fit);
   const teamById = new Map(teams.map((t) => [t.id, t]));
 

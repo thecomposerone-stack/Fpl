@@ -230,13 +230,12 @@ export function BreakoutEngineView({
           <div>
             <h2 className="text-sm sm:text-base font-black flex items-center gap-2">
               <CheckCircle2 className="text-[var(--accent)] shrink-0" size={18} />
-              الاعتمادية الرياضية والتحقق الميداني بدون تسريب
+              دقة الترتيب في اختبار تاريخي
             </h2>
             <p className="text-xs text-[var(--muted)] mt-0.5">
-              اختبار استرجاعي للجولات {val.evaluatedGws[0] || 2}–
-              {val.evaluatedGws[val.evaluatedGws.length - 1] || 12} (
-              <span className="num">{val.totalPlayerGws.toLocaleString()}</span> سجل لاعب فعلي قبل
-              انطلاق الجولة)
+              موسم <span dir="ltr" className="bidi-isolate num">2025-26</span>، بترتيب النقاط المتوقعة (
+              <span dir="ltr" className="bidi-isolate num">{val.totalPlayerGws.toLocaleString()}</span> سجل
+              لاعب). لا يقيس الدرجة التكتيكية.
             </p>
           </div>
           {val.recentRealizedHits.length > 0 && (
@@ -251,13 +250,13 @@ export function BreakoutEngineView({
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="surface-sub p-3.5">
-            <div className="text-[11px] text-[var(--muted)]">متوسط أفضل 20 مرشحاً مقابل الأساسيين</div>
+            <div className="text-[11px] text-[var(--muted)]">متوسط نقاط أفضل 20 مقابل كل اللاعبين</div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="num text-xl font-black text-[var(--accent)]">
                 {val.top20BreakoutAvgPts.toFixed(2)}
               </span>
               <span className="text-xs text-[var(--muted)] num">
-                vs {val.leagueStarterAvgPts.toFixed(2)} pts
+                vs {val.leagueStarterAvgPts.toFixed(2)} نقطة
               </span>
             </div>
             <div className="text-[11px] text-[var(--gold)] num mt-0.5">
@@ -283,7 +282,7 @@ export function BreakoutEngineView({
             <div className="mt-1 text-xl font-black num text-white">
               {val.top10HitRate5PlusPct.toFixed(1)}%
             </div>
-            <div className="text-[11px] text-[var(--muted)] mt-0.5">دقة التنبؤ بالتوهج المباشر</div>
+            <div className="text-[11px] text-[var(--muted)] mt-0.5">مقابل <span dir="ltr" className="bidi-isolate num">31.5%</span> بترتيب المستوى الأخير</div>
           </div>
 
           <div className="surface-sub p-3.5">
@@ -496,7 +495,7 @@ export function BreakoutEngineView({
                         </div>
                         <div className="text-end shrink-0">
                           <div className="num text-xs font-black text-[var(--gold)]">
-                            {c.breakoutScore} · xP {c.expectedXp.toFixed(1)}
+                            {c.breakoutScore} · متوقع {c.expectedXp.toFixed(1)}
                           </div>
                           <div className="num text-[10px] text-[var(--accent)]">
                             ×{c.surgeMultiplier.toFixed(2)} توهّج
@@ -592,7 +591,7 @@ export function BreakoutEngineView({
                         </div>
                         <div className="text-end shrink-0">
                           <div className="num text-xs font-black text-[var(--gold)]">
-                            {c.breakoutScore} · xP {c.expectedXp.toFixed(1)}
+                            {c.breakoutScore} · متوقع {c.expectedXp.toFixed(1)}
                           </div>
                           <div className="num text-[10px] text-[var(--accent)]">
                             ×{c.surgeMultiplier.toFixed(2)} توهّج
@@ -701,7 +700,7 @@ export function BreakoutEngineView({
                 <th>النمط التكتيكي</th>
                 <th>مؤشر التوهّج</th>
                 <th>التفوق ×</th>
-                <th>المتوقع (xP)</th>
+                <th>النقاط المتوقعة</th>
                 <th>احتمال 10+</th>
                 <th>السرعة / سبرنت</th>
                 <th>صندوق / xGOT−xG</th>
@@ -960,7 +959,7 @@ function BreakoutMobileCard({
 
       <div className="grid grid-cols-4 gap-2 text-center bg-[#0B1325] rounded-xl p-2 text-[11px]">
         <div>
-          <div className="text-[var(--muted)] text-[10px]">المتوقعة (xP)</div>
+          <div className="text-[var(--muted)] text-[10px]">المتوقعة</div>
           <div className="num font-black text-white">{c.expectedXp.toFixed(1)}</div>
         </div>
         <div>

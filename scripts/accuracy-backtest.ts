@@ -9,6 +9,9 @@ import {
   buildPerGwHistoryFeatures, fitDixonColesModel, simulatePlayerGameweek, estimateFixtureStrength,
   type HistoricalMatchRecord, predictPlayingTime, TUNING,
 } from '../server/predictionEngine.ts';
+import { parseMarketCsv, buildMarketGoals } from '../server/marketOdds.ts';
+// MARKET=0 runs without betting odds. Odds are given only for the gameweek being predicted.
+const USE_MARKET = process.env.MARKET !== '0';
 
 type Row = Record<string, string>;
 
@@ -57,6 +60,7 @@ for (const season of seasons) {
     strengthAttackHome: 1150, strengthAttackAway: 1150, strengthDefenceHome: 1150, strengthDefenceAway: 1150,
   })) as never;
   const fixById = new Map(fixtures.map((f) => [f.id, f]));
+  const quotes = parseMarketCsv(fs.readFileSync(`data/raw/football-data/E0_${season}.csv`, 'utf8'));
 
   const byPlayer = new Map<number, Map<number, Row>>(); // id -> gw -> summed row
   const fixXg = new Map<string, number>();
@@ -93,6 +97,9 @@ for (const season of seasons) {
         homeXg: fixXg.get(`${f.id}:true`) || null, awayXg: fixXg.get(`${f.id}:false`) || null,
       }));
     const fit = fitDixonColesModel(teams, finished, gw);
+    if (USE_MARKET) {
+      fit.market = buildMarketGoals(quotes, teams as never, fixtures.filter((x) => n(x.event) === gw).map((x) => ({ teamH: n(x.team_h), teamA: n(x.team_a) })));
+    }
 
     for (const f of fixtures.filter((x) => n(x.event) === gw && x.team_h_score !== '')) {
       for (const home of [true, false]) {

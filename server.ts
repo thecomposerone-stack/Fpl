@@ -44,6 +44,7 @@ import {
   fitStackingWeights,
   type ProbabilityCalibrators,
 } from './server/predictionEngine.ts';
+import { parseMarketCsv, type MarketQuote } from './server/marketOdds.ts';
 import { EplOracleSystem } from './match-oracle/oraclePipeline.ts';
 import type { PredictionEvalStatus } from './match-oracle/contracts.ts';
 import {
@@ -256,6 +257,22 @@ async function fetchCoreText(relPath: string, timeoutMs = 8000): Promise<string>
     }
     throw err;
   }
+}
+
+/** أسعار المباريات القادمة (اختيارية: عند الفشل يعمل النموذج بدونها). */
+let marketCache: { at: number; quotes: MarketQuote[] } = { at: 0, quotes: [] };
+async function fetchMarketQuotes(): Promise<MarketQuote[]> {
+  if (Date.now() - marketCache.at < 3 * 3600 * 1000) return marketCache.quotes;
+  try {
+    const res = await fetch('https://www.football-data.co.uk/fixtures.csv', {
+      signal: AbortSignal.timeout(6000),
+      headers: DEFAULT_HEADERS,
+    });
+    if (res.ok) marketCache = { at: Date.now(), quotes: parseMarketCsv(await res.text()) };
+  } catch {
+    // لا شيء: الأسعار اختيارية
+  }
+  return marketCache.quotes;
 }
 
 async function fetchCoreTextOptional(relPath: string): Promise<string | null> {
@@ -1004,6 +1021,7 @@ async function getBootstrap(forceRefresh = false): Promise<BootstrapCacheBundle>
         learnedWeights,
         calibrators: backtestCache?.calibrators,
         trials: 10000,
+        marketQuotes: await fetchMarketQuotes(),
       });
 
       const scheduleAlerts = computeScheduleAlerts(teams, fixtures, nextGw);
@@ -2095,6 +2113,7 @@ async function createServer() {
         try {
           const bundle = await getBootstrap(false);
           oracleSystem.syncLiveAndPredictUpcoming({
+            marketQuotes: await fetchMarketQuotes(),
             seasonLabel: bundle.bootstrap.seasonLabel,
             teams: bundle.bootstrap.teams,
             fixtures: bundle.bootstrap.fixtures,
@@ -2117,6 +2136,7 @@ async function createServer() {
     try {
       const bundle = await getBootstrap(false);
       const result = oracleSystem.syncLiveAndPredictUpcoming({
+            marketQuotes: await fetchMarketQuotes(),
         seasonLabel: bundle.bootstrap.seasonLabel,
         teams: bundle.bootstrap.teams,
         fixtures: bundle.bootstrap.fixtures,
