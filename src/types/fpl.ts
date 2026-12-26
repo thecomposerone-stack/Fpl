@@ -1238,6 +1238,9 @@ export interface BreakoutReport {
   fixtureMatchups: FixtureTacticalMatchup[];
   topBreakouts: PlayerBreakoutCandidate[];
   empiricalValidation: {
+    season?: string;
+    source?: string;
+    isHistoricalBenchmark?: boolean;
     evaluatedGws: number[];
     totalPlayerGws: number;
     top20BreakoutAvgPts: number;
@@ -1245,6 +1248,7 @@ export interface BreakoutReport {
     top20Haul10RatePct: number;
     baselineHaul10RatePct: number;
     top10HitRate5PlusPct: number;
+    formBaselineHitRate5PlusPct?: number;
     upliftMultiplier: number;
     recentRealizedHits: Array<{
       gw: number;

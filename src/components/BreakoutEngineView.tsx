@@ -282,7 +282,19 @@ export function BreakoutEngineView({
             <div className="mt-1 text-xl font-black num text-white">
               {val.top10HitRate5PlusPct.toFixed(1)}%
             </div>
-            <div className="text-[11px] text-[var(--muted)] mt-0.5">مقابل <span dir="ltr" className="bidi-isolate num">31.5%</span> بترتيب المستوى الأخير</div>
+            <div className="text-[11px] text-[var(--muted)] mt-0.5">
+              {typeof val.formBaselineHitRate5PlusPct === 'number' ? (
+                <>
+                  مقابل{' '}
+                  <span dir="ltr" className="bidi-isolate num">
+                    {val.formBaselineHitRate5PlusPct.toFixed(1)}%
+                  </span>{' '}
+                  بترتيب المستوى الأخير
+                </>
+              ) : (
+                'وفق اختبار السجل التاريخي المحفوظ'
+              )}
+            </div>
           </div>
 
           <div className="surface-sub p-3.5">

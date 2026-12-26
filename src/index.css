@@ -19,6 +19,16 @@
   --muted2: #8A96A8;
 }
 
+/* Final public edition ("FPL edge") color overrides — update values here without touching dev */
+:root[data-variant="public"] {
+  --bg: #0B0F14;
+  --surface: #111827;
+  --surface-opaque: #111827;
+  --surface2: #131A22;
+  --accent: #10B981;
+  --accent-hover: #059669;
+}
+
 @layer base {
   html {
     background-color: var(--bg);
@@ -142,6 +152,16 @@ button:focus-visible {
 
 .input-dark:focus {
   border-color: rgba(16, 185, 129, 0.65);
+}
+
+.input-dark:-webkit-autofill,
+.input-dark:-webkit-autofill:hover,
+.input-dark:-webkit-autofill:focus,
+.input-dark:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #0B0F14 inset !important;
+  -webkit-text-fill-color: #F9FAFB !important;
+  caret-color: #F9FAFB !important;
+  transition: background-color 5000s ease-in-out 0s;
 }
 
 .table-wrap {

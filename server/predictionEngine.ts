@@ -256,7 +256,7 @@ const POS_CALIBRATION: Record<PositionCode, [number, number]> = {
 };
 
 export const TUNING = {
-  marketWeight: 0.5, // وزن أهداف السوق مقابل نموذج الفريق (عند توفر السعر)
+  marketWeight: 0.85, // وزن أهداف السوق مقابل نموذج الفريق (أثبته اختبار 991 مباراة و13,148 سجل لاعب)
   // playing time
   recencyDecay: 0.7,
   seasonRateWeight: 1.15,
@@ -617,7 +617,7 @@ export function estimateFixtureStrength(
     lambdaTeam: round2(lambdaTeam),
     lambdaOpp: round2(lambdaOpp),
     teamCsProb: round3(joint.teamCsProb),
-    over25Prob: round3(mk?.over25 ?? joint.over25Prob),
+    over25Prob: round3(joint.over25Prob),
     homeAdv: round2(isHome ? Math.exp(fit.homeAdv) : 1 / Math.exp(fit.homeAdv)),
     postponedOrCancelled,
   };
@@ -1897,22 +1897,30 @@ export function simulatePlayerGameweek(
     histogram: Array.from(histCounts).map((cnt) => round3(cnt / trials)),
   };
 
+  // Keep quantiles & ceiling aligned with calibratedXp scale (avoiding calibrated/uncalibrated mixing)
+  const calRatio = rawModelXp > 0.25 ? clamp(calibratedXp / rawModelXp, 0.78, 1.25) : 1.0;
+  const calQ10 = round2(q10 * calRatio);
+  const calMedian = round2(median * calRatio);
+  const calQ90 = round2(q90 * calRatio);
+  const calQ95 = round2(q95 * calRatio);
+  const calStdDev = round2(stdDev * calRatio);
+
   // Decoupled Sub-Engine Outputs (Priority Phase 2)
   const reliabilityScore = round2(
     clamp(
       primaryMin.pStart * 44 +
         primaryMin.p60Plus * 36 +
-        Math.min(18, q10 * 5.2) -
+        Math.min(18, calQ10 * 5.2) -
         primaryMin.pNoPlay * 25,
       2,
       99
     )
   );
-  const ceilingPts = round2(q90 * 0.52 + q95 * 0.48 + monteCarlo.p15Plus * 6.5);
+  const ceilingPts = round2(calQ90 * 0.52 + calQ95 * 0.48 + monteCarlo.p15Plus * 6.5);
   const ceilingScore = round2(
     clamp(
-      (q90 / 16) * 44 +
-        (q95 / 20) * 24 +
+      (calQ90 / 16) * 44 +
+        (calQ95 / 20) * 24 +
         monteCarlo.p10Plus * 70 +
         monteCarlo.p15Plus * 120 +
         (player.penaltiesOrder === 1 ? 5 : 0),
@@ -1924,15 +1932,15 @@ export function simulatePlayerGameweek(
   // الكابتن = أعلى نقاط متوقعة: تفوق على الصيغة المركّبة السابقة في الاختبار التاريخي
   const captainScore = calibratedXp;
 
-  // Three Non-Distorting Ranking Utility Scores (do NOT alter calibratedXp!)
+  // Three Non-Distorting Ranking Utility Scores (consistent calibrated scale!)
   const safeScore = round2(
     calibratedXp * 0.72 +
       primaryMin.p60Plus * 2.4 +
-      q10 * 0.45 -
+      calQ10 * 0.45 -
       monteCarlo.p0 * 2.2
   );
   const balancedScore = round2(
-    calibratedXp - 0.08 * stdDev + 0.08 * median + primaryMin.pStart * 0.4
+    calibratedXp - 0.08 * calStdDev + 0.08 * calMedian + primaryMin.pStart * 0.4
   );
   const upsideScore = round2(
     calibratedXp * 0.5 +

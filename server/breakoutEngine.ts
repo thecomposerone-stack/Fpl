@@ -1,4 +1,6 @@
 // FPL EDGE — Tactical Matchup & Breakout Detection Engine
+import fs from 'node:fs';
+import path from 'node:path';
 import type {
   BreakoutArchetype,
   BreakoutReport,
@@ -555,7 +557,7 @@ function scorePlayersForTargetGw(params: {
         a.aerialTotal += aerW * 2;
       }
       a.xgotTotal += xgotMatch;
-      a.xgTotal += xgMatch / Math.max(1, 1);
+      a.xgTotal += xgMatch;
 
       const topSp = toOptNum(pm.top_speed);
       const dist = toOptNum(pm.distance_covered);
@@ -1071,17 +1073,56 @@ export function buildBreakoutReport(params: {
     ),
     fixtureMatchups,
     topBreakouts: candidates.slice(0, 60),
-    // اختبار تاريخي ثابت لترتيب المحرك: موسم 2025-26، الجولات 6-38 (scripts/accuracy-backtest.ts)
-    empiricalValidation: {
-      evaluatedGws: Array.from({ length: 33 }, (_, k) => k + 6),
-      totalPlayerGws: 13148,
-      top20BreakoutAvgPts: 4.72,
-      leagueStarterAvgPts: 2.22,
-      top20Haul10RatePct: 13.2,
-      baselineHaul10RatePct: 3.5,
-      top10HitRate5PlusPct: 43.3,
-      upliftMultiplier: 2.13,
-      recentRealizedHits: [],
-    },
+    empiricalValidation: loadBreakoutValidationArtifact(),
+  };
+}
+
+function loadBreakoutValidationArtifact(): BreakoutReport['empiricalValidation'] {
+  const artifactPath = path.join(process.cwd(), 'data', 'breakout_validation_2025_26.json');
+  try {
+    if (fs.existsSync(artifactPath)) {
+      const parsed = JSON.parse(fs.readFileSync(artifactPath, 'utf8')) as Partial<
+        BreakoutReport['empiricalValidation']
+      >;
+      if (
+        Array.isArray(parsed.evaluatedGws) &&
+        typeof parsed.totalPlayerGws === 'number' &&
+        typeof parsed.top20BreakoutAvgPts === 'number'
+      ) {
+        return {
+          season: parsed.season ?? '2025-26',
+          source: parsed.source ?? 'scripts/accuracy-backtest.ts',
+          isHistoricalBenchmark: true,
+          evaluatedGws: parsed.evaluatedGws,
+          totalPlayerGws: parsed.totalPlayerGws,
+          top20BreakoutAvgPts: parsed.top20BreakoutAvgPts,
+          leagueStarterAvgPts: parsed.leagueStarterAvgPts ?? 0,
+          top20Haul10RatePct: parsed.top20Haul10RatePct ?? 0,
+          baselineHaul10RatePct: parsed.baselineHaul10RatePct ?? 0,
+          top10HitRate5PlusPct: parsed.top10HitRate5PlusPct ?? 0,
+          formBaselineHitRate5PlusPct: parsed.formBaselineHitRate5PlusPct,
+          upliftMultiplier: parsed.upliftMultiplier ?? 0,
+          recentRealizedHits: Array.isArray(parsed.recentRealizedHits)
+            ? parsed.recentRealizedHits
+            : [],
+        };
+      }
+    }
+  } catch {
+    // Fallback below if artifact is unreadable or missing
+  }
+  return {
+    season: 'unavailable',
+    source: 'missing artifact',
+    isHistoricalBenchmark: true,
+    evaluatedGws: [],
+    totalPlayerGws: 0,
+    top20BreakoutAvgPts: 0,
+    leagueStarterAvgPts: 0,
+    top20Haul10RatePct: 0,
+    baselineHaul10RatePct: 0,
+    top10HitRate5PlusPct: 0,
+    upliftMultiplier: 0,
+    recentRealizedHits: [],
   };
 }

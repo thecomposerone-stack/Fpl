@@ -9,14 +9,17 @@ import {
   Cloud,
   Flame,
   History,
+  KeyRound,
   LayoutDashboard,
   Link2,
   LogIn,
   RefreshCw,
   Search,
   Server,
+  ShieldCheck,
   Sparkles,
   Target,
+  UploadCloud,
   Users,
   Wand2,
 } from 'lucide-react';
@@ -46,6 +49,8 @@ import {
   ensureCloudUserProfile,
   loadCloudFplAccounts,
   onAuthStateChanged,
+  reloadCurrentUser,
+  resendVerificationEmail,
   sanitizeAccountId,
   saveCloudFplAccount,
   setCloudActiveAccountId,
@@ -79,10 +84,13 @@ import { ServerSettingsModal } from './components/ServerSettingsModal';
 import { FirstVisitGuide, GlossaryModal } from './components/UxHelpers';
 import { DeadlineCountdown } from './components/DeadlineCountdown';
 import { UpsideDrawer } from './components/UpsideDrawer';
+import { LoginGatePage } from './components/LoginGatePage';
 import { apiFetch } from './utils/apiClient';
+import { APP_COPY, IS_DEV_VARIANT } from './config/appVariant';
 
 const LOCAL_STORAGE_KEY = 'fpl_edge_accounts_v2';
 const ONBOARDING_DISMISS_KEY = 'fpl_edge_onboarding_dismissed_v1';
+const ENTERED_ONCE_KEY = 'fpl_edge_entered_once_v1';
 
 interface SourcesSummary {
   lastSyncedAt: string;
@@ -272,6 +280,21 @@ export default function App() {
   });
   const [simOutId, setSimOutId] = useState<number | null>(null);
   const [simInId, setSimInId] = useState<number | null>(null);
+  // First-time / reopened login & official game-server connection gate
+  const [showLoginGate, setShowLoginGate] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(ENTERED_ONCE_KEY) !== '1';
+    } catch {
+      return false;
+    }
+  });
+  // Optional FPL live session bridge — STRICTLY in React memory (never persisted or logged)
+  const [fplLiveSession, setFplLiveSession] = useState<{
+    cookie: string;
+    entryId: number;
+    playerName: string;
+  } | null>(null);
+  const [pushingLineup, setPushingLineup] = useState(false);
 
   useEffect(() => {
     if (!navMenuOpen && !accountMenuOpen) return;
@@ -307,6 +330,7 @@ export default function App() {
 
   // Firebase Multi-Account Auth & Cloud Sync State
   const [user, setUser] = useState<User | null>(null);
+  const [authVerifyTick, setAuthVerifyTick] = useState(0);
   const [authLoading, setAuthLoading] = useState(true);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
   const [accounts, setAccounts] = useState<FplAccountState[]>([]);
@@ -369,9 +393,9 @@ export default function App() {
     return () => unsub();
   }, []);
 
-  // Hydrate multi-account portfolio from Firestore once per signed-in user once bootstrap is ready
+  // Hydrate multi-account portfolio from Firestore once per verified signed-in user once bootstrap is ready
   useEffect(() => {
-    if (!user || !bootstrap) return;
+    if (!user || !user.emailVerified || !bootstrap) return;
     if (syncedUidRef.current === user.uid) return;
     let cancelled = false;
     syncedUidRef.current = user.uid;
@@ -402,7 +426,7 @@ export default function App() {
           setCloudSyncStatus('synced');
         } else {
           for (const acc of currentLocal.accounts) {
-            await saveCloudFplAccount(user, acc);
+            await saveCloudFplAccount(user, acc, { knownNew: true });
           }
           if (!cancelled) setCloudSyncStatus('synced');
         }
@@ -418,7 +442,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [user, bootstrap, playerById]);
+  }, [user, authVerifyTick, bootstrap, playerById]);
 
   const activeAccount = useMemo(
     () => accounts.find((a) => a.id === activeAccountId) || accounts[0] || null,
@@ -442,7 +466,7 @@ export default function App() {
       return;
     }
 
-    if (!user) return;
+    if (!user || !user.emailVerified) return;
     if (cloudSyncTimerRef.current) {
       window.clearTimeout(cloudSyncTimerRef.current);
     }
@@ -1125,7 +1149,7 @@ export default function App() {
             <RefreshCw size={22} className="animate-spin" />
           </div>
           <div className="space-y-1">
-            <h1 className="text-lg font-black text-white">جاري تهيئة منصة FPL EDGE</h1>
+            <h1 className="text-lg font-black text-white">{APP_COPY.loadingTitle}</h1>
             <p className="text-xs text-[var(--muted)]">
               نجمع بيانات المباريات واللاعبين من خمسة مصادر ونحسب توقعات النقاط. قد يستغرق هذا دقيقة...
             </p>
@@ -1220,11 +1244,111 @@ export default function App() {
   const reachableProvidersCount = sourcesStatus?.reachableProviders ?? 0;
   const totalProvidersCount = sourcesStatus?.totalProviders || 5;
 
+  const handleEnterApp = () => {
+    setShowLoginGate(false);
+    try {
+      localStorage.setItem(ENTERED_ONCE_KEY, '1');
+    } catch {
+      // ignore storage limits
+    }
+  };
+
   const handleApplyOptimalWithFeedback = () => {
     handleAutoOptimizeTeam();
     setPlanToast('تم تطبيق الخطة المقترحة وتعيين القائد على تشكيلتك.');
     window.setTimeout(() => setPlanToast(null), 3200);
   };
+
+  const handlePushLiveLineup = async () => {
+    if (!fplLiveSession || !activeAccount?.entryId) return;
+    if (fplLiveSession.entryId !== activeAccount.entryId) {
+      setPlanToast('الجلسة الحية لا تطابق رقم الفريق الحالي.');
+      window.setTimeout(() => setPlanToast(null), 3600);
+      return;
+    }
+    if (starterIds.length !== 11 || benchIds.length !== 4) {
+      setPlanToast('تأكد من اكتمال 11 لاعباً أساسياً و4 بدلاء.');
+      window.setTimeout(() => setPlanToast(null), 3600);
+      return;
+    }
+    setPushingLineup(true);
+    try {
+      const picks = [
+        ...starterIds.map((id, idx) => ({
+          element: id,
+          position: idx + 1,
+          is_captain: id === captainId,
+          is_vice_captain: id === viceCaptainId,
+        })),
+        ...benchIds.map((id, idx) => ({
+          element: id,
+          position: 12 + idx,
+          is_captain: false,
+          is_vice_captain: false,
+        })),
+      ];
+      const res = await apiFetch(`/api/fpl/live/lineup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'FPL-EDGE',
+          'X-FPL-Session': fplLiveSession.cookie,
+        },
+        body: JSON.stringify({
+          entryId: fplLiveSession.entryId,
+          picks,
+          chip: null,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({} as { message?: string; error?: string }));
+        throw new Error(err.message || err.error || 'تعذر حفظ التشكيلة على خادم FPL.');
+      }
+      setPlanToast('تم رفع التشكيلة والشارة بنجاح إلى خادم اللعبة الرسمي.');
+      window.setTimeout(() => setPlanToast(null), 4000);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'تعذر الاتصال بخادم اللعبة.';
+      setPlanToast(msg);
+      window.setTimeout(() => setPlanToast(null), 4500);
+    } finally {
+      setPushingLineup(false);
+    }
+  };
+
+  if (showLoginGate) {
+    return (
+      <LoginGatePage
+        bootstrap={bootstrap}
+        user={user}
+        currentEntryId={activeAccount?.entryId || 0}
+        fplSessionActive={Boolean(fplLiveSession)}
+        fplSessionName={fplLiveSession?.playerName || null}
+        onGoogleSignIn={async (forceSelect = true) => {
+          await signInWithGoogleAccount(forceSelect);
+        }}
+        onLoadedBundle={(bundle) => {
+          handleLoadedBundle(bundle);
+          handleEnterApp();
+        }}
+        onFplSessionVerified={(info) => {
+          setFplLiveSession(info);
+          setPlanToast(`تم تفعيل الجلسة الحية للفريق #${info.entryId}.`);
+          window.setTimeout(() => setPlanToast(null), 3500);
+        }}
+        onFplSessionClear={() => {
+          setFplLiveSession(null);
+          setPlanToast('تم إنهاء الجلسة الحية ومسحها من الذاكرة.');
+          window.setTimeout(() => setPlanToast(null), 3000);
+        }}
+        onImportPicksJson={(rawJson, bankInput, entryIdHint, teamNameHint) => {
+          const ok = handleImportPicksJson(rawJson, bankInput, entryIdHint, teamNameHint);
+          if (ok) handleEnterApp();
+          return ok;
+        }}
+        onContinueAsGuest={handleEnterApp}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0B0F14] text-slate-100 flex flex-col" dir="rtl">
@@ -1242,7 +1366,12 @@ export default function App() {
                 <Sparkles size={16} />
               </span>
               <span className="font-black text-sm sm:text-base tracking-tight text-white latin whitespace-nowrap">
-                FPL <span className="text-[#10B981]">EDGE</span>
+                FPL <span className="text-[var(--accent)]">edge</span>
+                {IS_DEV_VARIANT ? (
+                  <span className="ms-1 text-[10px] font-bold text-[var(--muted)] align-middle">
+                    dev
+                  </span>
+                ) : null}
               </span>
             </button>
 
@@ -1261,7 +1390,14 @@ export default function App() {
           </div>
 
           {/* Center/End: Compact GW (mobile) + Live Amber Countdown + Team/Account Button */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            <span
+              dir="ltr"
+              className="md:hidden px-2 py-1 rounded-lg bg-[#111827] border border-white/[0.08] text-[10.5px] font-bold text-slate-200 num bidi-isolate whitespace-nowrap"
+              title={`الجولة الحالية ${bootstrap.currentGw} والقادمة ${bootstrap.nextGw}`}
+            >
+              GW{bootstrap.currentGw}→{bootstrap.nextGw}
+            </span>
             <div className="hidden sm:flex items-center">
               <DeadlineCountdown deadline={bootstrap.nextDeadline} compact />
             </div>
@@ -1295,7 +1431,13 @@ export default function App() {
                 ) : (
                   <Link2 size={14} className="text-[#10B981] shrink-0" />
                 )}
-                <span className="max-w-[96px] sm:max-w-[140px] truncate">
+                <span className="max-w-[96px] sm:max-w-[140px] truncate inline-flex items-center gap-1.5">
+                  {fplLiveSession && (
+                    <span
+                      className="w-2 h-2 rounded-full bg-[#10B981] shrink-0"
+                      title="جلسة حية مفعّلة في الذاكرة"
+                    />
+                  )}
                   {activeAccount?.entryId ? (
                     <span dir="ltr" className="num bidi-isolate">
                       #{activeAccount.entryId}
@@ -1350,14 +1492,135 @@ export default function App() {
                       </div>
                     </div>
                     {user && (
-                      <span className="text-[10.5px] font-bold text-[#10B981] shrink-0">
-                        متصل
+                      <span
+                        className={`text-[10.5px] font-bold shrink-0 ${
+                          user.emailVerified ? 'text-[#10B981]' : 'text-[#F59E0B]'
+                        }`}
+                      >
+                        {user.emailVerified ? 'متصل' : 'بانتظار التفعيل'}
                       </span>
                     )}
                   </div>
 
+                  {/* Email Verification Strip (for new Email/Password accounts) */}
+                  {user && !user.emailVerified && (
+                    <div className="rounded-xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 p-2.5 space-y-2 text-[11px]">
+                      <div className="text-[#F59E0B] font-bold leading-4">
+                        فعّل بريدك الإلكتروني لتشغيل المزامنة السحابية الدائمة.
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await resendVerificationEmail();
+                              setPlanToast('تم إعادة إرسال رابط التفعيل إلى بريدك.');
+                              window.setTimeout(() => setPlanToast(null), 3500);
+                            } catch {
+                              setPlanToast('تعذر إرسال الرابط حالياً. انتظر قليلاً.');
+                              window.setTimeout(() => setPlanToast(null), 3500);
+                            }
+                          }}
+                          className="flex-1 min-h-[34px] rounded-lg border border-[#F59E0B]/40 bg-[#0B0F14] font-bold text-[#F59E0B] cursor-pointer"
+                        >
+                          إعادة إرسال
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const updated = await reloadCurrentUser().catch(() => null);
+                            if (updated?.emailVerified) {
+                              setUser(updated);
+                              setAuthVerifyTick((t) => t + 1);
+                              syncedUidRef.current = null;
+                              setPlanToast('تم تفعيل البريد وتشغيل المزامنة السحابية.');
+                            } else {
+                              setPlanToast('لم يتم تأكيد البريد بعد — اضغط الرابط في رسالتك.');
+                            }
+                            window.setTimeout(() => setPlanToast(null), 3500);
+                          }}
+                          className="flex-1 min-h-[34px] rounded-lg bg-[#10B981] font-bold text-[#05140E] cursor-pointer"
+                        >
+                          تحققت الآن
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Active Live Session Banner (In-Memory Only) */}
+                  {fplLiveSession && (
+                    <div className="rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 p-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0 text-[11px]">
+                        <div className="font-bold text-[#34D399] inline-flex items-center gap-1">
+                          <ShieldCheck size={13} />
+                          <span>جلسة حية مفعّلة</span>
+                        </div>
+                        <div className="text-slate-300 truncate mt-0.5">
+                          <span dir="ltr" className="num bidi-isolate">#{fplLiveSession.entryId}</span>
+                          {fplLiveSession.playerName ? ` · ${fplLiveSession.playerName}` : ''}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFplLiveSession(null);
+                          setPlanToast('تم إنهاء الجلسة الحية ومسحها من الذاكرة.');
+                          window.setTimeout(() => setPlanToast(null), 3000);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-white/[0.12] bg-[#0B0F14] text-[10.5px] font-bold text-slate-200 hover:text-white shrink-0 cursor-pointer"
+                      >
+                        إنهاء
+                      </button>
+                    </div>
+                  )}
+
                   {/* Quick Actions */}
                   <div className="grid grid-cols-1 gap-1.5">
+                    {fplLiveSession && fplLiveSession.entryId === activeAccount?.entryId && (
+                      <button
+                        type="button"
+                        disabled={pushingLineup}
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          void handlePushLiveLineup();
+                        }}
+                        className="w-full min-h-[44px] px-3 rounded-xl bg-[#10B981] hover:bg-[#0EA571] disabled:opacity-60 text-xs font-black text-[#05140E] flex items-center justify-between gap-2 cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <UploadCloud size={14} />
+                          {pushingLineup ? 'جارٍ الحفظ...' : 'حفظ التشكيلة على خادم FPL'}
+                        </span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        setShowLoginGate(true);
+                      }}
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#131A22] hover:bg-white/[0.06] border border-[#10B981]/30 text-xs font-bold text-white flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <KeyRound size={14} className="text-[#10B981]" />
+                        صفحة الدخول
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        handleSelectRailTab('history');
+                      }}
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#131A22] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-white flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <History size={14} className="text-[#10B981]" />
+                        توقعات تشكيلتي (السجل)
+                      </span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => {
@@ -1587,6 +1850,12 @@ export default function App() {
               <HistoryView
                 bootstrap={bootstrap}
                 manager={activeManagerBundle}
+                activeEntryId={activeAccount?.entryId || undefined}
+                squadStarterIds={starterIds}
+                squadBenchIds={benchIds}
+                captainId={captainId}
+                viceCaptainId={viceCaptainId}
+                formation={formation}
                 onOpenConnectModal={() => setConnectModalOpen(true)}
               />
             }
@@ -1905,6 +2174,7 @@ export default function App() {
             await signInWithGoogleAccount(forceSelect);
           }}
           onGoogleSignOut={async () => {
+            setFplLiveSession(null);
             await signOutAccount();
           }}
           onSwitchAccountSlot={handleSwitchAccountSlot}

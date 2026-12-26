@@ -317,15 +317,22 @@ export function EplOracleView() {
       if (!res.ok) throw new Error(`HTTP_${res.status}`);
       const json = (await res.json()) as OracleOverviewResponse;
       setOverview(json);
-      if (json.activeModel && !modelFilter) {
-        setModelFilter(json.activeModel.modelVersion);
+      if (json.activeModel) {
+        setModelFilter((prev) => prev || json.activeModel!.modelVersion);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات توقعات الدوري');
+      const raw = err instanceof Error ? err.message : '';
+      if (/failed to fetch|networkerror|load failed|abort/i.test(raw)) {
+        setError('تعذر الاتصال بخادم التوقعات حالياً. تأكد من الإنترنت ثم اضغط إعادة المحاولة.');
+      } else if (/^HTTP_\d{3}$/.test(raw)) {
+        setError('خادم التوقعات مشغول مؤقتاً. أعد المحاولة بعد لحظات.');
+      } else {
+        setError(raw || 'تعذر تحميل بيانات توقعات الدوري');
+      }
     } finally {
       setLoading(false);
     }
-  }, [modelFilter]);
+  }, []);
 
   const loadHistory = useCallback(async () => {
     const qs = new URLSearchParams();

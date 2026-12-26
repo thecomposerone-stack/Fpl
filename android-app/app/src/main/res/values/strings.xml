@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FPL EDGE</string>
+    <!-- app_name is generated per variant in android-app/app/build.gradle.kts -->
 </resources>

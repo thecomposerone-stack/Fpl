@@ -361,6 +361,64 @@ async function hydrateBootstrapWithLiveOverlay(
           players: updated.players.map((p) => {
             const live = byId.get(p.id);
             if (!live) return p;
+            const nextStatus = String(live.status || p.status);
+            const nextChance = optNum(live.chance_of_playing_next_round) ?? p.chanceOfPlaying;
+            const prevAvail =
+              p.status === 'i' || p.status === 's' || p.status === 'u' || p.status === 'n'
+                ? 0
+                : p.chanceOfPlaying !== null
+                ? Math.max(0, Math.min(1, p.chanceOfPlaying / 100))
+                : 1;
+            const nextAvail =
+              nextStatus === 'i' || nextStatus === 's' || nextStatus === 'u' || nextStatus === 'n'
+                ? 0
+                : nextChance !== null
+                ? Math.max(0, Math.min(1, nextChance / 100))
+                : 1;
+            let nextPrediction = p.prediction;
+            if (p.prediction && Math.abs(nextAvail - prevAvail) > 0.01) {
+              const factor = prevAvail > 0.05 ? Math.min(1.35, nextAvail / prevAvail) : nextAvail;
+              const scale = (v: number) => Math.round(v * factor * 100) / 100;
+              nextPrediction = {
+                ...p.prediction,
+                rawModelXp: scale(p.prediction.rawModelXp),
+                calibratedXp: scale(p.prediction.calibratedXp),
+                horizon3Xp:
+                  nextAvail === 0
+                    ? Math.round(p.prediction.horizon3Xp * 0.55 * 100) / 100
+                    : scale(p.prediction.horizon3Xp),
+                horizon5Xp:
+                  nextAvail === 0
+                    ? Math.round(p.prediction.horizon5Xp * 0.72 * 100) / 100
+                    : scale(p.prediction.horizon5Xp),
+                captainScore: scale(p.prediction.captainScore),
+                safeScore: scale(p.prediction.safeScore),
+                balancedScore: scale(p.prediction.balancedScore),
+                upsideScore: scale(p.prediction.upsideScore),
+                minutes: {
+                  ...p.prediction.minutes,
+                  expectedMinutes: Math.round(p.prediction.minutes.expectedMinutes * factor * 10) / 10,
+                  pStart: Math.round(Math.min(1, p.prediction.minutes.pStart * factor) * 1000) / 1000,
+                  p60Plus: Math.round(Math.min(1, p.prediction.minutes.p60Plus * factor) * 1000) / 1000,
+                  pNoPlay:
+                    nextAvail === 0
+                      ? 1
+                      : Math.round(Math.max(0, Math.min(1, 1 - (1 - p.prediction.minutes.pNoPlay) * factor)) * 1000) / 1000,
+                },
+                monteCarlo: {
+                  ...p.prediction.monteCarlo,
+                  mean: scale(p.prediction.monteCarlo.mean),
+                  p0:
+                    nextAvail === 0
+                      ? 1
+                      : Math.round(Math.max(0, Math.min(1, 1 - (1 - p.prediction.monteCarlo.p0) * factor)) * 1000) / 1000,
+                  p2Plus: Math.round(Math.min(1, p.prediction.monteCarlo.p2Plus * factor) * 1000) / 1000,
+                  p5Plus: Math.round(Math.min(1, p.prediction.monteCarlo.p5Plus * factor) * 1000) / 1000,
+                  p10Plus: Math.round(Math.min(1, p.prediction.monteCarlo.p10Plus * factor) * 1000) / 1000,
+                  p15Plus: Math.round(Math.min(1, p.prediction.monteCarlo.p15Plus * factor) * 1000) / 1000,
+                },
+              };
+            }
             return {
               ...p,
               price: round1(nVal(live.now_cost, p.price * 10) / 10),
@@ -368,11 +426,12 @@ async function hydrateBootstrapWithLiveOverlay(
               form: round1(nVal(live.form, p.form)),
               epNext: round1(nVal(live.ep_next, p.epNext)),
               epThis: round1(nVal(live.ep_this, p.epThis)),
-              chanceOfPlaying: optNum(live.chance_of_playing_next_round) ?? p.chanceOfPlaying,
-              status: String(live.status || p.status),
+              chanceOfPlaying: nextChance,
+              status: nextStatus,
               news: String(live.news || p.news),
               transfersInEvent: nVal(live.transfers_in_event, p.transfersInEvent),
               transfersOutEvent: nVal(live.transfers_out_event, p.transfersOutEvent),
+              prediction: nextPrediction,
             };
           }),
           dataFreshness: updated.dataFreshness

@@ -257,7 +257,7 @@ service cloud.firestore {
           && isValidId(accountId)
           && isSignedIn()
           && request.auth.uid == userId
-          && resource.data.ownerId == request.auth.uid;
+          && (resource == null || resource.data.ownerId == request.auth.uid);
 
         allow list: if isValidId(userId)
           && isSignedIn()
@@ -269,8 +269,7 @@ service cloud.firestore {
           && isValidId(accountId)
           && isValidFplAccount(incoming(), userId, accountId)
           && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
+          && incoming().updatedAt == request.time;
 
         allow update: if isVerifiedOwner(userId)
           && isValidId(userId)
@@ -309,7 +308,7 @@ service cloud.firestore {
           && isValidId(pickId)
           && isSignedIn()
           && request.auth.uid == userId
-          && resource.data.ownerId == request.auth.uid;
+          && (resource == null || resource.data.ownerId == request.auth.uid);
 
         allow list: if isValidId(userId)
           && isSignedIn()
@@ -321,8 +320,7 @@ service cloud.firestore {
           && isValidId(pickId)
           && isValidHumanPick(incoming(), userId, pickId)
           && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
+          && incoming().updatedAt == request.time;
 
         allow update: if isVerifiedOwner(userId)
           && isValidId(userId)

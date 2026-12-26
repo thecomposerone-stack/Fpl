@@ -16,6 +16,7 @@ import { OracleDataEngine } from './dataEngine.ts';
 import { OracleFeatureEngine } from './featureEngine.ts';
 import {
   blendScorelineMatrices,
+  buildDixonColesUncertainMatrix,
   buildMathPredictionOutput,
   DixonColesRollingModel,
   DynamicPoissonKalmanModel,
@@ -31,14 +32,20 @@ import {
 import { OracleStorageEngine } from './storageEngine.ts';
 import { OracleHistoryEngine, type HistoryQueryResult } from './historyEngine.ts';
 import { OracleAnalyticsEngine } from './analyticsEngine.ts';
-import type { MarketQuote } from '../server/marketOdds.ts';
+import { impliedGoals, teamKey, type MarketQuote } from '../server/marketOdds.ts';
 
-/** اسم النادي (كل المرادفات) → معرّف المحرك. */
+const MARKET_MODEL_VERSION = 'v2.1.0-oracle-market-hybrid';
+
+/** اسم النادي (كل المرادفات عبر teamKey الموحّد) → معرّف المحرك. */
 function loadTeamIds(rootDir: string): Map<string, string> {
   const raw = JSON.parse(fs.readFileSync(path.join(rootDir, 'data', 'team_map.json'), 'utf8')) as {
     teams: Array<{ id: string; canonical: string; aliases: string[] }>;
   };
-  return new Map(raw.teams.flatMap((t) => [t.canonical, ...t.aliases].map((n) => [n.toLowerCase(), t.id] as [string, string])));
+  return new Map(
+    raw.teams.flatMap((t) =>
+      [t.canonical, ...t.aliases].map((n) => [teamKey(n), t.id] as [string, string])
+    )
+  );
 }
 
 function makePredictionId(matchKey: string, modelVersion: string): string {
@@ -272,12 +279,34 @@ export class EplOracleSystem {
     }
 
     const teamIds = loadTeamIds(this.rootDir);
-    const market = new Map(
-      (params.marketQuotes || []).map((q) => [
-        `${teamIds.get(q.home.toLowerCase())}:${teamIds.get(q.away.toLowerCase())}`,
-        q,
-      ])
-    );
+    const market = new Map<string, MarketQuote>();
+    for (const q of params.marketQuotes || []) {
+      const hId = teamIds.get(teamKey(q.home));
+      const aId = teamIds.get(teamKey(q.away));
+      if (hId && aId) market.set(`${hId}:${aId}`, q);
+    }
+
+    // Register dedicated market-hybrid version cleanly (never mixes with pure model evaluations)
+    if (market.size > 0) {
+      const marketCfg: OracleModelConfig = {
+        ...activeConfig,
+        modelVersion: MARKET_MODEL_VERSION,
+        description: 'Pre-match Market-Implied Poisson + Dixon-Coles Scoreline Matrix (coherent 1X2, scorelines & confidence)',
+        calibration: {
+          ...activeConfig.calibration,
+          method: 'identity',
+          temperature: 1,
+          biasH: 0,
+          biasD: 0,
+          biasA: 0,
+          adopted: false,
+        },
+        createdAt: new Date().toISOString(),
+        validationSummary: null,
+        testSummary: null,
+      };
+      this.storage.registerModelVersion(marketCfg, { activate: false });
+    }
 
     const dc = new DixonColesRollingModel();
     const nowIso = new Date().toISOString();
@@ -358,16 +387,8 @@ export class EplOracleSystem {
           dataQualityScore: feat.dataQualityScore,
         });
 
-        // عند توفر السعر: احتمالات السوق (أدق من النموذج في اختبار 1900 مباراة)
-        const quote = market.get(`${um.homeTeamId}:${um.awayTeamId}`);
-        if (quote) {
-          const probs = { h: quote.pH, d: quote.pD, a: quote.pA };
-          sel.calibratedProbs1X2 = probs;
-          sel.predictedOutcome = probs.h >= probs.d && probs.h >= probs.a ? 'H' : probs.a >= probs.d ? 'A' : 'D';
-          sel.reasonCodes = [...sel.reasonCodes, 'MARKET_ODDS'];
-        }
-
-        const pred = toImmutableRecord(
+        // 1) Always persist pure-model prediction under activeConfig.modelVersion (clean A/B history)
+        const predModel = toImmutableRecord(
           {
             match: { ...um, dataQualityScore: feat.dataQualityScore },
             mathOutput: math,
@@ -381,24 +402,89 @@ export class EplOracleSystem {
           version.datasetHash,
           nowIso
         );
-        batchToInsert.push({ prediction: pred, settlement: null });
+        batchToInsert.push({ prediction: predModel, settlement: null });
+
+        // 2) When pre-match market odds exist, build a FULLY COHERENT distribution under MARKET_MODEL_VERSION
+        // so predictedScore, exactScoreProb, topScorelines, probs1X2, predictedOutcome & confidence all agree!
+        const quote = market.get(`${um.homeTeamId}:${um.awayTeamId}`);
+        if (quote) {
+          const imp = impliedGoals(quote);
+          const marketUnc = 0.04;
+          const mktMatrix = buildDixonColesUncertainMatrix(
+            Math.log(Math.max(0.25, imp.home)),
+            Math.log(Math.max(0.25, imp.away)),
+            marketUnc,
+            marketUnc,
+            activeConfig.kalman.dixonColesRho
+          );
+          const mktMath = buildMathPredictionOutput({
+            match: um,
+            modelId: activeConfig.activeStrategy,
+            matrix: mktMatrix,
+            lambdaHome: imp.home,
+            lambdaAway: imp.away,
+            predictiveUncertainty: marketUnc,
+            componentModels: [kRes.output, dRes.output, eRes.output, bRes.output],
+          });
+          const mktSel = assessMatchSelection({
+            rawProbs1X2: mktMath.rawProbs1X2,
+            calibration: {
+              ...activeConfig.calibration,
+              method: 'identity',
+              temperature: 1,
+              biasH: 0,
+              biasD: 0,
+              biasA: 0,
+              adopted: false,
+            },
+            thresholds: activeConfig.selection,
+            predictiveUncertainty: mktMath.predictiveUncertainty,
+            modelAgreement: mktMath.modelAgreement,
+            dataQualityScore: feat.dataQualityScore,
+          });
+          mktSel.reasonCodes = [...mktSel.reasonCodes, 'MARKET_ODDS'];
+
+          const predMarket = toImmutableRecord(
+            {
+              match: { ...um, dataQualityScore: feat.dataQualityScore },
+              mathOutput: mktMath,
+              calibratedProbs: mktSel.calibratedProbs1X2,
+              predictedOutcome: mktSel.predictedOutcome,
+              confidence: mktSel.confidence,
+              decision: mktSel.decision,
+              reasonCodes: mktSel.reasonCodes,
+            },
+            MARKET_MODEL_VERSION,
+            version.datasetHash,
+            nowIso
+          );
+          batchToInsert.push({ prediction: predMarket, settlement: null });
+        }
       }
     }
 
     const resUpsert = this.storage.upsertBatchIfAbsent(batchToInsert);
 
-    // Return active stored upcoming (PENDING) predictions from DB so UI matches DB 100%
-    const pendingHist = this.history.queryHistory({
+    // Prefer coherent market-hybrid upcoming predictions when available; fallback to pure model
+    const pendingModel = this.history.queryHistory({
       modelVersion: activeConfig.modelVersion,
       status: 'PENDING',
       limit: 30,
-    });
+    }).items;
+    const pendingMarket = this.history.queryHistory({
+      modelVersion: MARKET_MODEL_VERSION,
+      status: 'PENDING',
+      limit: 30,
+    }).items;
+    const mergedPending = new Map(pendingModel.map((x) => [x.prediction.matchKey, x]));
+    for (const item of pendingMarket) {
+      mergedPending.set(item.prediction.matchKey, item);
+    }
 
     return {
       insertedUpcoming: resUpsert.inserted,
       settledLive,
-      upcomingPredictions: pendingHist.items
-        .slice()
+      upcomingPredictions: Array.from(mergedPending.values())
         .sort(
           (a, b) =>
             Date.parse(a.prediction.matchDateIso) - Date.parse(b.prediction.matchDateIso)
@@ -428,11 +514,21 @@ export class EplOracleSystem {
     const activeModel = this.storage.getActiveModelConfig();
     const activeVer = activeModel?.modelVersion || null;
 
-    const upcoming = this.history.queryHistory({
+    const upcomingModel = this.history.queryHistory({
       modelVersion: activeVer,
       status: 'PENDING',
       limit: 20,
     }).items;
+    const upcomingMarket = this.history.queryHistory({
+      modelVersion: MARKET_MODEL_VERSION,
+      status: 'PENDING',
+      limit: 20,
+    }).items;
+    const mergedUpcoming = new Map(upcomingModel.map((x) => [x.prediction.matchKey, x]));
+    for (const item of upcomingMarket) {
+      mergedUpcoming.set(item.prediction.matchKey, item);
+    }
+    const upcoming = Array.from(mergedUpcoming.values());
     upcoming.sort(
       (a, b) =>
         Date.parse(a.prediction.matchDateIso) - Date.parse(b.prediction.matchDateIso)

@@ -16,14 +16,44 @@ const num = (v: string | undefined): number => {
   return Number.isFinite(n) && n > 1 ? n : 0;
 };
 
+function splitCsvLine(line: string): string[] {
+  const cols: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      cols.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cols.push(cur);
+  return cols;
+}
+
 /** يقرأ CSV الأسعار. يتجاهل أعمدة الإغلاق (التي فيها C) عمداً. */
 export function parseMarketCsv(text: string): MarketQuote[] {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return [];
-  const head = lines[0].split(',').map((h) => h.trim());
+  const head = splitCsvLine(lines[0]).map((h) => h.trim());
   const out: MarketQuote[] = [];
   for (const line of lines.slice(1)) {
-    const v = line.split(',');
+    const v = splitCsvLine(line);
     const r: Record<string, string> = {};
     head.forEach((h, i) => (r[h] = (v[i] ?? '').trim()));
     if (!r.HomeTeam || !r.AwayTeam || (r.Div && r.Div !== 'E0')) continue;
@@ -101,8 +131,7 @@ const ALIASES: Record<string, string> = {
 /** مفتاح موحّد لاسم النادي بين FPL و football-data. */
 export function teamKey(name: string): string {
   const k = name.toLowerCase().replace(/[^a-z]/g, '');
-  const a = ALIASES[k] ?? k;
-  return a === 'nottinghamforest' ? 'nottmforest' : a;
+  return ALIASES[k] ?? k;
 }
 
 /** أهداف السوق المتوقعة لمباريات جولة واحدة فقط: مفتاحها `${teamH}:${teamA}`. */

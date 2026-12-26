@@ -11,9 +11,12 @@ val keystoreProps = Properties().apply {
     }
 }
 
-val releaseVersionCode = (System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: 1)
-val releaseVersionName = (System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.0.0")
+val releaseVersionCode = (System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: 2)
+val releaseVersionName = (System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.0.2")
 val defaultApiBaseUrl = (System.getenv("FPL_API_BASE_URL") ?: "").trim().replace("\"", "\\\"")
+val fplAppVariant = (System.getenv("FPL_APP_VARIANT") ?: "public").trim().lowercase()
+val isDevVariant = fplAppVariant == "dev"
+val resolvedAppName = if (isDevVariant) "FPL edge dev" else "FPL edge"
 
 android {
     namespace = "com.fpledge.app"
@@ -21,11 +24,16 @@ android {
 
     defaultConfig {
         applicationId = "com.fpledge.app"
+        if (isDevVariant) {
+            applicationIdSuffix = ".dev"
+        }
         minSdk = 24
         targetSdk = 35
         versionCode = releaseVersionCode
-        versionName = releaseVersionName
+        versionName = if (isDevVariant) "$releaseVersionName-dev" else releaseVersionName
+        resValue("string", "app_name", resolvedAppName)
         buildConfigField("String", "DEFAULT_API_BASE_URL", "\"$defaultApiBaseUrl\"")
+        buildConfigField("String", "APP_VARIANT", "\"$fplAppVariant\"")
     }
 
     signingConfigs {

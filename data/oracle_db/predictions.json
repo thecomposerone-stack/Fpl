@@ -318881,5 +318881,1273 @@
       "HIGH_CONVICTION_PICK"
     ],
     "immutableLocked": true
+  },
+  {
+    "predictionId": "cbbcfb7dd4ef0b61ba566822",
+    "matchKey": "2026/27__2026-12-29__TOT__BHA",
+    "season": "2026/27",
+    "gw": 18,
+    "matchDateIso": "2026-12-29T19:30:00",
+    "asOfIso": "2026-12-28T19:30:00.000Z",
+    "homeTeamId": "TOT",
+    "awayTeamId": "BHA",
+    "homeTeamName": "Tottenham",
+    "awayTeamName": "Brighton",
+    "modelVersion": "v2.0.0-oracle-kalman-dc",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:41:45.441Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.134787,
+    "probs1X2": {
+      "h": 0.24586,
+      "d": 0.29103,
+      "a": 0.46311
+    },
+    "predictedOutcome": "A",
+    "confidence": 50.1,
+    "selectionDecision": "NO_BET",
+    "predictiveUncertainty": 0.024,
+    "modelAgreement": 0.7351,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.13479
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 1,
+        "prob": 0.12092
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 0,
+        "prob": 0.10759
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 2,
+        "prob": 0.09251
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.08663
+      }
+    ],
+    "reasonCodes": [
+      "LOW_COMPOSITE_CONFIDENCE",
+      "LOW_TOP_PROBABILITY",
+      "NARROW_OUTCOME_MARGIN"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "d7c2873f0040babf8f116443",
+    "matchKey": "2026/27__2026-12-29__HUL__LEE",
+    "season": "2026/27",
+    "gw": 18,
+    "matchDateIso": "2026-12-29T19:30:00",
+    "asOfIso": "2026-12-28T19:30:00.000Z",
+    "homeTeamId": "HUL",
+    "awayTeamId": "LEE",
+    "homeTeamName": "Hull",
+    "awayTeamName": "Leeds",
+    "modelVersion": "v2.0.0-oracle-kalman-dc",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:41:45.441Z",
+    "predictedScore": {
+      "homeGoals": 0,
+      "awayGoals": 0
+    },
+    "exactScoreProb": 0.159667,
+    "probs1X2": {
+      "h": 0.40127,
+      "d": 0.33413,
+      "a": 0.26459
+    },
+    "predictedOutcome": "H",
+    "confidence": 39.9,
+    "selectionDecision": "NO_BET",
+    "predictiveUncertainty": 0.024,
+    "modelAgreement": 0.9123,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 0,
+        "awayGoals": 0,
+        "prob": 0.15967
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 0,
+        "prob": 0.14659
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.14132
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 1,
+        "prob": 0.10957
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 0,
+        "prob": 0.08662
+      }
+    ],
+    "reasonCodes": [
+      "LOW_COMPOSITE_CONFIDENCE",
+      "LOW_TOP_PROBABILITY",
+      "NARROW_OUTCOME_MARGIN"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "8216e0d5e19dcfa7748d95cc",
+    "matchKey": "2026/27__2026-12-29__EVE__MCI",
+    "season": "2026/27",
+    "gw": 18,
+    "matchDateIso": "2026-12-29T20:15:00",
+    "asOfIso": "2026-12-28T20:15:00.000Z",
+    "homeTeamId": "EVE",
+    "awayTeamId": "MCI",
+    "homeTeamName": "Everton",
+    "awayTeamName": "Man City",
+    "modelVersion": "v2.0.0-oracle-kalman-dc",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:41:45.441Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.123662,
+    "probs1X2": {
+      "h": 0.23748,
+      "d": 0.26289,
+      "a": 0.49963
+    },
+    "predictedOutcome": "A",
+    "confidence": 57.8,
+    "selectionDecision": "PICK",
+    "predictiveUncertainty": 0.024,
+    "modelAgreement": 0.7635,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.12366
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 1,
+        "prob": 0.09805
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.09308
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 2,
+        "prob": 0.08882
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 0,
+        "prob": 0.07773
+      }
+    ],
+    "reasonCodes": [
+      "HIGH_CONVICTION_PICK"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "8cbf9fc9aaf0ed6a4c6f204a",
+    "matchKey": "2026/27__2026-12-30__FUL__ARS",
+    "season": "2026/27",
+    "gw": 18,
+    "matchDateIso": "2026-12-30T19:30:00",
+    "asOfIso": "2026-12-29T19:30:00.000Z",
+    "homeTeamId": "FUL",
+    "awayTeamId": "ARS",
+    "homeTeamName": "Fulham",
+    "awayTeamName": "Arsenal",
+    "modelVersion": "v2.0.0-oracle-kalman-dc",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:41:45.441Z",
+    "predictedScore": {
+      "homeGoals": 0,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.146487,
+    "probs1X2": {
+      "h": 0.16825,
+      "d": 0.27515,
+      "a": 0.5566
+    },
+    "predictedOutcome": "A",
+    "confidence": 65.7,
+    "selectionDecision": "PICK",
+    "predictiveUncertainty": 0.024,
+    "modelAgreement": 0.7283,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 0,
+        "awayGoals": 1,
+        "prob": 0.14649
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.1237
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 2,
+        "prob": 0.12057
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 0,
+        "prob": 0.11443
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.08731
+      }
+    ],
+    "reasonCodes": [
+      "HIGH_CONVICTION_PICK"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "bb57e7efe50fa9d72e87e927",
+    "matchKey": "2026/27__2026-12-30__MUN__SUN",
+    "season": "2026/27",
+    "gw": 18,
+    "matchDateIso": "2026-12-30T19:30:00",
+    "asOfIso": "2026-12-29T19:30:00.000Z",
+    "homeTeamId": "MUN",
+    "awayTeamId": "SUN",
+    "homeTeamName": "Man United",
+    "awayTeamName": "Sunderland",
+    "modelVersion": "v2.0.0-oracle-kalman-dc",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:41:45.441Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.127576,
+    "probs1X2": {
+      "h": 0.46802,
+      "d": 0.27109,
+      "a": 0.26089
+    },
+    "predictedOutcome": "H",
+    "confidence": 54,
+    "selectionDecision": "NO_BET",
+    "predictiveUncertainty": 0.024,
+    "modelAgreement": 0.9059,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.12758
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 0,
+        "prob": 0.09748
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 1,
+        "prob": 0.09083
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 0,
+        "prob": 0.08382
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 0,
+        "prob": 0.08175
+      }
+    ],
+    "reasonCodes": [
+      "LOW_COMPOSITE_CONFIDENCE",
+      "LOW_TOP_PROBABILITY",
+      "NARROW_OUTCOME_MARGIN"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "294cdf14382449b412f20a31",
+    "matchKey": "2026/27__2026-12-30__NEW__NFO",
+    "season": "2026/27",
+    "gw": 18,
+    "matchDateIso": "2026-12-30T19:30:00",
+    "asOfIso": "2026-12-29T19:30:00.000Z",
+    "homeTeamId": "NEW",
+    "awayTeamId": "NFO",
+    "homeTeamName": "Newcastle",
+    "awayTeamName": "Nottingham Forest",
+    "modelVersion": "v2.0.0-oracle-kalman-dc",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:41:45.441Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.129401,
+    "probs1X2": {
+      "h": 0.46062,
+      "d": 0.27496,
+      "a": 0.26443
+    },
+    "predictedOutcome": "H",
+    "confidence": 51.6,
+    "selectionDecision": "NO_BET",
+    "predictiveUncertainty": 0.024,
+    "modelAgreement": 0.8172,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.1294
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 0,
+        "prob": 0.09986
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 1,
+        "prob": 0.08994
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 0,
+        "prob": 0.08535
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 0,
+        "prob": 0.08375
+      }
+    ],
+    "reasonCodes": [
+      "LOW_COMPOSITE_CONFIDENCE",
+      "LOW_TOP_PROBABILITY",
+      "NARROW_OUTCOME_MARGIN"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "6de2debab170ff09a2aa4a08",
+    "matchKey": "2026/27__2026-12-30__COV__BRE",
+    "season": "2026/27",
+    "gw": 18,
+    "matchDateIso": "2026-12-30T19:30:00",
+    "asOfIso": "2026-12-29T19:30:00.000Z",
+    "homeTeamId": "COV",
+    "awayTeamId": "BRE",
+    "homeTeamName": "Coventry",
+    "awayTeamName": "Brentford",
+    "modelVersion": "v2.0.0-oracle-kalman-dc",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:41:45.441Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 2
+    },
+    "exactScoreProb": 0.09346,
+    "probs1X2": {
+      "h": 0.14742,
+      "d": 0.19543,
+      "a": 0.65716
+    },
+    "predictedOutcome": "A",
+    "confidence": 83.5,
+    "selectionDecision": "PICK",
+    "predictiveUncertainty": 0.024,
+    "modelAgreement": 0.547,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.09346
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 2,
+        "prob": 0.09164
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.08808
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 3,
+        "prob": 0.07372
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 3,
+        "prob": 0.07228
+      }
+    ],
+    "reasonCodes": [
+      "HIGH_CONVICTION_PICK"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "3d16fed62ee35410ea569fb0",
+    "matchKey": "2026/27__2026-12-30__CRY__BOU",
+    "season": "2026/27",
+    "gw": 18,
+    "matchDateIso": "2026-12-30T19:30:00",
+    "asOfIso": "2026-12-29T19:30:00.000Z",
+    "homeTeamId": "CRY",
+    "awayTeamId": "BOU",
+    "homeTeamName": "Crystal Palace",
+    "awayTeamName": "Bournemouth",
+    "modelVersion": "v2.0.0-oracle-kalman-dc",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:41:45.441Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.113434,
+    "probs1X2": {
+      "h": 0.29874,
+      "d": 0.25016,
+      "a": 0.4511
+    },
+    "predictedOutcome": "A",
+    "confidence": 47.4,
+    "selectionDecision": "NO_BET",
+    "predictiveUncertainty": 0.024,
+    "modelAgreement": 0.7011,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.11343
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.08933
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 1,
+        "prob": 0.07136
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 1,
+        "prob": 0.0683
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 2,
+        "prob": 0.06667
+      }
+    ],
+    "reasonCodes": [
+      "LOW_COMPOSITE_CONFIDENCE",
+      "LOW_TOP_PROBABILITY",
+      "NARROW_OUTCOME_MARGIN"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "f923746aac050d91e330c49b",
+    "matchKey": "2026/27__2026-12-30__IPS__CHE",
+    "season": "2026/27",
+    "gw": 18,
+    "matchDateIso": "2026-12-30T20:15:00",
+    "asOfIso": "2026-12-29T20:15:00.000Z",
+    "homeTeamId": "IPS",
+    "awayTeamId": "CHE",
+    "homeTeamName": "Ipswich",
+    "awayTeamName": "Chelsea",
+    "modelVersion": "v2.0.0-oracle-kalman-dc",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:41:45.441Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 2
+    },
+    "exactScoreProb": 0.088205,
+    "probs1X2": {
+      "h": 0.20443,
+      "d": 0.20121,
+      "a": 0.59436
+    },
+    "predictedOutcome": "A",
+    "confidence": 75.4,
+    "selectionDecision": "PICK",
+    "predictiveUncertainty": 0.024,
+    "modelAgreement": 0.6932,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.0882
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.08197
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 3,
+        "prob": 0.07055
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 2,
+        "prob": 0.06645
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 2,
+        "prob": 0.05991
+      }
+    ],
+    "reasonCodes": [
+      "HIGH_CONVICTION_PICK"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "41cc5202686b9ea16bcc7aeb",
+    "matchKey": "2026/27__2026-12-30__AVL__LIV",
+    "season": "2026/27",
+    "gw": 18,
+    "matchDateIso": "2026-12-30T20:15:00",
+    "asOfIso": "2026-12-29T20:15:00.000Z",
+    "homeTeamId": "AVL",
+    "awayTeamId": "LIV",
+    "homeTeamName": "Aston Villa",
+    "awayTeamName": "Liverpool",
+    "modelVersion": "v2.0.0-oracle-kalman-dc",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:41:45.441Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.119046,
+    "probs1X2": {
+      "h": 0.38151,
+      "d": 0.25957,
+      "a": 0.35892
+    },
+    "predictedOutcome": "H",
+    "confidence": 33.7,
+    "selectionDecision": "NO_BET",
+    "predictiveUncertainty": 0.024,
+    "modelAgreement": 0.7671,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.11905
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 1,
+        "prob": 0.08295
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.08021
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 0,
+        "prob": 0.06627
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 1,
+        "prob": 0.06375
+      }
+    ],
+    "reasonCodes": [
+      "LOW_COMPOSITE_CONFIDENCE",
+      "LOW_TOP_PROBABILITY",
+      "NARROW_OUTCOME_MARGIN"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "c8d7ba5f584c366647e88075",
+    "matchKey": "2026/27__2026-12-26__AVL__LEE",
+    "season": "2026/27",
+    "gw": 17,
+    "matchDateIso": "2026-12-26T12:30:00",
+    "asOfIso": "2026-12-25T12:30:00.000Z",
+    "homeTeamId": "AVL",
+    "awayTeamId": "LEE",
+    "homeTeamName": "Aston Villa",
+    "awayTeamName": "Leeds",
+    "modelVersion": "v2.1.0-oracle-market-hybrid",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:42:56.669Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.127032,
+    "probs1X2": {
+      "h": 0.43045,
+      "d": 0.27262,
+      "a": 0.29693
+    },
+    "predictedOutcome": "H",
+    "confidence": 46.3,
+    "selectionDecision": "NO_BET",
+    "predictiveUncertainty": 0.04,
+    "modelAgreement": 0.8863,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.12703
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 0,
+        "prob": 0.09228
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 1,
+        "prob": 0.08607
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 0,
+        "prob": 0.08215
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 0,
+        "prob": 0.07516
+      }
+    ],
+    "reasonCodes": [
+      "LOW_COMPOSITE_CONFIDENCE",
+      "LOW_TOP_PROBABILITY",
+      "NARROW_OUTCOME_MARGIN",
+      "MARKET_ODDS"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "feb69dfd3f324a39516aaf2c",
+    "matchKey": "2026/27__2026-12-26__IPS__BRE",
+    "season": "2026/27",
+    "gw": 17,
+    "matchDateIso": "2026-12-26T15:00:00",
+    "asOfIso": "2026-12-25T15:00:00.000Z",
+    "homeTeamId": "IPS",
+    "awayTeamId": "BRE",
+    "homeTeamName": "Ipswich",
+    "awayTeamName": "Brentford",
+    "modelVersion": "v2.1.0-oracle-market-hybrid",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:42:56.669Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.110503,
+    "probs1X2": {
+      "h": 0.21439,
+      "d": 0.23929,
+      "a": 0.54632
+    },
+    "predictedOutcome": "A",
+    "confidence": 64.8,
+    "selectionDecision": "PICK",
+    "predictiveUncertainty": 0.04,
+    "modelAgreement": 0.6056,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.1105
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.09344
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 2,
+        "prob": 0.08868
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 1,
+        "prob": 0.088
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 0,
+        "prob": 0.06333
+      }
+    ],
+    "reasonCodes": [
+      "HIGH_CONVICTION_PICK",
+      "MARKET_ODDS"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "e9bccc656e4b591a7f813f63",
+    "matchKey": "2026/27__2026-12-26__EVE__SUN",
+    "season": "2026/27",
+    "gw": 17,
+    "matchDateIso": "2026-12-26T15:00:00",
+    "asOfIso": "2026-12-25T15:00:00.000Z",
+    "homeTeamId": "EVE",
+    "awayTeamId": "SUN",
+    "homeTeamName": "Everton",
+    "awayTeamName": "Sunderland",
+    "modelVersion": "v2.1.0-oracle-market-hybrid",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:42:56.669Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.128493,
+    "probs1X2": {
+      "h": 0.49889,
+      "d": 0.28105,
+      "a": 0.22006
+    },
+    "predictedOutcome": "H",
+    "confidence": 58.3,
+    "selectionDecision": "PICK",
+    "predictiveUncertainty": 0.04,
+    "modelAgreement": 0.9134,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.12849
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 0,
+        "prob": 0.12627
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 0,
+        "prob": 0.10635
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 0,
+        "prob": 0.10022
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 1,
+        "prob": 0.08706
+      }
+    ],
+    "reasonCodes": [
+      "HIGH_CONVICTION_PICK",
+      "MARKET_ODDS"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "042727eb19a7314bc9287bd3",
+    "matchKey": "2026/27__2026-12-26__TOT__BOU",
+    "season": "2026/27",
+    "gw": 17,
+    "matchDateIso": "2026-12-26T15:00:00",
+    "asOfIso": "2026-12-25T15:00:00.000Z",
+    "homeTeamId": "TOT",
+    "awayTeamId": "BOU",
+    "homeTeamName": "Tottenham",
+    "awayTeamName": "Bournemouth",
+    "modelVersion": "v2.1.0-oracle-market-hybrid",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:42:56.669Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.122668,
+    "probs1X2": {
+      "h": 0.42188,
+      "d": 0.26479,
+      "a": 0.31333
+    },
+    "predictedOutcome": "H",
+    "confidence": 44.7,
+    "selectionDecision": "NO_BET",
+    "predictiveUncertainty": 0.04,
+    "modelAgreement": 0.9489,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.12267
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 1,
+        "prob": 0.08572
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 0,
+        "prob": 0.08185
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.07258
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 0,
+        "prob": 0.07224
+      }
+    ],
+    "reasonCodes": [
+      "LOW_COMPOSITE_CONFIDENCE",
+      "LOW_TOP_PROBABILITY",
+      "NARROW_OUTCOME_MARGIN",
+      "MARKET_ODDS"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "32ba1eeb6b76e1c0044695d9",
+    "matchKey": "2026/27__2026-12-26__FUL__BHA",
+    "season": "2026/27",
+    "gw": 17,
+    "matchDateIso": "2026-12-26T15:00:00",
+    "asOfIso": "2026-12-25T15:00:00.000Z",
+    "homeTeamId": "FUL",
+    "awayTeamId": "BHA",
+    "homeTeamName": "Fulham",
+    "awayTeamName": "Brighton",
+    "modelVersion": "v2.1.0-oracle-market-hybrid",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:42:56.669Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.122205,
+    "probs1X2": {
+      "h": 0.2485,
+      "d": 0.26229,
+      "a": 0.48921
+    },
+    "predictedOutcome": "A",
+    "confidence": 55.5,
+    "selectionDecision": "NO_BET",
+    "predictiveUncertainty": 0.04,
+    "modelAgreement": 0.6997,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.1222
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 1,
+        "prob": 0.09731
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.09057
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 2,
+        "prob": 0.08595
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 0,
+        "prob": 0.07857
+      }
+    ],
+    "reasonCodes": [
+      "LOW_COMPOSITE_CONFIDENCE",
+      "MARKET_ODDS"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "874799a842ae3ab23e5dc314",
+    "matchKey": "2026/27__2026-12-26__HUL__LIV",
+    "season": "2026/27",
+    "gw": 17,
+    "matchDateIso": "2026-12-26T17:30:00",
+    "asOfIso": "2026-12-25T17:30:00.000Z",
+    "homeTeamId": "HUL",
+    "awayTeamId": "LIV",
+    "homeTeamName": "Hull",
+    "awayTeamName": "Liverpool",
+    "modelVersion": "v2.1.0-oracle-market-hybrid",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:42:56.669Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.101201,
+    "probs1X2": {
+      "h": 0.18026,
+      "d": 0.22053,
+      "a": 0.59921
+    },
+    "predictedOutcome": "A",
+    "confidence": 77.6,
+    "selectionDecision": "PICK",
+    "predictiveUncertainty": 0.04,
+    "modelAgreement": 0.9096,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.1012
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.0939
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 2,
+        "prob": 0.09318
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 1,
+        "prob": 0.08463
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 3,
+        "prob": 0.06538
+      }
+    ],
+    "reasonCodes": [
+      "HIGH_CONVICTION_PICK",
+      "MARKET_ODDS"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "aa4676930e8d6cc1651d3801",
+    "matchKey": "2026/27__2026-12-26__NEW__MCI",
+    "season": "2026/27",
+    "gw": 17,
+    "matchDateIso": "2026-12-26T20:00:00",
+    "asOfIso": "2026-12-25T20:00:00.000Z",
+    "homeTeamId": "NEW",
+    "awayTeamId": "MCI",
+    "homeTeamName": "Newcastle",
+    "awayTeamName": "Man City",
+    "modelVersion": "v2.1.0-oracle-market-hybrid",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:42:56.669Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.107114,
+    "probs1X2": {
+      "h": 0.25895,
+      "d": 0.23841,
+      "a": 0.50264
+    },
+    "predictedOutcome": "A",
+    "confidence": 57.4,
+    "selectionDecision": "PICK",
+    "predictiveUncertainty": 0.04,
+    "modelAgreement": 0.6551,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.10711
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.09058
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 2,
+        "prob": 0.07328
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 1,
+        "prob": 0.07147
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 1,
+        "prob": 0.06338
+      }
+    ],
+    "reasonCodes": [
+      "HIGH_CONVICTION_PICK",
+      "MARKET_ODDS"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "0e4ac22a5c037fc66ea223c2",
+    "matchKey": "2026/27__2026-12-27__COV__CHE",
+    "season": "2026/27",
+    "gw": 17,
+    "matchDateIso": "2026-12-27T14:00:00",
+    "asOfIso": "2026-12-26T14:00:00.000Z",
+    "homeTeamId": "COV",
+    "awayTeamId": "CHE",
+    "homeTeamName": "Coventry",
+    "awayTeamName": "Chelsea",
+    "modelVersion": "v2.1.0-oracle-market-hybrid",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:42:56.669Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.102732,
+    "probs1X2": {
+      "h": 0.20681,
+      "d": 0.22639,
+      "a": 0.5668
+    },
+    "predictedOutcome": "A",
+    "confidence": 69.2,
+    "selectionDecision": "PICK",
+    "predictiveUncertainty": 0.04,
+    "modelAgreement": 0.6371,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.10273
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.09322
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 2,
+        "prob": 0.08478
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 1,
+        "prob": 0.07806
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 3,
+        "prob": 0.06348
+      }
+    ],
+    "reasonCodes": [
+      "HIGH_CONVICTION_PICK",
+      "MARKET_ODDS"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "b0667c3d50a099e2ad66dcf8",
+    "matchKey": "2026/27__2026-12-27__MUN__NFO",
+    "season": "2026/27",
+    "gw": 17,
+    "matchDateIso": "2026-12-27T16:30:00",
+    "asOfIso": "2026-12-26T16:30:00.000Z",
+    "homeTeamId": "MUN",
+    "awayTeamId": "NFO",
+    "homeTeamName": "Man United",
+    "awayTeamName": "Nottingham Forest",
+    "modelVersion": "v2.1.0-oracle-market-hybrid",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:42:56.669Z",
+    "predictedScore": {
+      "homeGoals": 1,
+      "awayGoals": 1
+    },
+    "exactScoreProb": 0.11626,
+    "probs1X2": {
+      "h": 0.4576,
+      "d": 0.25363,
+      "a": 0.28876
+    },
+    "predictedOutcome": "H",
+    "confidence": 51.6,
+    "selectionDecision": "NO_BET",
+    "predictiveUncertainty": 0.04,
+    "modelAgreement": 0.9376,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.11626
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 1,
+        "prob": 0.08861
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 0,
+        "prob": 0.07758
+      },
+      {
+        "homeGoals": 2,
+        "awayGoals": 0,
+        "prob": 0.07169
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.06879
+      }
+    ],
+    "reasonCodes": [
+      "LOW_COMPOSITE_CONFIDENCE",
+      "LOW_TOP_PROBABILITY",
+      "NARROW_OUTCOME_MARGIN",
+      "MARKET_ODDS"
+    ],
+    "immutableLocked": true
+  },
+  {
+    "predictionId": "f97298680666c295ae12b591",
+    "matchKey": "2026/27__2026-12-27__CRY__ARS",
+    "season": "2026/27",
+    "gw": 17,
+    "matchDateIso": "2026-12-27T19:00:00",
+    "asOfIso": "2026-12-26T19:00:00.000Z",
+    "homeTeamId": "CRY",
+    "awayTeamId": "ARS",
+    "homeTeamName": "Crystal Palace",
+    "awayTeamName": "Arsenal",
+    "modelVersion": "v2.1.0-oracle-market-hybrid",
+    "dataVersionHash": "261789db8f3b90f15873df6183db5fc300a50cbae2e419315f1c46fe35f9a650",
+    "predictionTimestamp": "2026-12-25T09:42:56.669Z",
+    "predictedScore": {
+      "homeGoals": 0,
+      "awayGoals": 2
+    },
+    "exactScoreProb": 0.107067,
+    "probs1X2": {
+      "h": 0.14052,
+      "d": 0.20681,
+      "a": 0.65267
+    },
+    "predictedOutcome": "A",
+    "confidence": 83.4,
+    "selectionDecision": "PICK",
+    "predictiveUncertainty": 0.04,
+    "modelAgreement": 0.5932,
+    "dataQualityScore": 0.83,
+    "topScorelines": [
+      {
+        "homeGoals": 0,
+        "awayGoals": 2,
+        "prob": 0.10707
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 1,
+        "prob": 0.09602
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 1,
+        "prob": 0.09436
+      },
+      {
+        "homeGoals": 1,
+        "awayGoals": 2,
+        "prob": 0.09301
+      },
+      {
+        "homeGoals": 0,
+        "awayGoals": 3,
+        "prob": 0.07781
+      }
+    ],
+    "reasonCodes": [
+      "HIGH_CONVICTION_PICK",
+      "MARKET_ODDS"
+    ],
+    "immutableLocked": true
   }
 ]

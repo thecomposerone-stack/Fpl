@@ -1,8 +1,15 @@
 import { initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
+  browserLocalPersistence,
+  createUserWithEmailAndPassword,
   getAuth,
   onAuthStateChanged,
+  reload,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  setPersistence,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   type User,
@@ -11,11 +18,15 @@ import {
   collection,
   deleteDoc,
   doc,
+  enableNetwork,
   getDoc,
   getDocFromServer,
   getDocs,
   getFirestore,
+  initializeFirestore,
   limit,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   query,
   serverTimestamp,
   setDoc,
@@ -26,8 +37,41 @@ import firebaseConfig from '../firebase-applet-config.json';
 import type { FormationString, HumanPredictionLock, RankMode } from './types/fpl';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+function createDb() {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+        ignoreUndefinedProperties: true,
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    try {
+      return initializeFirestore(
+        app,
+        {
+          experimentalAutoDetectLongPolling: true,
+          ignoreUndefinedProperties: true,
+        },
+        firebaseConfig.firestoreDatabaseId
+      );
+    } catch {
+      return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    }
+  }
+}
+export const db = createDb();
 export const auth = getAuth(app);
+
+// Keep signed-in sessions permanently across page reloads and browser restarts
+setPersistence(auth, browserLocalPersistence).catch(() => {
+  // Ignore if browser blocks persistent storage (e.g., strict private mode)
+});
 
 export const OperationType = {
   CREATE: 'create',
@@ -94,18 +138,37 @@ export async function testFirestoreConnection(): Promise<{
 }> {
   if (connectionTested) return { ok: true, offline: false };
   connectionTested = true;
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-    return { ok: true, offline: false };
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    if (msg.toLowerCase().includes('the client is offline')) {
-      console.error('Please check your Firebase configuration (client is offline).');
-      return { ok: false, offline: true };
-    }
-    // Permission denied on /test/connection is expected under strict default-deny rules
-    return { ok: true, offline: false };
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { ok: false, offline: true };
   }
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await getDocFromServer(doc(db, 'test', 'connection'));
+      return { ok: true, offline: false };
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code || '';
+      const msg = error instanceof Error ? error.message : String(error);
+      // Permission denied on /test/connection confirms Firestore is reachable under default-deny rules
+      if (code === 'permission-denied' || /missing or insufficient permissions/i.test(msg)) {
+        return { ok: true, offline: false };
+      }
+      const isTransient =
+        code === 'unavailable' ||
+        /the client is offline|could not reach cloud firestore backend/i.test(msg);
+      if (isTransient && attempt === 0) {
+        await enableNetwork(db).catch(() => undefined);
+        await new Promise((r) => setTimeout(r, 1500));
+        continue;
+      }
+      if (isTransient) {
+        return { ok: false, offline: true };
+      }
+      return { ok: true, offline: false };
+    }
+  }
+  return { ok: false, offline: true };
 }
 
 export async function signInWithGoogleAccount(forceSelectAccount = true): Promise<User> {
@@ -115,6 +178,34 @@ export async function signInWithGoogleAccount(forceSelectAccount = true): Promis
   }
   const result = await signInWithPopup(auth, provider);
   return result.user;
+}
+
+export async function signInWithEmailAccount(email: string, password: string): Promise<User> {
+  await setPersistence(auth, browserLocalPersistence).catch(() => undefined);
+  const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+  return cred.user;
+}
+
+export async function registerWithEmailAccount(email: string, password: string): Promise<User> {
+  await setPersistence(auth, browserLocalPersistence).catch(() => undefined);
+  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  await sendEmailVerification(cred.user).catch(() => undefined);
+  return cred.user;
+}
+
+export async function resetEmailPassword(email: string): Promise<void> {
+  await sendPasswordResetEmail(auth, email.trim());
+}
+
+export async function resendVerificationEmail(): Promise<void> {
+  if (!auth.currentUser) throw new Error('NO_USER');
+  await sendEmailVerification(auth.currentUser);
+}
+
+export async function reloadCurrentUser(): Promise<User | null> {
+  if (!auth.currentUser) return null;
+  await reload(auth.currentUser);
+  return auth.currentUser;
 }
 
 export async function signOutAccount(): Promise<void> {
@@ -299,7 +390,8 @@ export async function loadCloudFplAccounts(userId: string): Promise<FplAccountSt
 
 export async function saveCloudFplAccount(
   user: User,
-  account: FplAccountState
+  account: FplAccountState,
+  options?: { knownNew?: boolean }
 ): Promise<void> {
   const safeAccountId = sanitizeAccountId(account.id);
   const docPath = `users/${user.uid}/accounts/${safeAccountId}`;
@@ -319,10 +411,19 @@ export async function saveCloudFplAccount(
       ? account.rankMode
       : 'balanced';
 
-  let opType: OperationTypeValue = existingSnapCheck(account.createdAt);
+  let opType: OperationTypeValue = options?.knownNew ? OperationType.CREATE : OperationType.GET;
   try {
-    const existingSnap = await getDoc(docRef);
-    opType = existingSnap.exists() ? OperationType.UPDATE : OperationType.CREATE;
+    let createdAtValue: unknown = serverTimestamp();
+    if (!options?.knownNew) {
+      const existingSnap = await getDoc(docRef);
+      if (existingSnap.exists()) {
+        opType = OperationType.UPDATE;
+        createdAtValue = existingSnap.data().createdAt;
+      } else {
+        opType = OperationType.CREATE;
+      }
+    }
+
     const payload = {
       id: safeAccountId,
       ownerId: user.uid,
@@ -339,7 +440,7 @@ export async function saveCloudFplAccount(
       benchIds,
       watchlist: coerceIntArray(account.watchlist, undefined, 60),
       compareIds: coerceIntArray(account.compareIds, undefined, 4),
-      createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
+      createdAt: createdAtValue,
       updatedAt: serverTimestamp(),
     };
 
@@ -347,10 +448,6 @@ export async function saveCloudFplAccount(
   } catch (err) {
     handleFirestoreError(err, opType, docPath);
   }
-}
-
-function existingSnapCheck(createdAt: unknown): OperationTypeValue {
-  return createdAt ? OperationType.UPDATE : OperationType.CREATE;
 }
 
 export async function deleteCloudFplAccount(
@@ -429,7 +526,7 @@ export async function saveCloudHumanPick(
     return;
   }
 
-  let opType: OperationTypeValue = OperationType.CREATE;
+  let opType: OperationTypeValue = OperationType.GET;
   try {
     const existingSnap = await getDoc(docRef);
     opType = existingSnap.exists() ? OperationType.UPDATE : OperationType.CREATE;

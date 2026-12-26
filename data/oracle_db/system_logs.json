@@ -117,5 +117,96 @@
     "module": "ModelRegistry",
     "event": "MODEL_ROLLBACK",
     "detail": "switched active model from v1.0.0-dc-baseline to v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-25T09:41:44.713Z",
+    "level": "INFO",
+    "module": "StorageEngine",
+    "event": "MATCH_SETTLED",
+    "detail": "match=2026/27__2026-12-19__BRE__NEW score=1-4 count=1"
+  },
+  {
+    "timestamp": "2026-12-25T09:41:44.787Z",
+    "level": "INFO",
+    "module": "StorageEngine",
+    "event": "MATCH_SETTLED",
+    "detail": "match=2026/27__2026-12-19__LEE__FUL score=3-0 count=1"
+  },
+  {
+    "timestamp": "2026-12-25T09:41:44.860Z",
+    "level": "INFO",
+    "module": "StorageEngine",
+    "event": "MATCH_SETTLED",
+    "detail": "match=2026/27__2026-12-19__MCI__HUL score=2-1 count=1"
+  },
+  {
+    "timestamp": "2026-12-25T09:41:44.932Z",
+    "level": "INFO",
+    "module": "StorageEngine",
+    "event": "MATCH_SETTLED",
+    "detail": "match=2026/27__2026-12-19__BOU__COV score=1-1 count=1"
+  },
+  {
+    "timestamp": "2026-12-25T09:41:45.010Z",
+    "level": "INFO",
+    "module": "StorageEngine",
+    "event": "MATCH_SETTLED",
+    "detail": "match=2026/27__2026-12-19__LIV__TOT score=2-1 count=1"
+  },
+  {
+    "timestamp": "2026-12-25T09:41:45.087Z",
+    "level": "INFO",
+    "module": "StorageEngine",
+    "event": "MATCH_SETTLED",
+    "detail": "match=2026/27__2026-12-20__NFO__EVE score=2-1 count=1"
+  },
+  {
+    "timestamp": "2026-12-25T09:41:45.166Z",
+    "level": "INFO",
+    "module": "StorageEngine",
+    "event": "MATCH_SETTLED",
+    "detail": "match=2026/27__2026-12-20__BHA__IPS score=4-0 count=1"
+  },
+  {
+    "timestamp": "2026-12-25T09:41:45.247Z",
+    "level": "INFO",
+    "module": "StorageEngine",
+    "event": "MATCH_SETTLED",
+    "detail": "match=2026/27__2026-12-20__SUN__CRY score=2-2 count=1"
+  },
+  {
+    "timestamp": "2026-12-25T09:41:45.328Z",
+    "level": "INFO",
+    "module": "StorageEngine",
+    "event": "MATCH_SETTLED",
+    "detail": "match=2026/27__2026-12-20__ARS__MUN score=3-2 count=1"
+  },
+  {
+    "timestamp": "2026-12-25T09:41:45.407Z",
+    "level": "INFO",
+    "module": "StorageEngine",
+    "event": "MATCH_SETTLED",
+    "detail": "match=2026/27__2026-12-21__CHE__AVL score=0-2 count=1"
+  },
+  {
+    "timestamp": "2026-12-25T09:42:56.669Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v2.1.0-oracle-market-hybrid active=v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-25T09:59:01.342Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v2.1.0-oracle-market-hybrid active=v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-25T10:04:45.287Z",
+    "level": "INFO",
+    "module": "ModelRegistry",
+    "event": "MODEL_REGISTERED",
+    "detail": "version=v2.1.0-oracle-market-hybrid active=v2.0.0-oracle-kalman-dc"
   }
 ]

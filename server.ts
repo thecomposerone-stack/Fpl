@@ -44,6 +44,23 @@ import {
   fitStackingWeights,
   type ProbabilityCalibrators,
 } from './server/predictionEngine.ts';
+import {
+  getLockedSnapshotsForEntry,
+  saveLockedSquadSnapshot,
+  summarizeSquadHistory,
+  type SquadGwPredictionRecord,
+  type SquadPlayerSnapshot,
+} from './server/squadHistory.ts';
+import {
+  buildCompanionBookmarklet,
+  consumeCompanionSession,
+  createCompanionSession,
+  getCompanionSession,
+  sanitizeCompanionBundle,
+  type CompanionLineupPick,
+  type CompanionMode,
+} from './server/fplCompanion.ts';
+
 import { parseMarketCsv, type MarketQuote } from './server/marketOdds.ts';
 import { EplOracleSystem } from './match-oracle/oraclePipeline.ts';
 import type { PredictionEvalStatus } from './match-oracle/contracts.ts';
@@ -259,20 +276,43 @@ async function fetchCoreText(relPath: string, timeoutMs = 8000): Promise<string>
   }
 }
 
-/** أسعار المباريات القادمة (اختيارية: عند الفشل يعمل النموذج بدونها). */
-let marketCache: { at: number; quotes: MarketQuote[] } = { at: 0, quotes: [] };
+/** أسعار المباريات القادمة (اختيارية: عند الفشل يعمل النموذج بدونها مع مهلة إعادة محاولة). */
+const MARKET_SUCCESS_TTL_MS = 3 * 3600 * 1000;
+const MARKET_FAILURE_BACKOFF_MS = 5 * 60 * 1000;
+let marketCache: { at: number; retryAt: number; quotes: MarketQuote[] } = {
+  at: 0,
+  retryAt: 0,
+  quotes: [],
+};
+let marketInFlight: Promise<MarketQuote[]> | null = null;
 async function fetchMarketQuotes(): Promise<MarketQuote[]> {
-  if (Date.now() - marketCache.at < 3 * 3600 * 1000) return marketCache.quotes;
-  try {
-    const res = await fetch('https://www.football-data.co.uk/fixtures.csv', {
-      signal: AbortSignal.timeout(6000),
-      headers: DEFAULT_HEADERS,
-    });
-    if (res.ok) marketCache = { at: Date.now(), quotes: parseMarketCsv(await res.text()) };
-  } catch {
-    // لا شيء: الأسعار اختيارية
-  }
-  return marketCache.quotes;
+  const now = Date.now();
+  if (now < marketCache.retryAt) return marketCache.quotes;
+  if (marketInFlight) return marketInFlight;
+  marketInFlight = (async () => {
+    try {
+      const res = await fetch('https://football-data.co.uk/fixtures.csv', {
+        signal: AbortSignal.timeout(6000),
+        headers: DEFAULT_HEADERS,
+      });
+      if (res.ok) {
+        const parsed = parseMarketCsv(await res.text());
+        marketCache = {
+          at: Date.now(),
+          retryAt: Date.now() + MARKET_SUCCESS_TTL_MS,
+          quotes: parsed.length > 0 ? parsed : marketCache.quotes,
+        };
+      } else {
+        marketCache = { ...marketCache, retryAt: Date.now() + MARKET_FAILURE_BACKOFF_MS };
+      }
+    } catch {
+      marketCache = { ...marketCache, retryAt: Date.now() + MARKET_FAILURE_BACKOFF_MS };
+    } finally {
+      marketInFlight = null;
+    }
+    return marketCache.quotes;
+  })();
+  return marketInFlight;
 }
 
 async function fetchCoreTextOptional(relPath: string): Promise<string | null> {
@@ -1081,29 +1121,33 @@ async function getBootstrap(forceRefresh = false): Promise<BootstrapCacheBundle>
 async function getShotsForGwPlayer(gw: number, playerId: number): Promise<ShotEvent[]> {
   let byPlayer = shotsByGwCache.get(gw);
   if (!byPlayer) {
-    byPlayer = new Map<number, ShotEvent[]>();
     const txt = await fetchCoreTextOptional(`By Gameweek/GW${gw}/shots.csv`);
-    if (txt) {
-      const rows = parseCsv(txt);
-      for (const r of rows) {
-        const pid = Math.round(nVal(r.player_id));
-        if (!pid) continue;
-        const arr = byPlayer.get(pid) || [];
-        arr.push({
-          gw,
-          minute: Math.round(nVal(r.minute)),
-          outcome: r.outcome || 'unknown',
-          situation: r.situation || 'open-play',
-          bodyPart: r.body_part || 'foot',
-          xg: nVal(r.xg),
-          xgot: nVal(r.xgot),
-          startX: nVal(r.start_x, 85),
-          startY: nVal(r.start_y, 50),
-        });
-        byPlayer.set(pid, arr);
-      }
+    if (!txt) {
+      // Do NOT cache transient empty failures so retries can succeed cleanly
+      return [];
     }
-    shotsByGwCache.set(gw, byPlayer);
+    byPlayer = new Map<number, ShotEvent[]>();
+    const rows = parseCsv(txt);
+    for (const r of rows) {
+      const pid = Math.round(nVal(r.player_id));
+      if (!pid) continue;
+      const arr = byPlayer.get(pid) || [];
+      arr.push({
+        gw,
+        minute: Math.round(nVal(r.minute)),
+        outcome: r.outcome || 'unknown',
+        situation: r.situation || 'open-play',
+        bodyPart: r.body_part || 'foot',
+        xg: nVal(r.xg),
+        xgot: nVal(r.xgot),
+        startX: nVal(r.start_x, 85),
+        startY: nVal(r.start_y, 50),
+      });
+      byPlayer.set(pid, arr);
+    }
+    if (byPlayer.size > 0) {
+      shotsByGwCache.set(gw, byPlayer);
+    }
   }
   return byPlayer.get(playerId) || [];
 }
@@ -1390,6 +1434,10 @@ async function createServer() {
 
   // Allow seamless connectivity from Android APK WebView, localhost, and hosted clients
   app.use((req, res, next) => {
+    if (/^\/api\/fpl\/companion\/(plan|push|ack)\//.test(req.path)) {
+      next();
+      return;
+    }
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
@@ -1852,6 +1900,700 @@ async function createServer() {
     }
   });
 
+  // Persist a locked pre-deadline squad prediction snapshot for any connected Entry ID
+  app.post('/api/fpl/entry/:id/snapshot', async (req, res) => {
+    const entryId = Number(req.params.id);
+    if (!Number.isInteger(entryId) || entryId <= 0) {
+      res.status(400).json({ error: 'INVALID_ENTRY_ID', message: 'معرّف فريق غير صالح.' });
+      return;
+    }
+    try {
+      const bundle = await getBootstrap(false);
+      const body = req.body as {
+        gw?: number;
+        formation?: string;
+        starterIds?: number[];
+        benchIds?: number[];
+        captainId?: number;
+        viceCaptainId?: number;
+      };
+      const gw = Number.isInteger(body?.gw) && body.gw! >= 1 && body.gw! <= 38
+        ? body.gw!
+        : bundle.bootstrap.nextGw;
+      const starterIds = Array.isArray(body?.starterIds)
+        ? body.starterIds.filter((x) => Number.isInteger(x) && x > 0)
+        : [];
+      const benchIds = Array.isArray(body?.benchIds)
+        ? body.benchIds.filter((x) => Number.isInteger(x) && x > 0)
+        : [];
+      if (starterIds.length !== 11 || benchIds.length !== 4) {
+        res.status(400).json({ error: 'INVALID_SQUAD', message: 'يجب إرسال 11 أساسياً و4 احتياطيين.' });
+        return;
+      }
+      const byId = new Map(bundle.bootstrap.players.map((p) => [p.id, p]));
+      const captainId = starterIds.includes(Number(body?.captainId)) ? Number(body.captainId) : starterIds[0];
+      const viceCaptainId =
+        starterIds.includes(Number(body?.viceCaptainId)) && Number(body.viceCaptainId) !== captainId
+          ? Number(body.viceCaptainId)
+          : starterIds.find((id) => id !== captainId) || starterIds[0];
+
+      const makeRow = (id: number, isStarter: boolean): SquadPlayerSnapshot | null => {
+        const p = byId.get(id);
+        if (!p) return null;
+        const isCap = id === captainId;
+        const isVice = id === viceCaptainId;
+        const multiplier = isStarter ? (isCap ? 2 : 1) : 0;
+        const xp = p.prediction ? p.prediction.calibratedXp : p.epNext;
+        return {
+          id: p.id,
+          webName: p.webName,
+          club: p.club,
+          pos: p.pos,
+          isStarter,
+          isCaptain: isCap,
+          isViceCaptain: isVice,
+          multiplier,
+          predictedXp: Math.round(xp * 100) / 100,
+          actualPoints: null,
+        };
+      };
+
+      const players = [
+        ...starterIds.map((id) => makeRow(id, true)),
+        ...benchIds.map((id) => makeRow(id, false)),
+      ].filter((x): x is SquadPlayerSnapshot => Boolean(x));
+
+      const predictedTotalXp = Math.round(
+        players.reduce((s, pl) => s + pl.predictedXp * pl.multiplier, 0) * 100
+      ) / 100;
+      const capPlayer = players.find((p) => p.isCaptain);
+
+      const saved = saveLockedSquadSnapshot({
+        entryId,
+        gw,
+        source: 'locked_pre_deadline',
+        savedAt: new Date().toISOString(),
+        formation: typeof body?.formation === 'string' ? body.formation.slice(0, 10) : '3-4-3',
+        predictedTotalXp,
+        actualTotalPoints: null,
+        diffPoints: null,
+        captainId,
+        captainName: capPlayer?.webName || '—',
+        captainPredictedXp: capPlayer ? Math.round(capPlayer.predictedXp * 2 * 100) / 100 : 0,
+        captainActualPoints: null,
+        players,
+      });
+
+      res.json({ ok: true, snapshot: saved });
+    } catch (err) {
+      res.status(500).json({
+        error: 'SNAPSHOT_SAVE_FAILED',
+        message: err instanceof Error ? err.message : 'تعذر حفظ توقع التشكيلة.',
+      });
+    }
+  });
+
+  // Model-predicted vs actual points history for EVERY completed GW of a connected team
+  app.get('/api/fpl/entry/:id/model-history', async (req, res) => {
+    const entryId = Number(req.params.id);
+    if (!Number.isInteger(entryId) || entryId <= 0) {
+      res.status(400).json({ error: 'INVALID_ENTRY_ID', message: 'معرّف فريق غير صالح.' });
+      return;
+    }
+
+    try {
+      const bundle = await getBootstrap(false);
+      const byId = new Map(bundle.bootstrap.players.map((p) => [p.id, p]));
+      const locked = getLockedSnapshotsForEntry(entryId);
+      const lockedByGw = new Map(locked.map((r) => [r.gw, r]));
+      const maxGw = Math.max(1, bundle.bootstrap.currentGw);
+      const gwList: number[] = [];
+      for (let g = 1; g <= maxGw; g++) gwList.push(g);
+
+      // Reconcile locked snapshots against actual GW scores if completed
+      const results: SquadGwPredictionRecord[] = [];
+      const histRes = await fetchOfficialFplJson<{
+        current?: Array<Record<string, unknown>>;
+      }>(`/entry/${entryId}/history/`);
+      const actualGwTotalMap = new Map<number, number>();
+      if (histRes.ok && Array.isArray(histRes.data.current)) {
+        for (const h of histRes.data.current) {
+          actualGwTotalMap.set(nVal(h.event), nVal(h.points));
+        }
+      }
+
+      // Reuse already-cached per-GW Core Insights player stats directly from bootstrap bundle
+      const gwStatsMap = bundle.dataset.gwPlayerStatsByGw;
+
+      const preGwExpectedForPlayer = (pid: number, targetGw: number): number => {
+        const p = byId.get(pid);
+        const recent: number[] = [];
+        for (let g = Math.max(1, targetGw - 5); g < targetGw; g++) {
+          const st = gwStatsMap.get(g)?.get(pid);
+          if (st) {
+            const pts = nVal(st.total_points);
+            const mins = nVal(st.minutes);
+            const xg = nVal(st.expected_goals);
+            const xa = nVal(st.expected_assists);
+            const posWeight = p?.pos === 'FWD' ? 4 : p?.pos === 'MID' ? 5 : 6;
+            const xgiPts = xg * posWeight + xa * 3;
+            const blend = mins > 0 ? pts * 0.45 + Math.max(1.5, xgiPts + (mins >= 60 ? 2 : 1)) * 0.55 : pts * 0.25;
+            recent.push(blend);
+          }
+        }
+        if (recent.length === 0) {
+          return p?.prediction ? p.prediction.calibratedXp : 2.0;
+        }
+        // Recency-weighted mean (strictly pre-GW, zero future leakage)
+        let wSum = 0;
+        let vSum = 0;
+        recent.forEach((val, idx) => {
+          const w = idx + 1;
+          wSum += w;
+          vSum += val * w;
+        });
+        return Math.round((vSum / wSum) * 100) / 100;
+      };
+
+      // Fetch real picks for recent/all GWs (bounded batches of 4)
+      const pickGwsToFetch = gwList.slice().reverse();
+      const picksByGw = new Map<
+        number,
+        Array<{ element: number; position: number; multiplier: number; is_captain: boolean; is_vice_captain: boolean }>
+      >();
+      for (let i = 0; i < pickGwsToFetch.length; i += 4) {
+        const batch = pickGwsToFetch.slice(i, i + 4);
+        const fetched = await Promise.all(
+          batch.map(async (gw) => {
+            const r = await fetchOfficialFplJson<{
+              picks?: Array<{
+                element: number;
+                position: number;
+                multiplier: number;
+                is_captain: boolean;
+                is_vice_captain: boolean;
+              }>;
+            }>(`/entry/${entryId}/event/${gw}/picks/`);
+            return { gw, picks: r.ok && Array.isArray(r.data.picks) ? r.data.picks : null };
+          })
+        );
+        for (const item of fetched) {
+          if (item.picks) picksByGw.set(item.gw, item.picks);
+        }
+      }
+
+      const seenGws = new Set<number>();
+      for (const gw of gwList) {
+        const lockedRec = lockedByGw.get(gw);
+        const statsThisGw = gwStatsMap.get(gw);
+        const actualSquadTotal = actualGwTotalMap.get(gw) ?? null;
+
+        if (lockedRec) {
+          seenGws.add(gw);
+          const reconciledPlayers = lockedRec.players.map((pl) => {
+            const st = statsThisGw?.get(pl.id);
+            const act = st ? nVal(st.total_points) : pl.actualPoints;
+            return { ...pl, actualPoints: act };
+          });
+          const cap = reconciledPlayers.find((pl) => pl.isCaptain);
+          const finalTotal =
+            actualSquadTotal ??
+            (reconciledPlayers.some((p) => p.actualPoints !== null)
+              ? reconciledPlayers.reduce((s, p) => s + (p.actualPoints || 0) * p.multiplier, 0)
+              : null);
+          results.push({
+            ...lockedRec,
+            actualTotalPoints: finalTotal,
+            diffPoints: finalTotal !== null ? Math.round((finalTotal - lockedRec.predictedTotalXp) * 100) / 100 : null,
+            captainActualPoints:
+              cap && cap.actualPoints !== null ? cap.actualPoints * (cap.multiplier || 2) : lockedRec.captainActualPoints,
+            players: reconciledPlayers,
+          });
+          continue;
+        }
+
+        const picks = picksByGw.get(gw);
+        if (!picks || picks.length === 0) continue;
+        seenGws.add(gw);
+
+        const players: SquadPlayerSnapshot[] = picks.map((pk) => {
+          const info = byId.get(pk.element);
+          const isStarter = pk.position <= 11;
+          const mult = pk.multiplier ?? (isStarter ? (pk.is_captain ? 2 : 1) : 0);
+          const predXp = preGwExpectedForPlayer(pk.element, gw);
+          const st = statsThisGw?.get(pk.element);
+          const actPts = st ? nVal(st.total_points) : null;
+          return {
+            id: pk.element,
+            webName: info?.webName || `#${pk.element}`,
+            club: info?.club || '—',
+            pos: info?.pos || 'MID',
+            isStarter,
+            isCaptain: Boolean(pk.is_captain),
+            isViceCaptain: Boolean(pk.is_vice_captain),
+            multiplier: mult,
+            predictedXp: predXp,
+            actualPoints: actPts,
+          };
+        });
+
+        const starters = players.filter((p) => p.isStarter);
+        const defC = starters.filter((p) => p.pos === 'DEF').length;
+        const midC = starters.filter((p) => p.pos === 'MID').length;
+        const fwdC = starters.filter((p) => p.pos === 'FWD').length;
+        const predTotal = Math.round(
+          players.reduce((s, p) => s + p.predictedXp * (p.isStarter ? Math.max(1, p.multiplier) : 0), 0) * 100
+        ) / 100;
+        const cap = players.find((p) => p.isCaptain);
+        const actSum = players.some((p) => p.actualPoints !== null)
+          ? players.reduce((s, p) => s + (p.actualPoints || 0) * p.multiplier, 0)
+          : null;
+        const finalActual = actualSquadTotal ?? actSum;
+
+        results.push({
+          entryId,
+          gw,
+          source: 'walk_forward_reconstructed',
+          savedAt: new Date().toISOString(),
+          formation: `${defC}-${midC}-${fwdC}`,
+          predictedTotalXp: predTotal,
+          actualTotalPoints: finalActual,
+          diffPoints: finalActual !== null ? Math.round((finalActual - predTotal) * 100) / 100 : null,
+          captainId: cap?.id || 0,
+          captainName: cap?.webName || '—',
+          captainPredictedXp: cap ? Math.round(cap.predictedXp * Math.max(2, cap.multiplier || 2) * 100) / 100 : 0,
+          captainActualPoints:
+            cap && cap.actualPoints !== null ? cap.actualPoints * Math.max(2, cap.multiplier || 2) : null,
+          players,
+        });
+      }
+
+      // Include any future locked snapshot not in gwList
+      for (const rec of locked) {
+        if (!seenGws.has(rec.gw)) results.push(rec);
+      }
+
+      res.json(summarizeSquadHistory(entryId, results));
+    } catch (err) {
+      res.status(502).json({
+        error: 'MODEL_HISTORY_FAILED',
+        message: err instanceof Error ? err.message : 'تعذر حساب سجل توقعات التشكيلة.',
+      });
+    }
+  });
+
+  // ============================================================================
+  // Secure FPL Official Live Session Bridge (Pass-through only — NEVER persisted/logged)
+  // ============================================================================
+  function extractFplSessionCookie(req: express.Request): string | null {
+    const raw = req.header('X-FPL-Session');
+    if (!raw || typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 4096 || /[\r\n]/.test(trimmed)) return null;
+    return trimmed.includes('=') ? trimmed : `pl_profile=${trimmed}`;
+  }
+
+  function requireCustomHeader(req: express.Request, res: express.Response): boolean {
+    if (!req.header('X-Requested-With')) {
+      res.status(403).json({ error: 'MISSING_REQUEST_HEADER', message: 'طلب غير مصرح به.' });
+      return false;
+    }
+    return true;
+  }
+
+  async function fetchFplAuthenticated<T>(
+    endpoint: string,
+    cookie: string,
+    init?: { method?: string; body?: unknown }
+  ): Promise<{ ok: true; status: number; data: T } | { ok: false; status: number; error: string }> {
+    const allowedPrefix = /^\/(me|my-team\/\d+|transfers)\/?$/;
+    if (!allowedPrefix.test(endpoint)) {
+      return { ok: false, status: 400, error: 'INVALID_ENDPOINT' };
+    }
+    try {
+      const res = await fetch(`${FPL_API_BASE}${endpoint}`, {
+        method: init?.method || 'GET',
+        signal: AbortSignal.timeout(10000),
+        headers: {
+          ...DEFAULT_HEADERS,
+          Cookie: cookie,
+          Accept: 'application/json',
+          ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+          Referer: 'https://fantasy.premierleague.com/',
+          Origin: 'https://fantasy.premierleague.com',
+        },
+        body: init?.body ? JSON.stringify(init.body) : undefined,
+      });
+      if (!res.ok) {
+        return { ok: false, status: res.status, error: `FPL_HTTP_${res.status}` };
+      }
+      const text = await res.text();
+      const data = text ? (JSON.parse(text) as T) : ({} as T);
+      return { ok: true, status: res.status, data };
+    } catch {
+      return { ok: false, status: 502, error: 'FPL_NETWORK_ERROR' };
+    }
+  }
+
+  app.post('/api/fpl/session/verify', async (req, res) => {
+    if (!requireCustomHeader(req, res)) return;
+    const cookie = extractFplSessionCookie(req);
+    if (!cookie) {
+      res.status(400).json({ error: 'MISSING_SESSION', message: 'أدخل رمز جلسة FPL صالح.' });
+      return;
+    }
+    const me = await fetchFplAuthenticated<{
+      player?: {
+        entry?: number;
+        first_name?: string;
+        last_name?: string;
+        email?: string;
+      };
+    }>('/me/', cookie);
+    if (!me.ok || !me.data?.player?.entry) {
+      res.status(me.ok ? 401 : me.status === 403 ? 503 : 401).json({
+        error: me.status === 403 ? 'FPL_IP_BLOCKED' : 'INVALID_SESSION',
+        message:
+          me.status === 403
+            ? 'خادم FPL يحجب الاتصال المباشر من السحابة حالياً. يمكنك استخدام ربط Entry ID + تطبيق الخطة يدوياً أو عبر تطبيق الهاتف.'
+            : 'الجلسة غير صالحة أو منتهية الصلاحية. حدّث رمز pl_profile من متصفحك ثم أعد المحاولة.',
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      entryId: me.data.player.entry,
+      playerName: `${me.data.player.first_name || ''} ${me.data.player.last_name || ''}`.trim(),
+    });
+  });
+
+  app.post('/api/fpl/live/my-team', async (req, res) => {
+    if (!requireCustomHeader(req, res)) return;
+    const cookie = extractFplSessionCookie(req);
+    const entryId = Number(req.body?.entryId);
+    if (!cookie || !Number.isInteger(entryId) || entryId <= 0) {
+      res.status(400).json({ error: 'INVALID_REQUEST', message: 'بيانات الجلسة أو رقم الفريق غير مكتملة.' });
+      return;
+    }
+    const me = await fetchFplAuthenticated<{ player?: { entry?: number } }>('/me/', cookie);
+    if (!me.ok || me.data?.player?.entry !== entryId) {
+      res.status(403).json({ error: 'OWNERSHIP_MISMATCH', message: 'الجلسة لا تطابق رقم هذا الفريق.' });
+      return;
+    }
+    const mt = await fetchFplAuthenticated<Record<string, unknown>>(`/my-team/${entryId}/`, cookie);
+    if (!mt.ok) {
+      res.status(mt.status).json({ error: mt.error, message: 'تعذر جلب حالة الفريق الحية من خادم FPL.' });
+      return;
+    }
+    res.json({ ok: true, myTeam: mt.data });
+  });
+
+  app.post('/api/fpl/live/lineup', async (req, res) => {
+    if (!requireCustomHeader(req, res)) return;
+    const cookie = extractFplSessionCookie(req);
+    const entryId = Number(req.body?.entryId);
+    const picks = req.body?.picks;
+    const chip = req.body?.chip ?? null;
+    if (!cookie || !Number.isInteger(entryId) || entryId <= 0 || !Array.isArray(picks) || picks.length !== 15) {
+      res.status(400).json({ error: 'INVALID_LINEUP', message: 'التشكيلة يجب أن تحتوي على 15 لاعباً بالضبط.' });
+      return;
+    }
+    const seenIds = new Set<number>();
+    const cleanPicks = picks.map((pk: Record<string, unknown>, idx: number) => ({
+      element: Math.round(Number(pk.element)),
+      position: Math.round(Number(pk.position) || idx + 1),
+      is_captain: Boolean(pk.is_captain),
+      is_vice_captain: Boolean(pk.is_vice_captain),
+    }));
+    for (const pk of cleanPicks) {
+      if (!Number.isInteger(pk.element) || pk.element <= 0 || seenIds.has(pk.element)) {
+        res.status(400).json({ error: 'INVALID_PICK', message: 'معرّفات اللاعبين غير صالحة أو مكررة.' });
+        return;
+      }
+      seenIds.add(pk.element);
+    }
+    const capCount = cleanPicks.filter((p) => p.is_captain && p.position <= 11).length;
+    const viceCount = cleanPicks.filter((p) => p.is_vice_captain && p.position <= 11).length;
+    if (capCount !== 1 || viceCount !== 1) {
+      res.status(400).json({ error: 'INVALID_CAPTAIN', message: 'يجب تحديد قائد ونائب قائد واحد من الأساسيين.' });
+      return;
+    }
+    const me = await fetchFplAuthenticated<{ player?: { entry?: number } }>('/me/', cookie);
+    if (!me.ok || me.data?.player?.entry !== entryId) {
+      res.status(403).json({ error: 'OWNERSHIP_MISMATCH', message: 'الجلسة غير مخولة لتعديل هذا الفريق.' });
+      return;
+    }
+    const out = await fetchFplAuthenticated(`/my-team/${entryId}/`, cookie, {
+      method: 'POST',
+      body: { picks: cleanPicks, chip },
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error, message: 'رفض خادم FPL حفظ التشكيلة (تأكد من الديدلاين والجاهزية).' });
+      return;
+    }
+    res.json({ ok: true, result: out.data });
+  });
+
+  app.post('/api/fpl/live/transfers', async (req, res) => {
+    if (!requireCustomHeader(req, res)) return;
+    const cookie = extractFplSessionCookie(req);
+    const entryId = Number(req.body?.entryId);
+    const event = Number(req.body?.event);
+    const transfers = req.body?.transfers;
+    const chip = req.body?.chip ?? null;
+    if (
+      !cookie ||
+      !Number.isInteger(entryId) ||
+      entryId <= 0 ||
+      !Number.isInteger(event) ||
+      event < 1 ||
+      event > 38 ||
+      !Array.isArray(transfers) ||
+      transfers.length === 0 ||
+      transfers.length > 15
+    ) {
+      res.status(400).json({ error: 'INVALID_TRANSFERS', message: 'بيانات الانتقال غير مكتملة.' });
+      return;
+    }
+    const bundle = await getBootstrap(false);
+    const byId = new Map(bundle.bootstrap.players.map((p) => [p.id, p]));
+    const cleanTransfers: Array<{ element_in: number; element_out: number; purchase_price: number; selling_price: number }> = [];
+    for (const tr of transfers as Array<Record<string, unknown>>) {
+      const eIn = Math.round(Number(tr.element_in));
+      const eOut = Math.round(Number(tr.element_out));
+      const pIn = byId.get(eIn);
+      const pOut = byId.get(eOut);
+      if (!pIn || !pOut || pIn.pos !== pOut.pos) {
+        res.status(400).json({ error: 'POSITION_MISMATCH', message: 'لا يمكن استبدال لاعب بآخر من مركز مختلف.' });
+        return;
+      }
+      cleanTransfers.push({
+        element_in: eIn,
+        element_out: eOut,
+        purchase_price: Math.round(Number(tr.purchase_price) || pIn.price * 10),
+        selling_price: Math.round(Number(tr.selling_price) || pOut.price * 10),
+      });
+    }
+    const me = await fetchFplAuthenticated<{ player?: { entry?: number } }>('/me/', cookie);
+    if (!me.ok || me.data?.player?.entry !== entryId) {
+      res.status(403).json({ error: 'OWNERSHIP_MISMATCH', message: 'الجلسة غير مخولة لتنفيذ انتقالات لهذا الفريق.' });
+      return;
+    }
+    const out = await fetchFplAuthenticated('/transfers/', cookie, {
+      method: 'POST',
+      body: {
+        confirmed: true,
+        entry: entryId,
+        event,
+        chip,
+        transfers: cleanTransfers,
+      },
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error, message: 'رفض خادم FPL تنفيذ الانتقال (تأكد من الميزانية أو عدد لاعبي النادي).' });
+      return;
+    }
+    res.json({ ok: true, result: out.data });
+  });
+
+  // --- Connection Status Probe + Zero-Cookie One-Tap Companion Bridge ---
+  let fplConnCache: { checkedAt: number; directReachable: boolean; statusCode: number | null; reason: string } | null = null;
+  app.get('/api/fpl/connection-status', async (_req, res) => {
+    const now = Date.now();
+    if (fplConnCache && now - fplConnCache.checkedAt < 60_000) {
+      res.json(fplConnCache);
+      return;
+    }
+    try {
+      const r = await fetch(`${FPL_API_BASE}/bootstrap-static/`, {
+        method: 'HEAD',
+        signal: AbortSignal.timeout(3500),
+      });
+      const ok = r.ok;
+      fplConnCache = {
+        checkedAt: now,
+        directReachable: ok,
+        statusCode: r.status,
+        reason: ok
+          ? 'الاتصال المباشر بخادم FPL يعمل بشكل طبيعي.'
+          : r.status === 403 || r.status === 429
+          ? 'شبكة توصيل المحتوى الرسمية (Fastly/Varnish) تحجب عناوين خوادم السحابة مؤقتاً.'
+          : `خادم FPL أرجع رمز حالة ${r.status}.`,
+      };
+    } catch {
+      fplConnCache = {
+        checkedAt: now,
+        directReachable: false,
+        statusCode: null,
+        reason: 'تعذر الوصول المباشر إلى خادم FPL من الاستضافة السحابية.',
+      };
+    }
+    res.json(fplConnCache);
+  });
+
+  function resolveSafeAppOrigin(req: express.Request): string {
+    const envUrl = process.env.APP_URL;
+    if (envUrl && /^https:\/\/[a-zA-Z0-9.-]+(:\d+)?\/?$/.test(envUrl)) {
+      return envUrl.replace(/\/+$/, '');
+    }
+    const xfHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    const safeHost = /^[a-zA-Z0-9.-]+(:\d+)?$/.test(xfHost) ? xfHost : 'localhost:3000';
+    const isLocal = /^localhost(:\d+)?$|^127\.0\.0\.1(:\d+)?$/.test(safeHost);
+    return `${isLocal ? 'http' : 'https'}://${safeHost}`;
+  }
+
+  function applyFplOriginCors(req: express.Request, res: express.Response): boolean {
+    const origin = req.headers.origin;
+    if (origin === 'https://fantasy.premierleague.com') {
+      res.setHeader('Access-Control-Allow-Origin', 'https://fantasy.premierleague.com');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Vary', 'Origin');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return true;
+    }
+    return false;
+  }
+
+  app.post('/api/fpl/companion/session', async (req, res) => {
+    if (!requireCustomHeader(req, res)) return;
+    const rawMode = String(req.body?.mode || 'sync');
+    const mode: CompanionMode = rawMode === 'apply_lineup' ? 'apply_lineup' : 'sync';
+    let picks: CompanionLineupPick[] | undefined;
+    let summaryText = 'مزامنة تشكيلتك وتاريخك الحالي بضغطة واحدة دون مشاركة كلمة المرور أو الكوكيز.';
+
+    if (mode === 'apply_lineup') {
+      const rawPicks = req.body?.picks;
+      if (!Array.isArray(rawPicks) || rawPicks.length !== 15) {
+        res.status(400).json({ error: 'INVALID_LINEUP', message: 'التشكيلة يجب أن تحتوي على 15 لاعباً بالضبط.' });
+        return;
+      }
+      const seen = new Set<number>();
+      picks = rawPicks.map((pk: Record<string, unknown>, idx: number) => ({
+        element: Math.round(Number(pk.element)),
+        position: Math.round(Number(pk.position) || idx + 1),
+        is_captain: Boolean(pk.is_captain),
+        is_vice_captain: Boolean(pk.is_vice_captain),
+      }));
+      for (const pk of picks) {
+        if (!Number.isInteger(pk.element) || pk.element <= 0 || seen.has(pk.element)) {
+          res.status(400).json({ error: 'INVALID_PICK', message: 'معرّفات اللاعبين غير صالحة أو مكررة.' });
+          return;
+        }
+        seen.add(pk.element);
+      }
+      const capOk = picks.filter((p) => p.is_captain && p.position <= 11).length === 1;
+      const viceOk = picks.filter((p) => p.is_vice_captain && p.position <= 11).length === 1;
+      if (!capOk || !viceOk) {
+        res.status(400).json({ error: 'INVALID_CAPTAIN', message: 'يجب تحديد قائد ونائب قائد واحد من الأساسيين.' });
+        return;
+      }
+      const bundle = await getBootstrap(false);
+      const byId = new Map(bundle.bootstrap.players.map((p) => [p.id, p]));
+      const capId = picks.find((p) => p.is_captain)?.element;
+      const capName = capId ? byId.get(capId)?.webName || `#${capId}` : '—';
+      summaryText = `تطبيق التشكيلة المقترحة (11 أساسي + 4 دكة) وتعيين القائد: ${capName}.`;
+    }
+
+    const sess = createCompanionSession(mode, {
+      mode,
+      picks,
+      summaryText,
+    });
+    const appOrigin = resolveSafeAppOrigin(req);
+    const bookmarklet = buildCompanionBookmarklet(appOrigin, sess.token);
+    res.json({
+      ok: true,
+      token: sess.token,
+      mode: sess.mode,
+      bookmarklet,
+      expiresInSeconds: 600,
+    });
+  });
+
+  app.options('/api/fpl/companion/plan/:token', (req, res) => {
+    applyFplOriginCors(req, res);
+  });
+  app.get('/api/fpl/companion/plan/:token', (req, res) => {
+    if (applyFplOriginCors(req, res)) return;
+    const sess = getCompanionSession(req.params.token);
+    if (!sess) {
+      res.status(404).json({ error: 'SESSION_EXPIRED', message: 'انتهت صلاحية رابط المزامنة. افتح رابطاً جديداً من FPL EDGE.' });
+      return;
+    }
+    res.json({
+      ok: true,
+      mode: sess.mode,
+      summaryText: sess.plan?.summaryText || '',
+      picks: sess.plan?.picks,
+    });
+  });
+
+  app.options('/api/fpl/companion/push/:token', (req, res) => {
+    applyFplOriginCors(req, res);
+  });
+  app.post('/api/fpl/companion/push/:token', (req, res) => {
+    if (applyFplOriginCors(req, res)) return;
+    const sess = getCompanionSession(req.params.token);
+    if (!sess) {
+      res.status(404).json({ error: 'SESSION_EXPIRED', message: 'انتهت صلاحية رابط المزامنة.' });
+      return;
+    }
+    const cleanBundle = sanitizeCompanionBundle(req.body);
+    if (!cleanBundle) {
+      res.status(400).json({ error: 'INVALID_BUNDLE', message: 'بيانات الفريق المرسلة غير مكتملة أو غير صالحة.' });
+      return;
+    }
+    sess.syncedBundle = cleanBundle;
+    sess.status = 'ready';
+    res.json({ ok: true, entryId: cleanBundle.profile.id });
+  });
+
+  app.options('/api/fpl/companion/ack/:token', (req, res) => {
+    applyFplOriginCors(req, res);
+  });
+  app.post('/api/fpl/companion/ack/:token', (req, res) => {
+    if (applyFplOriginCors(req, res)) return;
+    const sess = getCompanionSession(req.params.token);
+    if (!sess) {
+      res.status(404).json({ error: 'SESSION_EXPIRED', message: 'انتهت صلاحية رابط المزامنة.' });
+      return;
+    }
+    const ok = Boolean(req.body?.ok);
+    const msg = typeof req.body?.message === 'string'
+      ? req.body.message.replace(/[<>]/g, '').slice(0, 140)
+      : ok
+      ? 'تم التنفيذ بنجاح.'
+      : 'تعذر التنفيذ.';
+    sess.appliedResult = { ok, message: msg, at: new Date().toISOString() };
+    sess.status = ok ? 'applied' : 'cancelled';
+    res.json({ ok: true });
+  });
+
+  app.get('/api/fpl/companion/pull/:token', (req, res) => {
+    if (!requireCustomHeader(req, res)) return;
+    const sess = getCompanionSession(req.params.token);
+    if (!sess) {
+      res.status(404).json({ status: 'expired' });
+      return;
+    }
+    if (sess.status === 'ready' && sess.syncedBundle) {
+      const bundle = sess.syncedBundle;
+      consumeCompanionSession(req.params.token);
+      res.json({ status: 'ready', bundle });
+      return;
+    }
+    if (sess.status === 'applied' || sess.status === 'cancelled') {
+      const appliedResult = sess.appliedResult;
+      consumeCompanionSession(req.params.token);
+      res.json({ status: sess.status, appliedResult });
+      return;
+    }
+    res.json({ status: 'waiting' });
+  });
+
   app.get('/api/fpl/epl-table', async (_req, res) => {
     try {
       const [tsdbRows, espnRows, bundle] = await Promise.all([
@@ -2105,23 +2847,37 @@ async function createServer() {
   // ============================================================================
   const oracleSystem = new EplOracleSystem(__dirname);
   let oracleLiveSyncedOnce = false;
+  let oracleSyncInflight: Promise<void> | null = null;
+
+  const triggerOracleBackgroundSync = () => {
+    if (oracleSyncInflight) return oracleSyncInflight;
+    oracleSyncInflight = (async () => {
+      try {
+        const bundle = await getBootstrap(false);
+        oracleSystem.syncLiveAndPredictUpcoming({
+          marketQuotes: await fetchMarketQuotes(),
+          seasonLabel: bundle.bootstrap.seasonLabel,
+          teams: bundle.bootstrap.teams,
+          fixtures: bundle.bootstrap.fixtures,
+        });
+        oracleLiveSyncedOnce = true;
+      } catch {
+        // Keep serving persisted DB overview even if live feed is slow
+      } finally {
+        oracleSyncInflight = null;
+      }
+    })();
+    return oracleSyncInflight;
+  };
 
   app.get('/api/oracle/overview', async (req, res) => {
     try {
       oracleSystem.bootstrapAndSeedIfNeeded(false);
-      if (!oracleLiveSyncedOnce || req.query.sync === '1') {
-        try {
-          const bundle = await getBootstrap(false);
-          oracleSystem.syncLiveAndPredictUpcoming({
-            marketQuotes: await fetchMarketQuotes(),
-            seasonLabel: bundle.bootstrap.seasonLabel,
-            teams: bundle.bootstrap.teams,
-            fixtures: bundle.bootstrap.fixtures,
-          });
-          oracleLiveSyncedOnce = true;
-        } catch {
-          // Keep serving persisted historical/DB overview even if live feed is slow
-        }
+      if (req.query.sync === '1') {
+        await triggerOracleBackgroundSync();
+      } else if (!oracleLiveSyncedOnce) {
+        // Non-blocking background sync so mobile UI never times out or hangs 8+ seconds
+        void triggerOracleBackgroundSync();
       }
       res.json(oracleSystem.getOverview());
     } catch (err) {
