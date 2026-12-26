@@ -12,9 +12,14 @@ import type {
   ManagerPick,
   PlayerMatchHistory,
   PlayerSummaryResponse,
+  ShotEvent,
 } from '../types/fpl';
 
 const STORAGE_SERVER_URL_KEY = 'fpl_edge_server_url';
+const STORAGE_SNAPSHOTS_KEY = 'fpl_edge_apk_snapshots_v1';
+const CORE_INSIGHTS_RAW_BASE =
+  'https://raw.githubusercontent.com/olbauday/FPL-Core-Insights/main/data/2026-2027';
+const standaloneShotsByGwCache = new Map<number, Map<number, ShotEvent[]>>();
 
 declare global {
   interface Window {
@@ -232,6 +237,241 @@ async function fetchDirectEntryBundle(entryId: number): Promise<ManagerBundle | 
   }
 }
 
+function parseSimpleCsv(text: string): Array<Record<string, string>> {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length < 2) return [];
+  const parseLine = (line: string): string[] => {
+    const out: string[] = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        inQuotes = !inQuotes;
+      } else if (ch === ',' && !inQuotes) {
+        out.push(cur);
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur);
+    return out;
+  };
+  const headers = parseLine(lines[0]).map((h) => h.trim());
+  const rows: Array<Record<string, string>> = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = parseLine(lines[i]);
+    const rec: Record<string, string> = {};
+    for (let c = 0; c < headers.length; c++) {
+      rec[headers[c]] = (cols[c] ?? '').trim();
+    }
+    rows.push(rec);
+  }
+  return rows;
+}
+
+async function fetchCoreShotsForGw(gw: number): Promise<Map<number, ShotEvent[]>> {
+  const cached = standaloneShotsByGwCache.get(gw);
+  if (cached) return cached;
+  try {
+    const url = `${CORE_INSIGHTS_RAW_BASE}/By%20Gameweek/GW${gw}/shots.csv`;
+    const res = await fetchViaNativeOrDirect(url);
+    if (!res.ok) return new Map();
+    const txt = await res.text();
+    if (!txt || txt.length < 20) return new Map();
+    const byPlayer = new Map<number, ShotEvent[]>();
+    const rows = parseSimpleCsv(txt);
+    for (const r of rows) {
+      const pid = Math.round(nVal(r.player_id));
+      if (!pid) continue;
+      const arr = byPlayer.get(pid) || [];
+      arr.push({
+        gw,
+        minute: Math.round(nVal(r.minute)),
+        outcome: r.outcome || 'unknown',
+        situation: r.situation || 'open-play',
+        bodyPart: r.body_part || 'foot',
+        xg: nVal(r.xg),
+        xgot: nVal(r.xgot),
+        startX: nVal(r.start_x, 85),
+        startY: nVal(r.start_y, 50),
+      });
+      byPlayer.set(pid, arr);
+    }
+    if (byPlayer.size > 0) {
+      standaloneShotsByGwCache.set(gw, byPlayer);
+    }
+    return byPlayer;
+  } catch {
+    return new Map();
+  }
+}
+
+async function fetchCoreShotsForPlayer(playerId: number): Promise<ShotEvent[]> {
+  const maxGw = Math.max(1, Math.min(38, (cachedBootstrapRef?.currentGw || 17) - 1));
+  const startGw = Math.max(1, maxGw - 7);
+  const gws: number[] = [];
+  for (let gw = startGw; gw <= maxGw; gw++) {
+    gws.push(gw);
+  }
+  const maps = await Promise.all(gws.map((gw) => fetchCoreShotsForGw(gw)));
+  const out: ShotEvent[] = [];
+  for (const m of maps) {
+    const list = m.get(playerId);
+    if (list) out.push(...list);
+  }
+  return out;
+}
+
+interface StandaloneSquadSnapshot {
+  entryId: number;
+  gw: number;
+  source: 'locked_pre_deadline' | 'walk_forward_reconstructed';
+  savedAt: string;
+  formation: string;
+  predictedTotalXp: number;
+  actualTotalPoints: number | null;
+  diffPoints: number | null;
+  captainId: number;
+  captainName: string;
+  captainPredictedXp: number;
+  captainActualPoints: number | null;
+  players: Array<{
+    id: number;
+    webName: string;
+    club: string;
+    pos: 'GKP' | 'DEF' | 'MID' | 'FWD';
+    isStarter: boolean;
+    isCaptain: boolean;
+    isViceCaptain: boolean;
+    multiplier: number;
+    predictedXp: number;
+    actualPoints: number | null;
+  }>;
+}
+
+function readLocalSnapshots(): Record<string, StandaloneSquadSnapshot[]> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(STORAGE_SNAPSHOTS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalSnapshots(store: Record<string, StandaloneSquadSnapshot[]>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_SNAPSHOTS_KEY, JSON.stringify(store));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function buildStandaloneModelHistory(entryId: number) {
+  const store = readLocalSnapshots();
+  const records = [...(store[String(entryId)] || [])].sort((a, b) => b.gw - a.gw);
+  const evaluated = records.filter((r) => r.actualTotalPoints !== null);
+  const n = evaluated.length;
+  const avgPred = n > 0 ? evaluated.reduce((s, r) => s + r.predictedTotalXp, 0) / n : 0;
+  const avgAct = n > 0 ? evaluated.reduce((s, r) => s + (r.actualTotalPoints || 0), 0) / n : 0;
+  const mae =
+    n > 0
+      ? evaluated.reduce((s, r) => s + Math.abs((r.actualTotalPoints || 0) - r.predictedTotalXp), 0) /
+        n
+      : 0;
+  const capEval = evaluated.filter((r) => r.captainActualPoints !== null);
+  const cn = capEval.length;
+  const capPred = cn > 0 ? capEval.reduce((s, r) => s + r.captainPredictedXp, 0) / cn : 0;
+  const capAct = cn > 0 ? capEval.reduce((s, r) => s + (r.captainActualPoints || 0), 0) / cn : 0;
+
+  return {
+    entryId,
+    summary: {
+      evaluatedGws: n,
+      avgPredictedXp: round2(avgPred),
+      avgActualPoints: round2(avgAct),
+      mae: round2(mae),
+      captainAvgPredicted: round2(capPred),
+      captainAvgActual: round2(capAct),
+      lockedSnapshotsCount: records.filter((r) => r.source === 'locked_pre_deadline').length,
+    },
+    gameweeks: records,
+  };
+}
+
+function saveStandaloneSnapshot(
+  entryId: number,
+  body: Record<string, unknown>
+): StandaloneSquadSnapshot {
+  const gw = nVal(body.gw, cachedBootstrapRef?.nextGw || 18);
+  const formation = String(body.formation || '3-4-3');
+  const starterIds = Array.isArray(body.starterIds) ? body.starterIds.map((x) => nVal(x)) : [];
+  const benchIds = Array.isArray(body.benchIds) ? body.benchIds.map((x) => nVal(x)) : [];
+  const captainId = nVal(body.captainId, starterIds[0] || 0);
+  const viceCaptainId = nVal(body.viceCaptainId, starterIds[1] || 0);
+
+  const byId = new Map((cachedBootstrapRef?.players || []).map((p) => [p.id, p]));
+  const allIds = [...starterIds.slice(0, 11), ...benchIds.slice(0, 4)];
+  const players = allIds.map((id, idx) => {
+    const p = byId.get(id);
+    const isStarter = idx < 11;
+    const isCaptain = id === captainId;
+    const isViceCaptain = id === viceCaptainId;
+    const multiplier = isStarter ? (isCaptain ? 2 : 1) : 0;
+    const predictedXp = round2(nVal(p?.prediction?.calibratedXp ?? p?.epNext, 0));
+    return {
+      id,
+      webName: p?.webName || `#${id}`,
+      club: p?.club || 'EPL',
+      pos: (p?.pos || 'MID') as 'GKP' | 'DEF' | 'MID' | 'FWD',
+      isStarter,
+      isCaptain,
+      isViceCaptain,
+      multiplier,
+      predictedXp,
+      actualPoints: null,
+    };
+  });
+
+  const predictedTotalXp = round2(
+    players.reduce((sum, p) => sum + p.predictedXp * p.multiplier, 0)
+  );
+  const capPlayer = players.find((p) => p.isCaptain);
+  const record: StandaloneSquadSnapshot = {
+    entryId,
+    gw,
+    source: 'locked_pre_deadline',
+    savedAt: new Date().toISOString(),
+    formation,
+    predictedTotalXp,
+    actualTotalPoints: null,
+    diffPoints: null,
+    captainId,
+    captainName: capPlayer?.webName || '—',
+    captainPredictedXp: capPlayer ? round2(capPlayer.predictedXp * 2) : 0,
+    captainActualPoints: null,
+    players,
+  };
+
+  const store = readLocalSnapshots();
+  const key = String(entryId);
+  const existing = Array.isArray(store[key]) ? store[key] : [];
+  const idx = existing.findIndex((r) => r.gw === gw);
+  if (idx >= 0) {
+    existing[idx] = record;
+  } else {
+    existing.push(record);
+  }
+  store[key] = existing;
+  writeLocalSnapshots(store);
+  return record;
+}
+
 async function fetchDirectPlayerSummary(
   playerId: number
 ): Promise<PlayerSummaryResponse | null> {
@@ -239,6 +479,8 @@ async function fetchDirectPlayerSummary(
   const teamShortById = new Map(
     (cachedBootstrapRef?.teams || []).map((t) => [t.id, t.shortName])
   );
+
+  const shotsPromise = fetchCoreShotsForPlayer(playerId);
 
   try {
     const res = await fetchViaNativeOrDirect(
@@ -297,6 +539,8 @@ async function fetchDirectPlayerSummary(
           }))
         : [];
 
+      const shots = await shotsPromise;
+
       return {
         playerId,
         source: 'official-fpl',
@@ -304,7 +548,7 @@ async function fetchDirectPlayerSummary(
         history,
         fixtures: cachedPlayer?.upcomingFixtures || [],
         upcomingForecasts: cachedPlayer?.prediction?.upcomingForecasts,
-        shots: [],
+        shots,
         granular: null,
         historyPast,
       };
@@ -313,6 +557,7 @@ async function fetchDirectPlayerSummary(
     // Fall through to cached summary below
   }
 
+  const shots = await shotsPromise;
   if (cachedPlayer) {
     return {
       playerId,
@@ -321,7 +566,7 @@ async function fetchDirectPlayerSummary(
       history: [],
       fixtures: cachedPlayer.upcomingFixtures || [],
       upcomingForecasts: cachedPlayer.prediction?.upcomingForecasts,
-      shots: [],
+      shots,
       granular: null,
       historyPast: [],
     };
@@ -559,7 +804,7 @@ async function handleStandaloneFallback(
     if (isAndroidApkRuntime()) {
       try {
         const res = await fetchViaNativeOrDirect(
-          'https://www.thesportsdb.com/api/v1/json/123/lookuptable.php?l=4328&s=2025-2026'
+          'https://www.thesportsdb.com/api/v1/json/123/lookuptable.php?l=4328&s=2026-2027'
         );
         if (res.ok) {
           const tsdb = (await res.json()) as { table?: Array<Record<string, unknown>> };
@@ -591,6 +836,25 @@ async function handleStandaloneFallback(
   if (playerMatch) {
     const summary = await fetchDirectPlayerSummary(Number(playerMatch[1]));
     if (summary) return makeJsonResponse(summary);
+  }
+
+  const entryModelHistMatch = clean.match(/^\/api\/fpl\/entry\/(\d+)\/model-history$/);
+  if (entryModelHistMatch) {
+    return makeJsonResponse(buildStandaloneModelHistory(Number(entryModelHistMatch[1])));
+  }
+
+  const entrySnapshotMatch = clean.match(/^\/api\/fpl\/entry\/(\d+)\/snapshot$/);
+  if (entrySnapshotMatch && (_init?.method || 'GET').toUpperCase() === 'POST') {
+    let parsedBody: Record<string, unknown> = {};
+    if (typeof _init?.body === 'string') {
+      try {
+        parsedBody = JSON.parse(_init.body) as Record<string, unknown>;
+      } catch {
+        parsedBody = {};
+      }
+    }
+    const record = saveStandaloneSnapshot(Number(entrySnapshotMatch[1]), parsedBody);
+    return makeJsonResponse({ ok: true, record });
   }
 
   const entryMatch = clean.match(/^\/api\/fpl\/entry\/(\d+)$/);

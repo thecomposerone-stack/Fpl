@@ -1331,30 +1331,35 @@ export function MyTeamView({
             : 'hover:bg-black/25'
         }`}
       >
-        {/* Top corner metadata (bench slot, live pts, AI IN indicator, or injury %) */}
-        <div className="relative w-full flex items-center justify-center pt-1 pb-0.5 min-h-[46px] sm:min-h-[60px]">
+        {/* Top metadata row above jersey so badges (e.g. حارس / 1 / 2 / 3 / LIVE) never overlap the shirt */}
+        <div className="w-full flex items-center justify-between px-1 pt-1 min-h-[16px] gap-1">
+          <div className="flex items-center min-w-0">
+            {live?.isLive ? (
+              <span className="bg-[var(--accent)] text-[#04170F] text-[8.5px] font-black px-1 rounded num leading-tight whitespace-nowrap">
+                LIVE {live.livePoints}
+              </span>
+            ) : isNewInAi ? (
+              <span className="bg-[var(--accent)] text-[#04170F] text-[8.5px] font-black px-1 rounded latin leading-tight">
+                IN
+              </span>
+            ) : (
+              p.chanceOfPlaying !== null &&
+              p.chanceOfPlaying < 100 && (
+                <span className="bg-[var(--red)] text-white text-[8.5px] font-black px-1 rounded num leading-tight">
+                  {p.chanceOfPlaying}%
+                </span>
+              )
+            )}
+          </div>
           {benchLabel && (
-            <span className="absolute top-0.5 right-0.5 bg-black/70 text-[var(--muted)] text-[9px] font-bold px-1 rounded num">
+            <span className="bg-black/75 text-[var(--muted)] text-[8.5px] font-bold px-1.5 py-0.5 rounded leading-none whitespace-nowrap">
               {benchLabel}
             </span>
           )}
-          {live?.isLive ? (
-            <span className="absolute top-0.5 left-0.5 bg-[var(--accent)] text-[#04170F] text-[9px] font-black px-1 rounded num leading-tight">
-              LIVE {live.livePoints}
-            </span>
-          ) : isNewInAi ? (
-            <span className="absolute top-0.5 left-0.5 bg-[var(--accent)] text-[#04170F] text-[8.5px] font-black px-1 rounded latin leading-tight">
-              IN
-            </span>
-          ) : (
-            p.chanceOfPlaying !== null &&
-            p.chanceOfPlaying < 100 && (
-              <span className="absolute top-0.5 left-0.5 bg-[var(--red)] text-white text-[9px] font-black px-1 rounded num leading-tight">
-                {p.chanceOfPlaying}%
-              </span>
-            )
-          )}
+        </div>
 
+        {/* Jersey area */}
+        <div className="relative w-full flex items-center justify-center pb-0.5 min-h-[42px] sm:min-h-[56px]">
           <ClubKit
             club={p.club}
             isGoalkeeper={p.pos === 'GKP'}
