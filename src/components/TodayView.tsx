@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowLeftRight,
-  CalendarDays,
   ChevronLeft,
   Crown,
   ExternalLink,
-  Search,
+  Flame,
+  Newspaper,
   Sparkles,
+  Target,
   UserCheck,
   UserX,
+  Users,
   Wand2,
 } from 'lucide-react';
 import type {
@@ -22,6 +25,65 @@ import type {
 import { calcPlayerXp } from '../utils/fplEngine';
 import { apiFetch } from '../utils/apiClient';
 import { DeadlineCountdown } from './DeadlineCountdown';
+import type { EngineSection } from './IntelligenceCenterPanel';
+
+const ENGINE_CARDS: Array<{
+  id: EngineSection;
+  num: number;
+  title: string;
+  desc: string;
+  accent: string;
+  icon: React.ReactNode;
+}> = [
+  {
+    id: 'optimizer',
+    num: 1,
+    title: 'محسّن التشكيلة',
+    desc: 'خطة 3 جولات ضمن الميزانية',
+    accent: 'text-[#10B981]',
+    icon: <Wand2 size={15} />,
+  },
+  {
+    id: 'matches',
+    num: 2,
+    title: 'احتمالات المباريات',
+    desc: 'الفوز والـ xG والكلين شيت',
+    accent: 'text-[#60A5FA]',
+    icon: <Target size={15} />,
+  },
+  {
+    id: 'live',
+    num: 3,
+    title: 'المركز الحي',
+    desc: 'نتائج ونقاط الجولة المباشرة',
+    accent: 'text-[#F59E0B]',
+    icon: <Activity size={15} />,
+  },
+  {
+    id: 'rivals',
+    num: 4,
+    title: 'المنافسون والدوري',
+    desc: 'تحليل الدوري والملكية الفعلية',
+    accent: 'text-[#A78BFA]',
+    icon: <Users size={15} />,
+  },
+  {
+    id: 'breakout',
+    num: 5,
+    title: 'كاشف التوهّج',
+    desc: 'مرشحو الانفجار الهجومي',
+    accent: 'text-[#FB923C]',
+    icon: <Flame size={15} />,
+  },
+  {
+    id: 'news',
+    num: 6,
+    title: 'أخبار الجاهزية',
+    desc: 'إصابات وغيابات موثقة بالمصدر',
+    accent: 'text-[#F87171]',
+    icon: <Newspaper size={15} />,
+  },
+];
 
 interface SeasonLeaderboardRow {
   key?: string;
@@ -63,6 +125,7 @@ export function TodayView({
   onGoToFixtures,
   onConnectFplAccount,
   onApplyTransfersInFpl,
+  onOpenEngine,
 }: {
   bootstrap: BootstrapPayload;
   squadPlayers: Player[];
@@ -82,6 +145,7 @@ export function TodayView({
   onGoToFixtures: () => void;
   onConnectFplAccount: () => void;
   onApplyTransfersInFpl: () => void;
+  onOpenEngine?: (engine: EngineSection) => void;
 }) {
   const [seasonReport, setSeasonReport] = useState<SeasonReportLite | null>(null);
 
@@ -484,6 +548,46 @@ export function TodayView({
         </div>
 
       </section>
+
+      {/* 3b. The 6 Analytical Engines Quick Hub */}
+      {onOpenEngine && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xs font-black text-white">الميزات التحليلية الـ 6</h2>
+            <button
+              type="button"
+              onClick={() => onOpenEngine('optimizer')}
+              className="text-[11px] font-bold text-[#10B981] hover:underline cursor-pointer"
+            >
+              فتح الكل
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {ENGINE_CARDS.map((card) => (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => onOpenEngine(card.id)}
+                className="surface-card p-3 text-start hover:border-[#10B981]/45 transition cursor-pointer flex flex-col gap-1.5 min-w-0"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className={`${card.accent} inline-flex items-center gap-1.5`}>
+                    {card.icon}
+                    <span className="text-[10.5px] font-black num bg-white/[0.07] px-1.5 py-0.5 rounded-md">
+                      {card.num}
+                    </span>
+                  </span>
+                  <ChevronLeft size={14} className="text-[var(--muted)] shrink-0" />
+                </div>
+                <div className="text-xs font-black text-white truncate">{card.title}</div>
+                <div className="text-[10.5px] text-[var(--muted)] leading-snug line-clamp-1">
+                  {card.desc}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 4. DoctorFPL-inspired Ranked Cards & Compact Chips/Season Strategy */}
       <section className="space-y-3">

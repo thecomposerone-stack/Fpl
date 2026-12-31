@@ -66,6 +66,7 @@ import {
   type FplLineupPickInput,
 } from './utils/fplBridge';
 import { PredictionsView } from './components/PredictionsView';
+import type { EngineSection } from './components/IntelligenceCenterPanel';
 import { LoginGatePage } from './components/LoginGatePage';
 import { APP_NAME, IS_DEV_VARIANT } from './config/appVariant';
 
@@ -346,6 +347,9 @@ export default function App() {
   });
   const [scoutPosFilter, setScoutPosFilter] = useState<PositionCode | 'ALL'>('ALL');
   const [optimizePreviewOpen, setOptimizePreviewOpen] = useState(false);
+  const [predTab, setPredTab] = useState<'squad' | 'matches' | 'intel'>('squad');
+  const [intelSection, setIntelSection] = useState<EngineSection>('optimizer');
+  const [predNavKey, setPredNavKey] = useState(0);
 
   // Top bar data status popover + strictly 3 modals
   const [statusPopoverOpen, setStatusPopoverOpen] = useState(false);
@@ -1887,6 +1891,12 @@ export default function App() {
             onGoToFixtures={() => navigateTo('fixtures')}
             onConnectFplAccount={() => handleOpenFplWebView(fplConnected ? 'relogin' : 'connect')}
             onApplyTransfersInFpl={() => handleOpenFplWebView('transfers')}
+            onOpenEngine={(engine) => {
+              setIntelSection(engine);
+              setPredTab('intel');
+              setPredNavKey((k) => k + 1);
+              navigateTo('predictions');
+            }}
           />
         )}
 
@@ -2062,6 +2072,11 @@ export default function App() {
 
         {route === 'predictions' && (
           <PredictionsView
+            key={predNavKey}
+            initialTab={predTab}
+            initialEngine={intelSection}
+            onGoToTeam={() => navigateTo('team')}
+            onGoToScout={() => navigateTo('scout')}
             bootstrap={bootstrap}
             manager={activeManagerBundle}
             activeEntryId={activeAccount?.entryId || 0}

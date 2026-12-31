@@ -63,6 +63,20 @@ import {
 
 import { parseMarketCsv, type MarketQuote } from './server/marketOdds.ts';
 import { EplOracleSystem } from './match-oracle/oraclePipeline.ts';
+import { MODEL_VERSIONS, type ApiEnvelope, type DataStatus } from './server/sharedContracts.ts';
+import { buildAccountCacheKey, sharedDataCache } from './server/dataFoundation.ts';
+import { buildOptimalSquadPlan } from './server/optimizerService.ts';
+import { sharedLiveEventLedger } from './server/liveEventLedger.ts';
+import {
+  analyzeLeagueRivals,
+  compareUserVsRival,
+  type RivalManagerSquadInput,
+} from './server/rivalIntelligence.ts';
+import {
+  buildOfficialFplNewsItems,
+  resolveWinningNewsByPlayer,
+  validateAndNormalizeNews,
+} from './server/expertIntelligence.ts';
 import type { PredictionEvalStatus } from './match-oracle/contracts.ts';
 import {
   computeEspnLiveMatchOverlays,
@@ -3100,6 +3114,745 @@ async function createServer() {
         message: err instanceof Error ? err.message : 'Failed to package project zip',
       });
     }
+  });
+
+  // =========================================================================
+  // UNIFIED v1 API CONTRACTS — ALL 6 INTEGRATED ENGINES
+  // =========================================================================
+
+  // 1) Engine 1 — Multi-GW Squad Optimizer
+  app.get('/api/optimizer/plan', async (req, res) => {
+    try {
+      const budget = Math.max(50, Math.min(150, Number(req.query.budget) || 100));
+      const horizonGws = Math.max(1, Math.min(8, Math.round(Number(req.query.horizon) || 3)));
+      const modeRaw = String(req.query.mode || 'balanced');
+      const mode = modeRaw === 'safe' || modeRaw === 'upside' ? modeRaw : 'balanced';
+      const cacheKey = `optimizer:plan:${budget}:${horizonGws}:${mode}`;
+      const cached = sharedDataCache.get<ApiEnvelope<unknown>>('PUBLIC_DATA_CACHE', cacheKey);
+      if (cached.hit && cached.value && req.query.refresh !== '1') {
+        res.json(cached.value);
+        return;
+      }
+
+      const { bootstrap } = await getBootstrap(false);
+      const result = buildOptimalSquadPlan({
+        players: bootstrap.players,
+        budget,
+        horizonGws,
+        mode,
+      });
+      if (!result.ok) {
+        res.status(422).json({
+          ok: false,
+          error: { code: result.code, message: result.message, retryable: false, timestamp: new Date().toISOString() },
+        });
+        return;
+      }
+      const envelope: ApiEnvelope<typeof result> = {
+        ok: true,
+        data: result,
+        meta: {
+          contract_version: 'v1',
+          source: bootstrap.source,
+          cache_tier: 'PUBLIC_DATA_CACHE',
+          data_status: bootstrap.dataFreshness?.officialFplReachable ? 'OFFICIAL_CONFIRMED' : 'STALE',
+          generated_at: new Date().toISOString(),
+          data_cutoff: bootstrap.fetchedAt,
+          stale: !bootstrap.dataFreshness?.officialFplReachable,
+          model_version: MODEL_VERSIONS.optimizer,
+        },
+      };
+      sharedDataCache.set('PUBLIC_DATA_CACHE', cacheKey, envelope, { ttlMs: 120_000 });
+      res.json(envelope);
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: {
+          code: 'OPTIMIZER_PLAN_FAILED',
+          message: err instanceof Error ? err.message : 'Failed to build optimizer plan',
+          retryable: true,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+  });
+
+  app.post('/api/optimizer/evaluate', async (req, res) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const horizonGws = Math.max(1, Math.min(8, Math.round(Number(body.horizonGws) || 3)));
+      const modeRaw = String(body.mode || 'balanced');
+      const mode = modeRaw === 'safe' || modeRaw === 'upside' ? modeRaw : 'balanced';
+      const bank = Math.max(0, Number(body.bank) || 0);
+      const freeTransfers = Math.max(0, Math.min(5, Math.round(Number(body.freeTransfers) || 1)));
+      const currentSquadIds = Array.isArray(body.currentSquadIds)
+        ? body.currentSquadIds.map((x) => Math.round(Number(x))).filter((x) => Number.isInteger(x) && x > 0)
+        : [];
+      const boostedPlayerIds = Array.isArray(body.boostedPlayerIds)
+        ? body.boostedPlayerIds.map((x) => Math.round(Number(x))).filter((x) => Number.isInteger(x) && x > 0)
+        : undefined;
+      const riskPenaltiesById =
+        body.riskPenaltiesById && typeof body.riskPenaltiesById === 'object'
+          ? (body.riskPenaltiesById as Record<number, number>)
+          : undefined;
+
+      const { bootstrap } = await getBootstrap(false);
+      const result = buildOptimalSquadPlan({
+        players: bootstrap.players,
+        budget: Number(body.budget) || 100,
+        horizonGws,
+        mode,
+        bank,
+        freeTransfers,
+        currentSquadIds: currentSquadIds.length === 15 ? currentSquadIds : undefined,
+        boostedPlayerIds,
+        riskPenaltiesById,
+      });
+      if (!result.ok) {
+        res.status(422).json({
+          ok: false,
+          error: { code: result.code, message: result.message, retryable: false, timestamp: new Date().toISOString() },
+        });
+        return;
+      }
+      res.json({
+        ok: true,
+        data: result,
+        meta: {
+          contract_version: 'v1',
+          source: bootstrap.source,
+          cache_tier: 'PUBLIC_DATA_CACHE',
+          data_status: bootstrap.dataFreshness?.officialFplReachable ? 'OFFICIAL_CONFIRMED' : 'STALE',
+          generated_at: new Date().toISOString(),
+          data_cutoff: bootstrap.fetchedAt,
+          stale: !bootstrap.dataFreshness?.officialFplReachable,
+          model_version: MODEL_VERSIONS.optimizer,
+        },
+      });
+    } catch (err) {
+      res.status(400).json({
+        ok: false,
+        error: {
+          code: 'OPTIMIZER_EVAL_FAILED',
+          message: err instanceof Error ? err.message : 'Invalid optimizer payload',
+          retryable: false,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+  });
+
+  // 2) Engine 2 — Probabilistic Match Engine & Unified Player Predictions
+  app.get('/api/matches/probabilities', async (req, res) => {
+    try {
+      const { bootstrap } = await getBootstrap(false);
+      const gwFilter = req.query.gw ? Number(req.query.gw) : bootstrap.nextGw;
+      const teamById = new Map(bootstrap.teams.map((t) => [t.id, t]));
+      const gwFixtures = bootstrap.fixtures.filter((f) => f.event === gwFilter);
+      const matches = gwFixtures.map((f) => {
+        const homePlayers = bootstrap.players.filter((p) => p.teamId === f.teamH);
+        const awayPlayers = bootstrap.players.filter((p) => p.teamId === f.teamA);
+        const hEst = homePlayers.find((p) => p.prediction?.fixtureEstimates?.[0])?.prediction?.fixtureEstimates?.[0];
+        const aEst = awayPlayers.find((p) => p.prediction?.fixtureEstimates?.[0])?.prediction?.fixtureEstimates?.[0];
+        const lambdaH = Number((hEst?.lambdaTeam ?? 1.4).toFixed(2));
+        const lambdaA = Number((aEst?.lambdaTeam ?? 1.15).toFixed(2));
+        // Compute normalized 1X2 Poisson probabilities so P(H)+P(D)+P(A) === 1
+        let pH = 0;
+        let pD = 0;
+        let pA = 0;
+        const fact = (n: number) => {
+          let r = 1;
+          for (let i = 2; i <= n; i++) r *= i;
+          return r;
+        };
+        const pois = (l: number, k: number) => (Math.exp(-l) * Math.pow(l, k)) / fact(k);
+        for (let h = 0; h <= 7; h++) {
+          for (let a = 0; a <= 7; a++) {
+            const prob = pois(lambdaH, h) * pois(lambdaA, a);
+            if (h > a) pH += prob;
+            else if (h === a) pD += prob;
+            else pA += prob;
+          }
+        }
+        const sum = pH + pD + pA || 1;
+        pH /= sum;
+        pD /= sum;
+        pA /= sum;
+        return {
+          fixture_id: f.id,
+          gameweek: f.event,
+          kickoff_time: f.kickoffTime,
+          home_team: teamById.get(f.teamH)?.shortName || f.teamHShort,
+          away_team: teamById.get(f.teamA)?.shortName || f.teamAShort,
+          expected_home_goals: lambdaH,
+          expected_away_goals: lambdaA,
+          expected_total_goals: Number((lambdaH + lambdaA).toFixed(2)),
+          p_home: Number(pH.toFixed(4)),
+          p_draw: Number(pD.toFixed(4)),
+          p_away: Number(pA.toFixed(4)),
+          home_cs_prob: Number(Math.exp(-lambdaA).toFixed(4)),
+          away_cs_prob: Number(Math.exp(-lambdaH).toFixed(4)),
+          model_version: MODEL_VERSIONS.matchOracleMarket,
+        };
+      });
+      res.json({
+        ok: true,
+        data: { gameweek: gwFilter, matches },
+        meta: {
+          contract_version: 'v1',
+          source: bootstrap.source,
+          cache_tier: 'PUBLIC_DATA_CACHE',
+          data_status: bootstrap.dataFreshness?.officialFplReachable ? 'OFFICIAL_CONFIRMED' : 'STALE',
+          generated_at: new Date().toISOString(),
+          data_cutoff: bootstrap.fetchedAt,
+          stale: !bootstrap.dataFreshness?.officialFplReachable,
+          model_version: MODEL_VERSIONS.matchOracleMarket,
+        },
+      });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: {
+          code: 'MATCH_PROBS_FAILED',
+          message: err instanceof Error ? err.message : 'Failed to compute match probabilities',
+          retryable: true,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+  });
+
+  app.get('/api/players/predictions', async (req, res) => {
+    try {
+      const { bootstrap } = await getBootstrap(false);
+      const posFilter = String(req.query.pos || '').toUpperCase();
+      const limit = Math.max(1, Math.min(200, Number(req.query.limit) || 60));
+      const rows = bootstrap.players
+        .filter((p) => (!posFilter || ['GKP', 'DEF', 'MID', 'FWD'].includes(posFilter) ? (!posFilter || p.pos === posFilter) : true))
+        .map((p) => ({
+          player_id: p.id,
+          web_name: p.webName,
+          club: p.club,
+          pos: p.pos,
+          price: p.price,
+          gameweek: bootstrap.nextGw,
+          model_version: MODEL_VERSIONS.playerPrediction,
+          generated_at: bootstrap.fetchedAt,
+          data_cutoff: bootstrap.fetchedAt,
+          expected_points: Number((p.prediction?.calibratedXp ?? p.epNext ?? 0).toFixed(2)),
+          horizon_3_xp: Number((p.prediction?.horizon3Xp ?? 0).toFixed(2)),
+          horizon_5_xp: Number((p.prediction?.horizon5Xp ?? 0).toFixed(2)),
+          expected_minutes: Number((p.prediction?.minutes?.expectedMinutes ?? 0).toFixed(1)),
+          confidence: Number(((p.prediction?.reliabilityScore ?? 60) / 100).toFixed(2)),
+          prediction_status: p.prediction ? 'VALID' : 'DEGRADED',
+        }))
+        .sort((a, b) => b.expected_points - a.expected_points || a.player_id - b.player_id)
+        .slice(0, limit);
+
+      res.json({
+        ok: true,
+        data: { gameweek: bootstrap.nextGw, count: rows.length, predictions: rows },
+        meta: {
+          contract_version: 'v1',
+          source: bootstrap.source,
+          cache_tier: 'PUBLIC_DATA_CACHE',
+          data_status: bootstrap.dataFreshness?.officialFplReachable ? 'OFFICIAL_CONFIRMED' : 'STALE',
+          generated_at: new Date().toISOString(),
+          data_cutoff: bootstrap.fetchedAt,
+          stale: !bootstrap.dataFreshness?.officialFplReachable,
+          model_version: MODEL_VERSIONS.playerPrediction,
+        },
+      });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: {
+          code: 'PLAYER_PREDICTIONS_FAILED',
+          message: err instanceof Error ? err.message : 'Failed to load player predictions',
+          retryable: true,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+  });
+
+  // 3) Engine 3 — Live Event & Points Center
+  app.get('/api/live/fixtures', async (_req, res) => {
+    try {
+      const { bootstrap } = await getBootstrap(false);
+      const espnMatches = bootstrap.espnMatches || [];
+      const liveMatches = espnMatches.filter((m) => m.normalizedStatus === 'live');
+      const status: DataStatus = liveMatches.length > 0 ? 'LIVE_ESTIMATED' : 'OFFICIAL_CONFIRMED';
+      res.json({
+        ok: true,
+        data: {
+          gameweek: bootstrap.currentGw,
+          liveCount: liveMatches.length,
+          fixtures: espnMatches,
+          ledgerMetrics: sharedLiveEventLedger.getMetrics(),
+        },
+        meta: {
+          contract_version: 'v1',
+          source: liveMatches.length > 0 ? 'espn-live' : bootstrap.source,
+          cache_tier: 'LIVE_DATA_CACHE',
+          data_status: status,
+          generated_at: new Date().toISOString(),
+          data_cutoff: bootstrap.fetchedAt,
+          stale: false,
+          model_version: MODEL_VERSIONS.liveScoring,
+        },
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: {
+          code: 'LIVE_FIXTURES_FAILED',
+          message: err instanceof Error ? err.message : 'Failed to load live fixtures',
+          retryable: true,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+  });
+
+  app.get('/api/live/entry/:entryId', async (req, res) => {
+    const entryId = Number(req.params.entryId);
+    if (!Number.isInteger(entryId) || entryId <= 0) {
+      res.status(400).json({
+        ok: false,
+        error: { code: 'INVALID_ENTRY_ID', message: 'Invalid FPL entry ID', retryable: false, timestamp: new Date().toISOString() },
+      });
+      return;
+    }
+    try {
+      const { bootstrap } = await getBootstrap(false);
+      const gw = bootstrap.currentGw;
+      const acctKey = buildAccountCacheKey(entryId, `live:gw:${gw}`);
+      const cached = sharedDataCache.get<ApiEnvelope<unknown>>('ACCOUNT_DATA_CACHE', acctKey);
+      if (cached.hit && cached.value && req.query.refresh !== '1') {
+        res.json(cached.value);
+        return;
+      }
+
+      const [liveRes, picksRes] = await Promise.all([
+        fetchOfficialFplJson<{ elements?: Array<{ id: number; stats?: Record<string, unknown> }> }>(`/event/${gw}/live/`),
+        fetchOfficialFplJson<{ active_chip?: string | null; picks?: Array<Record<string, unknown>> }>(`/entry/${entryId}/event/${gw}/picks/`),
+      ]);
+
+      if (!liveRes.ok || !picksRes.ok) {
+        res.status(503).json({
+          ok: false,
+          error: {
+            code: 'LIVE_ENTRY_UNAVAILABLE',
+            message: 'Live official FPL data is currently unreachable from this server IP. Use the embedded Android WebView or Companion Sync for live points.',
+            retryable: true,
+            timestamp: new Date().toISOString(),
+          },
+        });
+        return;
+      }
+
+      const posById = new Map(bootstrap.players.map((p) => [p.id, p.pos]));
+      for (const el of liveRes.data.elements || []) {
+        const pos = posById.get(el.id);
+        const st = el.stats || {};
+        if (!pos) continue;
+        sharedLiveEventLedger.ingest({
+          event_id: `fpl-gw${gw}`,
+          player_id: el.id,
+          fixture_id: gw,
+          gameweek: gw,
+          operation: 'updated',
+          revision: Math.floor(Date.now() / 1000),
+          event_timestamp: new Date().toISOString(),
+          received_at: new Date().toISOString(),
+          status: 'OFFICIAL_CONFIRMED',
+          pos,
+          stats: {
+            minutes: Number(st.minutes || 0),
+            goalsScored: Number(st.goals_scored || 0),
+            assists: Number(st.assists || 0),
+            cleanSheets: Number(st.clean_sheets || 0),
+            goalsConceded: Number(st.goals_conceded || 0),
+            bonusProvisional: Number(st.bonus || 0),
+            bonusConfirmed: Number(st.minutes || 0) >= 0 ? Number(st.bonus || 0) : null,
+            defensiveContribution: Number(st.defensive_contribution || 0),
+            saves: Number(st.saves || 0),
+            ownGoals: Number(st.own_goals || 0),
+            penaltiesSaved: Number(st.penalties_saved || 0),
+            penaltiesMissed: Number(st.penalties_missed || 0),
+            yellowCards: Number(st.yellow_cards || 0),
+            redCards: Number(st.red_cards || 0),
+          },
+        });
+      }
+
+      const rawPicks = Array.isArray(picksRes.data.picks) ? picksRes.data.picks : [];
+      const starterIds = rawPicks.filter((p) => Number(p.position) <= 11).map((p) => Number(p.element));
+      const benchIds = rawPicks.filter((p) => Number(p.position) > 11).map((p) => Number(p.element));
+      const captainId = Number(rawPicks.find((p) => p.is_captain)?.element || starterIds[0] || 0);
+      const viceCaptainId = Number(rawPicks.find((p) => p.is_vice_captain)?.element || starterIds[1] || 0);
+
+      const scored = sharedLiveEventLedger.scoreSquad({
+        gameweek: gw,
+        starterIds,
+        benchIds,
+        posById,
+        captainId,
+        viceCaptainId,
+        tripleCaptain: picksRes.data.active_chip === '3xc',
+        benchBoost: picksRes.data.active_chip === 'bboost',
+      });
+
+      const envelope: ApiEnvelope<typeof scored> = {
+        ok: true,
+        data: scored,
+        meta: {
+          contract_version: 'v1',
+          source: 'official-fpl-live',
+          cache_tier: 'ACCOUNT_DATA_CACHE',
+          data_status: scored.dataStatus,
+          generated_at: new Date().toISOString(),
+          data_cutoff: new Date().toISOString(),
+          stale: false,
+          model_version: MODEL_VERSIONS.liveScoring,
+        },
+      };
+      sharedDataCache.set('ACCOUNT_DATA_CACHE', acctKey, envelope, { ttlMs: 45_000 });
+      res.json(envelope);
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: {
+          code: 'LIVE_ENTRY_FAILED',
+          message: err instanceof Error ? err.message : 'Failed to score live entry',
+          retryable: true,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+  });
+
+  // 4) Engine 4 — Rival Intelligence & League Comparison
+  app.get('/api/leagues/:leagueId/rivals', async (req, res) => {
+    const leagueId = Number(req.params.leagueId);
+    if (!Number.isInteger(leagueId) || leagueId <= 0) {
+      res.status(400).json({
+        ok: false,
+        error: { code: 'INVALID_LEAGUE_ID', message: 'Invalid FPL league ID', retryable: false, timestamp: new Date().toISOString() },
+      });
+      return;
+    }
+    try {
+      const { bootstrap } = await getBootstrap(false);
+      const playerById = new Map(bootstrap.players.map((p) => [p.id, p]));
+      const standRes = await fetchOfficialFplJson<{
+        standings?: { results?: Array<Record<string, unknown>> };
+        league?: { name?: string };
+      }>(`/leagues-classic/${leagueId}/standings/`);
+
+      if (!standRes.ok || !Array.isArray(standRes.data.standings?.results)) {
+        const empty = analyzeLeagueRivals({
+          leagueId,
+          managers: [],
+          playerById,
+          dataStatus: 'UNAVAILABLE',
+          unavailableNote: 'خادم FPL الرسمي يقيّد الوصول إلى جداول الدوريات من عنوان السحابة حالياً. افتح المتصفح الحي داخل التطبيق لجلب فرق المنافسين مباشرة دون أي بيانات مصطنعة.',
+        });
+        res.status(503).json({
+          ok: false,
+          data: empty,
+          error: {
+            code: 'LEAGUE_DATA_UNAVAILABLE',
+            message: empty.unavailableNote || 'League standings unavailable',
+            retryable: true,
+            timestamp: new Date().toISOString(),
+          },
+        });
+        return;
+      }
+
+      const topEntries = standRes.data.standings.results.slice(0, 12);
+      const gw = bootstrap.currentGw;
+      const managers: RivalManagerSquadInput[] = [];
+      for (const r of topEntries) {
+        const eid = Number(r.entry || 0);
+        if (!eid) continue;
+        const picksRes = await fetchOfficialFplJson<{ active_chip?: string | null; picks?: Array<Record<string, unknown>> }>(
+          `/entry/${eid}/event/${gw}/picks/`
+        );
+        const picks = picksRes.ok && Array.isArray(picksRes.data.picks) ? picksRes.data.picks : [];
+        managers.push({
+          entryId: eid,
+          managerName: String(r.player_name || `Manager #${eid}`),
+          teamName: String(r.entry_name || `Team #${eid}`),
+          totalPoints: Number(r.total || 0),
+          eventPoints: Number(r.event_total || 0),
+          rank: Number(r.rank || 0),
+          starterIds: picks.filter((p) => Number(p.position) <= 11).map((p) => Number(p.element)),
+          benchIds: picks.filter((p) => Number(p.position) > 11).map((p) => Number(p.element)),
+          captainId: Number(picks.find((p) => p.is_captain)?.element || 0),
+          viceCaptainId: Number(picks.find((p) => p.is_vice_captain)?.element || 0),
+          tripleCaptain: picksRes.ok && picksRes.data.active_chip === '3xc',
+          benchBoost: picksRes.ok && picksRes.data.active_chip === 'bboost',
+        });
+      }
+
+      const remainingIds = new Set(
+        bootstrap.players
+          .filter((p) => {
+            const fx = bootstrap.fixtures.find((f) => f.event === gw && (f.teamH === p.teamId || f.teamA === p.teamId));
+            return fx ? !fx.finished : false;
+          })
+          .map((p) => p.id)
+      );
+
+      const analysis = analyzeLeagueRivals({
+        leagueId,
+        managers,
+        playerById,
+        remainingPlayerIds: remainingIds,
+        expectedManagersCount: topEntries.length,
+        dataStatus: 'OFFICIAL_CONFIRMED',
+      });
+      res.json({
+        ok: true,
+        data: analysis,
+        meta: {
+          contract_version: 'v1',
+          source: 'official-fpl',
+          cache_tier: 'LIVE_DATA_CACHE',
+          data_status: 'OFFICIAL_CONFIRMED',
+          generated_at: new Date().toISOString(),
+          data_cutoff: new Date().toISOString(),
+          stale: false,
+          model_version: MODEL_VERSIONS.rivalIntelligence,
+        },
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: {
+          code: 'RIVALS_FAILED',
+          message: err instanceof Error ? err.message : 'Failed to load league rivals',
+          retryable: true,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+  });
+
+  app.get('/api/leagues/:leagueId/compare/:entryId', async (req, res) => {
+    const leagueId = Number(req.params.leagueId);
+    const rivalEntryId = Number(req.params.entryId);
+    const userEntryId = Number(req.query.userEntryId || 0);
+    if (!Number.isInteger(leagueId) || leagueId <= 0 || !Number.isInteger(rivalEntryId) || rivalEntryId <= 0 || !Number.isInteger(userEntryId) || userEntryId <= 0) {
+      res.status(400).json({
+        ok: false,
+        error: {
+          code: 'INVALID_COMPARE_PARAMS',
+          message: 'Required positive integer leagueId, entryId, and query userEntryId',
+          retryable: false,
+          timestamp: new Date().toISOString(),
+        },
+      });
+      return;
+    }
+    try {
+      const { bootstrap } = await getBootstrap(false);
+      const gw = bootstrap.currentGw;
+      const loadMgr = async (eid: number): Promise<RivalManagerSquadInput | null> => {
+        const [eRes, pRes] = await Promise.all([
+          fetchOfficialFplJson<Record<string, unknown>>(`/entry/${eid}/`),
+          fetchOfficialFplJson<{ active_chip?: string | null; picks?: Array<Record<string, unknown>> }>(`/entry/${eid}/event/${gw}/picks/`),
+        ]);
+        if (!eRes.ok || !pRes.ok || !Array.isArray(pRes.data.picks)) return null;
+        return {
+          entryId: eid,
+          managerName: `${eRes.data.player_first_name || ''} ${eRes.data.player_last_name || ''}`.trim() || `Manager #${eid}`,
+          teamName: String(eRes.data.name || `Team #${eid}`),
+          totalPoints: Number(eRes.data.summary_overall_points || 0),
+          eventPoints: Number(eRes.data.summary_event_points || 0),
+          rank: Number(eRes.data.summary_overall_rank || 0),
+          starterIds: pRes.data.picks.filter((p) => Number(p.position) <= 11).map((p) => Number(p.element)),
+          benchIds: pRes.data.picks.filter((p) => Number(p.position) > 11).map((p) => Number(p.element)),
+          captainId: Number(pRes.data.picks.find((p) => p.is_captain)?.element || 0),
+          viceCaptainId: Number(pRes.data.picks.find((p) => p.is_vice_captain)?.element || 0),
+          tripleCaptain: pRes.data.active_chip === '3xc',
+          benchBoost: pRes.data.active_chip === 'bboost',
+        };
+      };
+
+      const [userMgr, rivalMgr] = await Promise.all([loadMgr(userEntryId), loadMgr(rivalEntryId)]);
+      if (!userMgr || !rivalMgr) {
+        res.status(503).json({
+          ok: false,
+          error: {
+            code: 'COMPARE_DATA_UNAVAILABLE',
+            message: 'Unable to fetch official squads for comparison from cloud IP.',
+            retryable: true,
+            timestamp: new Date().toISOString(),
+          },
+        });
+        return;
+      }
+      const playerById = new Map(bootstrap.players.map((p) => [p.id, p]));
+      const remainingIds = new Set(
+        bootstrap.players
+          .filter((p) => {
+            const fx = bootstrap.fixtures.find((f) => f.event === gw && (f.teamH === p.teamId || f.teamA === p.teamId));
+            return fx ? !fx.finished : false;
+          })
+          .map((p) => p.id)
+      );
+      const comparison = compareUserVsRival({
+        leagueId,
+        user: userMgr,
+        rival: rivalMgr,
+        playerById,
+        remainingPlayerIds: remainingIds,
+      });
+      res.json({
+        ok: true,
+        data: comparison,
+        meta: {
+          contract_version: 'v1',
+          source: 'official-fpl',
+          cache_tier: 'ACCOUNT_DATA_CACHE',
+          data_status: 'OFFICIAL_CONFIRMED',
+          generated_at: new Date().toISOString(),
+          data_cutoff: new Date().toISOString(),
+          stale: false,
+          model_version: MODEL_VERSIONS.rivalIntelligence,
+        },
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: {
+          code: 'COMPARE_FAILED',
+          message: err instanceof Error ? err.message : 'Failed to compare managers',
+          retryable: true,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+  });
+
+  // 5) Engine 5 — Standardized Breakout Alias (delegates directly to existing breakoutEngine)
+  app.get('/api/breakout', async (req, res) => {
+    try {
+      const force = req.query.refresh === '1';
+      if (force || !breakoutCache || Date.now() >= breakoutCache.expiresAt) {
+        const { bootstrap, dataset } = await getBootstrap(false);
+        const report = buildBreakoutReport({
+          teams: bootstrap.teams,
+          players: bootstrap.players,
+          fixtures: bootstrap.fixtures,
+          matchesByGw: dataset.matchesByGw,
+          pmsByGw: dataset.pmsByGw,
+          gwPlayerStatsByGw: dataset.gwPlayerStatsByGw,
+          teamByCode: dataset.teamByCode,
+          targetGw: bootstrap.nextGw,
+          latestCompletedGw: dataset.latestCompletedGw,
+        });
+        breakoutCache = { expiresAt: Date.now() + 300_000, report };
+      }
+      res.json({
+        ok: true,
+        data: breakoutCache.report,
+        meta: {
+          contract_version: 'v1',
+          source: 'fpl-core-insights+prediction-engine',
+          cache_tier: 'PUBLIC_DATA_CACHE',
+          data_status: 'OFFICIAL_CONFIRMED',
+          generated_at: new Date().toISOString(),
+          data_cutoff: breakoutCache.report.generatedAt,
+          stale: false,
+          model_version: MODEL_VERSIONS.breakout,
+        },
+      });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: {
+          code: 'BREAKOUT_FAILED',
+          message: err instanceof Error ? err.message : 'Breakout engine failed',
+          retryable: true,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+  });
+
+  // 6) Engine 6 — Expert Intelligence & Traceable News
+  app.get('/api/intelligence/news', async (req, res) => {
+    try {
+      const { bootstrap } = await getBootstrap(false);
+      const validIds = new Set(bootstrap.players.map((p) => p.id));
+      const rawNews = buildOfficialFplNewsItems(
+        bootstrap.players,
+        bootstrap.dataFreshness?.officialFplReachable ? 'Official FPL API' : 'FPL Core Insights (Snapshot)',
+        bootstrap.fetchedAt
+      );
+      const validated = validateAndNormalizeNews(rawNews, validIds);
+      const resolved = resolveWinningNewsByPlayer(validated.accepted);
+      const playerById = new Map(bootstrap.players.map((p) => [p.id, p]));
+      const playerIdFilter = req.query.playerId ? Number(req.query.playerId) : null;
+
+      const items = Array.from(resolved.values())
+        .filter((entry) => !playerIdFilter || entry.winning.player_id === playerIdFilter)
+        .map((entry) => {
+          const p = playerById.get(entry.winning.player_id);
+          return {
+            ...entry.winning,
+            player_name: p?.webName || `#${entry.winning.player_id}`,
+            club: p?.club || 'EPL',
+            pos: p?.pos || 'MID',
+            has_conflict: entry.hasConflict,
+            sources_count: entry.allSources.length,
+          };
+        })
+        .slice(0, 80);
+
+      res.json({
+        ok: true,
+        data: {
+          items,
+          stats: {
+            totalAccepted: validated.accepted.length,
+            rejected: validated.rejected.length,
+            duplicatesRemoved: validated.duplicatesRemoved,
+            expiredRemoved: validated.expiredRemoved,
+          },
+        },
+        meta: {
+          contract_version: 'v1',
+          source: bootstrap.source,
+          cache_tier: 'LIVE_DATA_CACHE',
+          data_status: bootstrap.dataFreshness?.officialFplReachable ? 'OFFICIAL_CONFIRMED' : 'STALE',
+          generated_at: new Date().toISOString(),
+          data_cutoff: bootstrap.fetchedAt,
+          stale: !bootstrap.dataFreshness?.officialFplReachable,
+          model_version: MODEL_VERSIONS.expertIntelligence,
+        },
+      });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: {
+          code: 'NEWS_INTEL_FAILED',
+          message: err instanceof Error ? err.message : 'Failed to load expert intelligence',
+          retryable: true,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+  });
+
+  // Expose 4-tier cache health snapshot
+  app.get('/api/cache/health', (_req, res) => {
+    res.json({ ok: true, data: sharedDataCache.getHealthSnapshot(), timestamp: new Date().toISOString() });
   });
 
   const distDir = path.join(__dirname, 'dist');

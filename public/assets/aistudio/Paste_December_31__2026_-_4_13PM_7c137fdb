@@ -1,0 +1,1418 @@
+FPL EDGE — FULL ENGINEERING, INTEGRATION & RELEASE CONTRACT
+
+PROJECT
+
+FPL Edge — Engineering Completion & Integration
+
+EXECUTION MODE
+
+Autonomous Engineering Agent with Test-First Development, Evidence-Based Verification and Controlled Release.
+
+PRIMARY OBJECTIVE
+
+Transform the existing FPL Edge project into a fully integrated Fantasy Premier League analytics and decision-support system by completing, connecting, validating and deploying six major capabilities.
+
+The work must extend the existing architecture.
+
+DO NOT rebuild working modules.
+DO NOT replace validated mathematical engines without measured evidence.
+DO NOT create duplicate functionality.
+DO NOT claim success without executable test evidence.
+
+The existing project is the source of truth.
+
+---
+
+PART 1 — OPERATING RULES
+
+1.1 Initial Repository Inspection
+
+Before changing anything:
+
+1. Inspect the complete repository.
+2. Read README.md.
+3. Read CLAUDE.md.
+4. Read security_spec.md.
+5. Read data/SOURCES.md.
+6. Read data/FEATURE_AVAILABILITY.md.
+7. Inspect package.json and all build configurations.
+8. Inspect the Android application.
+9. Inspect all existing server modules.
+10. Inspect all frontend modules.
+11. Inspect all existing tests.
+12. Inspect all data contracts and schemas.
+13. Identify existing API endpoints.
+14. Identify all external data providers.
+15. Identify existing caching mechanisms.
+16. Identify authentication and account isolation mechanisms.
+17. Identify all existing prediction and optimization algorithms.
+
+Generate:
+
+- repository_map.md
+- architecture_report.md
+- existing_features_inventory.md
+- dependency_graph.md
+- integration_gap_report.md
+
+Every identified capability must be classified as:
+
+EXISTING_AND_WORKING
+EXISTING_BUT_INCOMPLETE
+EXISTING_BUT_DISCONNECTED
+MISSING
+BROKEN
+NOT_VERIFIED
+
+Do not confuse the existence of a source file with a working feature.
+
+1.2 Baseline Protection
+
+Before implementation:
+
+- Create a clean Git checkpoint.
+- Preserve existing source files.
+- Record the original test results.
+- Record build status.
+- Record application behavior.
+- Record existing prediction metrics.
+- Record existing API response contracts.
+- Record existing authentication behavior.
+
+Create a baseline report.
+
+No modification is permitted before baseline inspection is complete.
+
+1.3 Agent Responsibilities
+
+Use specialized roles:
+
+ARCHITECT:
+Architecture, contracts, dependencies and integration decisions.
+
+DATA ENGINEER:
+Data collection, normalization, validation and caching.
+
+QUANT ENGINEER:
+Probability models, optimization and mathematical correctness.
+
+BACKEND ENGINEER:
+API endpoints, business logic and server integration.
+
+FRONTEND ENGINEER:
+User interface, state management and visualization.
+
+QA ENGINEER:
+Independent testing and defect verification.
+
+SECURITY ENGINEER:
+Authentication, account isolation and data protection.
+
+RELEASE ENGINEER:
+Production builds, deployment and release verification.
+
+The QA Engineer must independently verify work produced by other agents.
+
+The same agent cannot approve its own implementation.
+
+If only one model is available, use separate execution stages and independent test procedures.
+
+---
+
+PART 2 — SYSTEM ARCHITECTURE
+
+Implement six integrated engines.
+
+1. Multi-GW Squad Optimizer.
+2. Probabilistic Match Engine.
+3. Live Event & Points Engine.
+4. Rival Intelligence Engine.
+5. Player Breakout Detection.
+6. Expert Intelligence Engine.
+
+All engines must use shared, validated data contracts.
+
+Required shared entities:
+
+Player
+Team
+Fixture
+Gameweek
+Manager
+Squad
+ManagerPick
+PlayerPrediction
+PlayerLiveEvent
+PlayerPerformance
+Transfer
+League
+NewsItem
+PredictionSnapshot
+
+Every player must use the official FPL element ID as the primary player identifier.
+
+Do not use player names as database identifiers.
+
+Every prediction must identify:
+
+- player_id
+- gameweek
+- model_version
+- generated_at
+- data_cutoff
+- expected_points
+- confidence
+- prediction_status
+
+Prevent future-data leakage.
+
+Historical predictions must only use information available at their original prediction cutoff.
+
+---
+
+PART 3 — DATA FOUNDATION
+
+Phase 1: Data Layer Engineering
+
+Objectives
+
+Create a unified data foundation for all six engines.
+
+Required sources
+
+PRIMARY:
+Official Fantasy Premier League API.
+
+SECONDARY:
+Existing FPL Core Insights datasets.
+
+ADDITIONAL:
+ESPN and other existing validated providers.
+
+Required endpoints and datasets
+
+- bootstrap-static
+- fixtures
+- event live
+- entry information
+- entry history
+- entry picks
+- league standings
+- player history
+- team information
+- player statistics
+- historical gameweek information
+
+Required implementation
+
+1. Centralize data fetching.
+2. Normalize provider responses.
+3. Validate required fields.
+4. Detect missing records.
+5. Detect duplicate records.
+6. Track source timestamps.
+7. Track update timestamps.
+8. Implement request timeouts.
+9. Implement retry policies.
+10. Implement exponential backoff.
+11. Implement provider fallback.
+12. Implement cache expiration.
+13. Prevent stale data from being presented as live.
+14. Record provider failures.
+15. Provide data health information.
+
+Cache requirements
+
+Separate:
+
+PUBLIC_DATA_CACHE
+LIVE_DATA_CACHE
+ACCOUNT_DATA_CACHE
+HISTORICAL_DATA_CACHE
+
+Account cache keys must include accountId.
+
+No account data may leak between users.
+
+Tests
+
+- Invalid JSON test.
+- Missing player test.
+- Duplicate fixture test.
+- Stale cache test.
+- Provider timeout test.
+- Provider failure test.
+- Fallback provider test.
+- Incorrect player ID test.
+- Data normalization test.
+- Account cache isolation test.
+
+Acceptance
+
+All engines must consume the normalized data contracts.
+
+No engine should independently implement duplicate player or fixture normalization.
+
+---
+
+PART 4 — ENGINE 1: MULTI-GW SQUAD OPTIMIZER
+
+Phase 2: Squad Optimization
+
+Objective
+
+Build a mathematically valid optimizer capable of finding high-value FPL squads and transfer strategies across multiple gameweeks.
+
+Required features
+
+A. Squad Construction
+
+- £100m budget.
+- 15-player squad.
+- 2 GKP.
+- 5 DEF.
+- 5 MID.
+- 3 FWD.
+- Maximum 3 players per club.
+
+B. Starting XI Optimization
+
+- Valid formation.
+- 11 starting players.
+- Valid goalkeeper.
+- Correct captain.
+- Correct vice-captain.
+
+C. Bench Optimization
+
+- Correct bench order.
+- Valid automatic substitutions.
+- Goalkeeper substitution rules.
+
+D. Transfer Optimization
+
+- Transfer recommendations.
+- Free transfer management.
+- Hit cost.
+- Selling price.
+- Purchase price.
+- Bank balance.
+- Team constraints.
+
+E. Multi-Gameweek Planning
+
+- Configurable planning horizon.
+- Fixture difficulty.
+- Expected points.
+- Minutes probability.
+- Injury uncertainty.
+- Rotation.
+- Chip strategy.
+
+Mathematical objective
+
+Maximize expected squad utility over the planning horizon.
+
+A basic objective:
+
+MAXIMIZE:
+
+SUM of expected player points across gameweeks
+minus transfer costs
+minus risk penalties where justified.
+
+The optimizer must account for:
+
+- Budget constraints.
+- Position constraints.
+- Club constraints.
+- Squad continuity.
+- Transfer limits.
+- Chip availability.
+- Player availability.
+
+Do not optimize only the next gameweek.
+
+Required output
+
+- Recommended squad.
+- Starting XI.
+- Bench order.
+- Captain.
+- Vice-captain.
+- Recommended transfers.
+- Transfer costs.
+- Remaining bank.
+- Expected points by gameweek.
+- Comparison against current squad.
+- Explanation of major decisions.
+
+Tests
+
+1. Budget constraint test.
+2. Squad composition test.
+3. Club limit test.
+4. Formation validity test.
+5. Captain validity test.
+6. Bench substitution test.
+7. Transfer price test.
+8. Free transfer accounting test.
+9. Multi-GW objective test.
+10. Impossible constraint test.
+11. Deterministic reproducibility test.
+12. Brute-force comparison on small synthetic datasets.
+
+Performance
+
+Measure runtime against different candidate pool sizes.
+
+Use pruning and caching where appropriate.
+
+Do not sacrifice correctness for speed.
+
+Acceptance
+
+No invalid squad may be returned.
+
+The optimizer must outperform or equal a valid baseline under the same constraints in controlled test scenarios.
+
+---
+
+PART 5 — ENGINE 2: PROBABILISTIC MATCH ENGINE
+
+Phase 3: Match Probability and Player Prediction Integration
+
+Objective
+
+Integrate the existing Match Oracle and prediction systems into a unified probability engine.
+
+Do not create a duplicate prediction model.
+
+Required inputs
+
+- Team attacking strength.
+- Team defensive strength.
+- Home and away conditions.
+- Historical goals.
+- xG.
+- xA.
+- Player minutes.
+- Fixture difficulty.
+- Player availability.
+- Market information when available.
+- Existing player prediction outputs.
+
+Required outputs
+
+Match level:
+
+- Home win probability.
+- Draw probability.
+- Away win probability.
+- Expected home goals.
+- Expected away goals.
+- Clean sheet probabilities.
+- Expected total goals.
+
+Player level:
+
+- Expected minutes.
+- Goal probability.
+- Assist probability.
+- Clean sheet contribution.
+- Expected points.
+- Points distribution.
+- Prediction confidence.
+
+Mathematical validation
+
+Probability constraints:
+
+P(Home) + P(Draw) + P(Away) = 1.
+
+All probabilities must be within [0,1].
+
+Expected points must be consistent with the component probability calculations.
+
+Use suitable distributions such as Poisson where their assumptions are appropriate.
+
+Calibration
+
+Evaluate:
+
+- Brier Score.
+- Log Loss.
+- Calibration Error.
+- MAE.
+- RMSE.
+
+Compare against simple baselines.
+
+Perform walk-forward validation.
+
+Never train on future information relative to the prediction date.
+
+Required integration
+
+The output of Match Engine must be consumed by:
+
+- Squad Optimizer.
+- Breakout Detection.
+- Decision Recommendations.
+- Player Comparison.
+
+All consumers must use the same prediction version and gameweek.
+
+Acceptance
+
+All probability constraints pass.
+
+The model must have reproducible historical evaluation.
+
+No claim of improved predictive accuracy without out-of-sample evidence.
+
+---
+
+PART 6 — ENGINE 3: LIVE EVENT & POINTS ENGINE
+
+Phase 4: Live FPL Integration
+
+Objective
+
+Provide accurate real-time match and fantasy performance information.
+
+Data inputs
+
+- Official FPL live endpoint.
+- Fixture information.
+- Player live statistics.
+- Existing ESPN provider.
+- Existing event scoring logic.
+
+Required features
+
+1. Live player statistics.
+2. Live FPL points.
+3. Captain multiplier.
+4. Vice-captain fallback.
+5. Automatic substitutions.
+6. Bonus points estimation.
+7. Live team score.
+8. Live league position estimation.
+9. Fixture status.
+10. Data freshness indicator.
+
+Event processing
+
+Implement an idempotent event processing system.
+
+Each event must be processed once logically.
+
+Support:
+
+- New event.
+- Updated event.
+- Corrected event.
+- Removed event.
+- Delayed event.
+- Missing event.
+
+Never permanently accumulate points from duplicate event deliveries.
+
+Scoring rules
+
+Use official FPL scoring rules as the source of truth.
+
+Keep provisional bonus estimates separate from confirmed bonus points.
+
+Distinguish:
+
+LIVE_ESTIMATED
+OFFICIAL_CONFIRMED
+STALE
+UNAVAILABLE
+
+Required tests
+
+- Goal scoring.
+- Assist scoring.
+- Yellow card.
+- Red card.
+- Clean sheet.
+- Bonus points.
+- Captain multiplier.
+- Vice-captain fallback.
+- Bench substitutions.
+- Duplicate event.
+- Corrected event.
+- Delayed update.
+- Missing data.
+- Multiple simultaneous matches.
+
+Acceptance
+
+Historical replay must reproduce official FPL scoring.
+
+Live data must have an explicit timestamp.
+
+Never display an estimated score as officially confirmed.
+
+---
+
+PART 7 — ENGINE 4: RIVAL INTELLIGENCE
+
+Phase 5: League and Competitor Analysis
+
+Objective
+
+Build a complete system for comparing the user's team against selected FPL competitors.
+
+Required inputs
+
+- User entry ID.
+- League ID.
+- League standings.
+- Manager entry IDs.
+- Manager histories.
+- Manager picks.
+- Player ownership.
+- Player predictions.
+- Live player points.
+
+Required features
+
+A. Rival Squad Comparison
+
+Compare:
+
+- Starting XI.
+- Bench.
+- Captain.
+- Vice-captain.
+- Player ownership.
+- Formation.
+
+B. Effective Ownership
+
+Calculate the actual ownership impact of each player in the selected league.
+
+Do not confuse global ownership with league-specific ownership.
+
+C. Differential Analysis
+
+Identify:
+
+- Players owned by the user but not rivals.
+- Players owned by rivals but not the user.
+- Captain differentials.
+- High-impact differentials.
+
+D. Remaining Players
+
+Calculate players remaining to play for each manager.
+
+Use fixture status and current gameweek data.
+
+E. Rank Impact Simulation
+
+Estimate possible ranking changes based on:
+
+- Remaining player points.
+- Captain differences.
+- Ownership differences.
+- Expected points.
+- Uncertainty.
+
+F. Transfer Intelligence
+
+Track publicly available historical team changes where the source supports it.
+
+Do not claim access to private manager activity.
+
+Required interface
+
+League overview.
+
+Rival profile.
+
+Squad comparison.
+
+Captain comparison.
+
+Differential report.
+
+Live remaining players.
+
+Rank simulation.
+
+Tests
+
+- League membership.
+- Manager identification.
+- Entry ID consistency.
+- Rival squad retrieval.
+- Missing manager data.
+- Duplicate manager.
+- EO calculation.
+- Captain differential.
+- Remaining player calculation.
+- Rank simulation.
+- Data refresh.
+- Account isolation.
+
+Acceptance
+
+The system must correctly identify managers and compare their actual squads.
+
+No fabricated rival information.
+
+If the source does not expose a required field, report it as unavailable.
+
+---
+
+PART 8 — ENGINE 5: PLAYER BREAKOUT DETECTION
+
+Phase 6: Breakout Intelligence
+
+Objective
+
+Improve the existing Breakout Engine rather than replacing it.
+
+Inputs
+
+- xG.
+- xA.
+- Shots.
+- Shots in box.
+- Key passes.
+- Touches in box.
+- Minutes.
+- Starting probability.
+- Fixture difficulty.
+- Price.
+- Recent form.
+- Historical performance.
+
+Required categories
+
+- Attacking defenders.
+- Creative midfielders.
+- Goal threats.
+- Budget opportunities.
+- Differential candidates.
+- Minutes risk.
+- Emerging players.
+
+Required output
+
+For each player:
+
+- Breakout score.
+- Category.
+- Main supporting factors.
+- Main risk factors.
+- Expected points.
+- Confidence.
+- Data timestamp.
+
+Model requirements
+
+Avoid arbitrary weighting.
+
+Use historical validation to determine whether each feature contributes predictive value.
+
+Prevent leakage.
+
+Use only data available before the evaluation gameweek.
+
+Evaluation
+
+- Precision@5.
+- Precision@10.
+- Recall@10.
+- Hit Rate.
+- Comparison with xPts ranking.
+- Comparison with simple form ranking.
+
+Acceptance
+
+Breakout recommendations must be explainable and historically measurable.
+
+Do not claim that a player is a breakout candidate based solely on recent points.
+
+---
+
+PART 9 — ENGINE 6: EXPERT INTELLIGENCE
+
+Phase 7: News and Expert Information
+
+Objective
+
+Provide trustworthy information that improves player availability and lineup decisions.
+
+Data sources
+
+- Official club announcements.
+- Official FPL information.
+- Manager press conferences.
+- Verified football news providers.
+- Existing ESPN sources.
+- Public expert lineup information.
+
+Required data structure
+
+Each news item must contain:
+
+news_id
+player_id
+team_id
+source_name
+source_url
+published_at
+retrieved_at
+information_type
+confidence
+expiration_time
+verification_status
+
+Information categories
+
+- Injury.
+- Suspension.
+- Return from injury.
+- Rotation risk.
+- Starting probability.
+- Predicted lineup.
+- Confirmed lineup.
+- Manager statement.
+- Tactical change.
+
+Source reliability
+
+Separate:
+
+OFFICIAL
+VERIFIED_MEDIA
+EXPERT_OPINION
+UNVERIFIED
+
+Never present expert predictions as confirmed lineups.
+
+Integration
+
+Expert Intelligence must influence:
+
+- Minutes probability.
+- Player expected points.
+- Squad Optimizer.
+- Breakout Detection.
+- Player risk warnings.
+
+News updates must not silently modify historical prediction snapshots.
+
+Tests
+
+- Source validation.
+- Duplicate news.
+- Expired news.
+- Conflicting news.
+- Missing timestamp.
+- Incorrect player association.
+- Official versus predicted lineup.
+- News expiration.
+- Prediction update.
+- Historical snapshot integrity.
+
+Acceptance
+
+Every recommendation influenced by news must be traceable to its source.
+
+---
+
+PART 10 — FRONTEND INTEGRATION
+
+Phase 8: User Interface
+
+Preserve the existing FPL Edge visual identity.
+
+Do not redesign the entire application.
+
+Integrate the six capabilities into existing navigation where appropriate.
+
+Required interface sections
+
+1. Squad Optimizer.
+2. Match Intelligence.
+3. Live Center.
+4. Rival Intelligence.
+5. Breakout Scanner.
+6. Expert Intelligence.
+
+UI requirements
+
+Every page must have:
+
+- Loading state.
+- Empty state.
+- Error state.
+- Stale data state.
+- Last updated timestamp.
+- Clear data source.
+- Responsive layout.
+- Arabic and English compatibility where supported.
+
+Squad Optimizer
+
+Display:
+
+- Current squad.
+- Recommended squad.
+- Transfer changes.
+- Points comparison.
+- Budget.
+- Planning horizon.
+
+Match Intelligence
+
+Display:
+
+- Match probabilities.
+- Expected goals.
+- Player expected points.
+- Confidence.
+- Risk.
+
+Live Center
+
+Display:
+
+- Live fixtures.
+- Player points.
+- Captain impact.
+- Bench substitutions.
+- Confirmed versus estimated points.
+
+Rival Intelligence
+
+Display:
+
+- League standings.
+- Rival squads.
+- Captain differences.
+- Differentials.
+- Remaining players.
+
+Breakout Scanner
+
+Display:
+
+- Ranked candidates.
+- Breakout score.
+- Expected points.
+- Supporting evidence.
+- Risk factors.
+
+Expert Intelligence
+
+Display:
+
+- News.
+- Source.
+- Publication time.
+- Verification status.
+- Player impact.
+
+Frontend acceptance
+
+No dead buttons.
+
+No fake live indicators.
+
+No placeholder values presented as real data.
+
+No silent failures.
+
+All major UI interactions must be tested.
+
+---
+
+PART 11 — SECURITY AND ACCOUNT INTEGRATION
+
+Phase 9: Security Verification
+
+Preserve existing account authentication architecture.
+
+Mandatory rules:
+
+1. All account data is isolated by accountId.
+2. Cache keys include accountId.
+3. Transfer history is account-specific.
+4. Team data is account-specific.
+5. Session information is never exposed in UI logs.
+6. Authentication tokens are never logged.
+7. Browser return account identifiers must be validated.
+8. A mismatched account must trigger CONFLICT_DETECTED.
+9. Pending authentication data must remain isolated.
+10. Cancellation must not reopen the authentication browser automatically.
+
+Run all existing security tests.
+
+Add tests for every new account-related endpoint.
+
+Do not store sensitive authentication information in ordinary local storage.
+
+Do not expose secrets in frontend bundles.
+
+---
+
+PART 12 — API CONTRACTS
+
+Phase 10: Backend Integration
+
+Before implementing new endpoints:
+
+Inspect existing routes and reuse compatible endpoints.
+
+Create documented contracts for:
+
+GET /api/optimizer/plan
+
+POST /api/optimizer/evaluate
+
+GET /api/matches/probabilities
+
+GET /api/players/predictions
+
+GET /api/live/fixtures
+
+GET /api/live/entry/:entryId
+
+GET /api/leagues/:leagueId/rivals
+
+GET /api/leagues/:leagueId/compare/:entryId
+
+GET /api/breakout
+
+GET /api/intelligence/news
+
+These are proposed logical contracts, not permission to create duplicates of existing routes.
+
+Every endpoint must have:
+
+- Input validation.
+- Output schema.
+- Error schema.
+- Timeout handling.
+- Authentication where required.
+- Appropriate caching.
+- Tests.
+- Documentation.
+
+Use versioned contracts if existing response structures need to change.
+
+---
+
+PART 13 — INTEGRATION TESTING
+
+Phase 11: Cross-Engine Tests
+
+Test the full dependency chain.
+
+TEST A — Prediction to Optimization
+
+1. Fetch player data.
+2. Generate player predictions.
+3. Send predictions to optimizer.
+4. Generate recommended squad.
+5. Compare with baseline.
+6. Verify all squad constraints.
+
+TEST B — News to Prediction
+
+1. Receive player injury information.
+2. Verify source.
+3. Update availability.
+4. Recalculate expected minutes.
+5. Recalculate expected points.
+6. Update optimizer recommendations.
+7. Preserve previous prediction snapshot.
+
+TEST C — Match to Live
+
+1. Receive fixture.
+2. Receive live event.
+3. Update player statistics.
+4. Calculate points.
+5. Apply captain multiplier.
+6. Update team score.
+7. Verify duplicate-event protection.
+
+TEST D — Rival to Live Ranking
+
+1. Fetch league managers.
+2. Fetch their squads.
+3. Identify remaining players.
+4. Apply live scores.
+5. Calculate projected rank.
+6. Compare against official standings after completion.
+
+TEST E — Breakout to Optimizer
+
+1. Generate breakout candidates.
+2. Verify their minutes probabilities.
+3. Compare their expected points.
+4. Feed valid candidates into optimizer.
+5. Confirm budget and squad constraints.
+
+TEST F — Full System
+
+Execute all engines together using one consistent gameweek dataset.
+
+Check:
+
+- Data consistency.
+- Player ID consistency.
+- Gameweek consistency.
+- Prediction version consistency.
+- Account isolation.
+- Cache consistency.
+- Error handling.
+
+---
+
+PART 14 — PERFORMANCE AND RESOURCE TESTING
+
+Phase 12: Performance Engineering
+
+The application must remain suitable for low-resource Android devices.
+
+Do not move heavy computation unnecessarily to the phone.
+
+Use server-side computation for expensive historical analysis and optimization.
+
+Use lightweight frontend rendering.
+
+Required measurements
+
+- API latency.
+- Cache hit rate.
+- Data update duration.
+- Optimizer execution time.
+- Prediction execution time.
+- Memory usage.
+- Android startup time.
+- UI responsiveness.
+- Network request count.
+
+Load tests
+
+Test:
+
+- One user.
+- Multiple users.
+- Multiple simultaneous league requests.
+- Repeated live refresh.
+- Provider timeout.
+- Cache expiration.
+- Concurrent account requests.
+
+Acceptance
+
+No infinite polling.
+
+No unbounded memory growth.
+
+No duplicate requests caused by unnecessary component rerenders.
+
+No blocking main-thread computation for heavy operations.
+
+Report measured results rather than invented performance targets.
+
+---
+
+PART 15 — FULL TEST SUITE
+
+Phase 13: Regression Testing
+
+Run all existing tests first.
+
+Then run all new tests.
+
+Required categories:
+
+A. Unit Tests
+B. Integration Tests
+C. API Tests
+D. Mathematical Tests
+E. Historical Backtests
+F. Security Tests
+G. UI Tests
+H. Android Tests
+I. Performance Tests
+J. Failure Recovery Tests
+
+Never delete an existing test to make the suite pass.
+
+Never weaken assertions without documenting and justifying the change.
+
+Every defect must have a reproducible test.
+
+Every fixed defect must have a regression test.
+
+---
+
+PART 16 — BUILD AND DEPLOYMENT
+
+Phase 14: Production Build
+
+Build the web application.
+
+Run TypeScript validation.
+
+Run ESLint.
+
+Run production build.
+
+Run backend startup tests.
+
+Run API health checks.
+
+Build the Android APK using the existing Android build pipeline.
+
+Do not invent build success.
+
+If the local environment lacks Android SDK or Gradle dependencies, use the existing GitHub Actions workflow where possible.
+
+Required deliverables
+
+- Production web build.
+- Release APK.
+- Build logs.
+- Test report.
+- Version information.
+- Checksum.
+- Release notes.
+
+Do not publish secrets.
+
+Do not commit generated credentials.
+
+---
+
+PART 17 — FINAL LIVE VERIFICATION
+
+Phase 15: Production Smoke Test
+
+Run against the actual deployed environment.
+
+Verify:
+
+1. Application opens.
+2. Main dashboard loads.
+3. FPL data loads.
+4. Player data is correct.
+5. Fixtures are correct.
+6. Predictions load.
+7. Optimizer executes.
+8. Rival Intelligence loads a real league.
+9. Live data updates.
+10. Breakout candidates load.
+11. Expert information loads.
+12. Account login works.
+13. Account switching works.
+14. Account isolation works.
+15. Logout works.
+16. Error states work.
+17. Cache refresh works.
+18. Android application opens.
+19. API endpoints return valid responses.
+20. No critical runtime errors occur.
+
+Real Data Requirement
+
+Use real FPL public data where available.
+
+Use controlled test accounts only for authenticated integration testing.
+
+Never claim real-time verification if the provider is unavailable.
+
+---
+
+PART 18 — FINAL ACCEPTANCE GATES
+
+The project cannot be declared complete until all gates pass.
+
+GATE 1:
+Repository and architecture verified.
+
+GATE 2:
+Data foundation verified.
+
+GATE 3:
+Six engines implemented and connected.
+
+GATE 4:
+Mathematical correctness verified.
+
+GATE 5:
+Historical evaluation completed where applicable.
+
+GATE 6:
+Cross-engine integration passed.
+
+GATE 7:
+Security and account isolation passed.
+
+GATE 8:
+Frontend functionality passed.
+
+GATE 9:
+Production web build passed.
+
+GATE 10:
+Android build passed.
+
+GATE 11:
+Production smoke tests passed.
+
+GATE 12:
+No unresolved critical or high-severity defects.
+
+A blocked gate must remain BLOCKED.
+
+Do not convert BLOCKED into PASS.
+
+---
+
+PART 19 — EVIDENCE AND REPORTING
+
+Create:
+
+reports/
+baseline/
+architecture/
+data/
+optimizer/
+match-engine/
+live-engine/
+rival-intelligence/
+breakout/
+expert-intelligence/
+integration/
+security/
+performance/
+builds/
+final/
+
+Every test report must include:
+
+- Test ID.
+- Test objective.
+- Input data.
+- Expected result.
+- Actual result.
+- PASS / FAIL / BLOCKED.
+- Execution timestamp.
+- Relevant source files.
+- Evidence.
+- Failure details.
+
+Create:
+
+FINAL_ENGINEERING_REPORT.md
+
+It must contain:
+
+1. Original architecture.
+2. Implemented changes.
+3. Preserved modules.
+4. Modified modules.
+5. New modules.
+6. Integration map.
+7. Test execution summary.
+8. Historical evaluation results.
+9. Security results.
+10. Performance measurements.
+11. Web build result.
+12. Android build result.
+13. Production smoke-test result.
+14. Known limitations.
+15. Unresolved defects.
+16. Final acceptance decision.
+
+---
+
+PART 20 — EXECUTION POLICY
+
+Work in controlled phases.
+
+For every phase:
+
+1. Inspect.
+2. Plan.
+3. Define contracts.
+4. Implement.
+5. Run unit tests.
+6. Run integration tests.
+7. Review changes.
+8. Record evidence.
+9. Commit checkpoint.
+10. Proceed only after acceptance.
+
+Do not implement all six engines simultaneously.
+
+Do not modify unrelated application functionality.
+
+Do not replace a validated model because a new model looks more sophisticated.
+
+Do not introduce paid APIs or services.
+
+Prefer existing dependencies and free/open-source tools.
+
+Do not require a paid LLM API.
+
+Do not use an LLM to calculate mathematical FPL scores.
+
+Do not fabricate data when external sources fail.
+
+Do not silently skip tests.
+
+Do not claim that a feature is complete because its page renders.
+
+---
+
+FINAL COMMAND
+
+Begin with repository inspection and baseline verification.
+
+Then execute all phases sequentially.
+
+Prioritize integration over duplication.
+
+Prioritize mathematical correctness over feature quantity.
+
+Prioritize evidence over claims.
+
+Preserve existing working functionality.
+
+Continue until all acceptance gates pass or a clearly documented external blocker prevents further progress.
+
+Do not stop after producing a plan.
+
+Do not ask for approval after every phase.
+
+Use autonomous execution within the defined safety and security boundaries.
+
+At the end, deliver the complete working project, production build, Android APK, test evidence and final engineering report.
+
+FINAL STATUS MUST BE ONE OF:
+
+ACCEPTED
+PARTIALLY_ACCEPTED
+REJECTED
+
+No other final status is permitted.
+
+A project is ACCEPTED only when every mandatory acceptance gate has passed.
+
+END OF CONTRACT.

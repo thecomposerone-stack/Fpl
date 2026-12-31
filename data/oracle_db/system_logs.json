@@ -292,5 +292,19 @@
     "module": "ModelRegistry",
     "event": "MODEL_REGISTERED",
     "detail": "version=v2.1.0-oracle-market-hybrid active=v2.0.0-oracle-kalman-dc"
+  },
+  {
+    "timestamp": "2026-12-31T14:15:03.990Z",
+    "level": "WARN",
+    "module": "ModelRegistry",
+    "event": "MODEL_ROLLBACK",
+    "detail": "switched active model from v2.0.0-oracle-kalman-dc to v1.0.0-dc-baseline"
+  },
+  {
+    "timestamp": "2026-12-31T14:15:03.991Z",
+    "level": "WARN",
+    "module": "ModelRegistry",
+    "event": "MODEL_ROLLBACK",
+    "detail": "switched active model from v1.0.0-dc-baseline to v2.0.0-oracle-kalman-dc"
   }
 ]

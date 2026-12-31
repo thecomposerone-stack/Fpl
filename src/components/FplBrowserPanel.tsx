@@ -124,6 +124,7 @@ export function FplBrowserPanel({
   const isNative = hasNativeFplBridge();
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [confirmApplyArm, setConfirmApplyArm] = useState(false);
   const isApk = isAndroidApkRuntime();
 
   const [probe, setProbe] = useState<ConnectionProbeState>({
@@ -578,14 +579,20 @@ export function FplBrowserPanel({
               type="button"
               disabled={!canApplyLineup}
               onClick={() => {
-                if (window.confirm('سيتم تغيير تشكيلتك في FPL. متأكد؟')) {
-                  requestNativeApplyLineup(currentLineupPicks);
+                if (!confirmApplyArm) {
+                  setConfirmApplyArm(true);
+                  window.setTimeout(() => setConfirmApplyArm(false), 4500);
+                  return;
                 }
+                setConfirmApplyArm(false);
+                requestNativeApplyLineup(currentLineupPicks);
               }}
-              className="btn-ghost min-h-[40px] px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
+              className={`min-h-[40px] px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-40 ${
+                confirmApplyArm ? 'btn-accent' : 'btn-ghost'
+              }`}
             >
-              <Upload size={13} className="text-[#F59E0B]" />
-              <span>رفع التشكيلة الآن</span>
+              <Upload size={13} className={confirmApplyArm ? '' : 'text-[#F59E0B]'} />
+              <span>{confirmApplyArm ? 'اضغط مجدداً للتأكيد' : 'رفع التشكيلة الآن'}</span>
             </button>
           </div>
         </div>

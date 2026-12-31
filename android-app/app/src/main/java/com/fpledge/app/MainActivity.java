@@ -836,7 +836,7 @@ public class MainActivity extends Activity {
         public void loginFpl(String email, String password) {
             if (email == null || email.isEmpty() || password == null || password.isEmpty()) return;
             runOnUiThread(() -> {
-                // start clean so a previous account's session is not reused
+                // Start clean ONLY for FPL origins so Google/Firebase sessions in the shared WebView stay intact
                 finishFplTask();
                 WebStorage.getInstance().deleteOrigin(FPL_ORIGIN);
                 WebStorage.getInstance().deleteOrigin("https://account.premierleague.com");
@@ -845,12 +845,34 @@ public class MainActivity extends Activity {
                     fplWebView.destroy();
                     fplWebView = null;
                 }
-                CookieManager.getInstance().removeAllCookies(done -> {
-                    pendingEmail = email;
-                    pendingPassword = password;
-                    startFplTask(TASK_SYNC, null);
-                });
+                expireFplCookiesOnly();
+                pendingEmail = email;
+                pendingPassword = password;
+                startFplTask(TASK_SYNC, null);
             });
+        }
+
+        private void expireFplCookiesOnly() {
+            CookieManager cm = CookieManager.getInstance();
+            String[] origins = new String[] {
+                FPL_ORIGIN,
+                "https://account.premierleague.com",
+                "https://users.premierleague.com"
+            };
+            for (String origin : origins) {
+                String raw = cm.getCookie(origin);
+                if (raw == null || raw.isEmpty()) continue;
+                String[] parts = raw.split(";");
+                for (String part : parts) {
+                    int eq = part.indexOf('=');
+                    if (eq <= 0) continue;
+                    String name = part.substring(0, eq).trim();
+                    if (name.isEmpty()) continue;
+                    cm.setCookie(origin, name + "=; Max-Age=0; Path=/; Secure");
+                    cm.setCookie(origin, name + "=; Max-Age=0; Domain=.premierleague.com; Path=/; Secure");
+                }
+            }
+            cm.flush();
         }
 
         @JavascriptInterface
