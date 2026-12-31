@@ -25,6 +25,7 @@ interface FplEdgeNativeInterface {
   getFplSessionStatus(): string;
   clearFplSession(): void;
   isLowPower(): boolean;
+  loginFpl?: (email: string, password: string) => void;
   syncLiveSquadFromFpl?: () => void;
   applyLiveLineupInFpl?: (picksJson: string) => void;
 }
@@ -78,6 +79,16 @@ export function openFplEmbeddedWebView(
     return { openedNative: true };
   }
   return { openedNative: false };
+}
+
+export function requestNativeFplLogin(email: string, password: string): boolean {
+  if (!window.FplEdgeNative?.loginFpl) return false;
+  try {
+    window.FplEdgeNative.loginFpl(email, password);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function requestNativeLiveSquadSync(): boolean {

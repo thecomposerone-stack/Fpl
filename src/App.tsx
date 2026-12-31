@@ -369,10 +369,6 @@ export default function App() {
       if (state.connected) {
         setPlanToast('متصل بحساب FPL — تم حفظ الجلسة محلياً.');
         window.setTimeout(() => setPlanToast(null), 3200);
-        const entryId = activeAccountRef.current?.entryId || 0;
-        if (entryId > 0) {
-          void syncFplEntryRef.current?.(entryId, { silent: true });
-        }
       }
     });
     const unsubBundle = subscribeFplNativeBundle((rawPayload) => {
