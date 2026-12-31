@@ -2,10 +2,14 @@ package com.fpledge.app;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -13,7 +17,9 @@ import android.os.Message;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -21,20 +27,40 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
+
+import org.json.JSONObject;
 
 import java.util.Locale;
 
 public class MainActivity extends Activity {
 
+    private static final String FPL_ORIGIN = "https://fantasy.premierleague.com";
+
     private LocalAssetHttpServer localServer;
     private WebView webView;
     private LinearLayout errorOverlay;
     private TextView errorDetail;
+
+    // Embedded lightweight FPL WebView browser overlay (no external browser)
+    private LinearLayout fplOverlay;
+    private WebView fplWebView;
+    private ProgressBar fplProgressBar;
+    private TextView fplStatusTitle;
+    private EditText fplAddressBar;
+    private Button fplBackNavBtn;
+    private Button fplFwdNavBtn;
+    private boolean fplSessionConnected = false;
+    private String lastFplUrl = FPL_ORIGIN + "/my-team";
+    private String pendingLineupJson = null;
+
     private Dialog authPopupDialog;
     private WebView authPopupWebView;
     private OnBackInvokedCallback backInvokedCallback;
@@ -44,27 +70,35 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        getWindow().setStatusBarColor(Color.parseColor("#070B14"));
-        getWindow().setNavigationBarColor(Color.parseColor("#070B14"));
+        getWindow().setStatusBarColor(Color.parseColor("#0B0F14"));
+        getWindow().setNavigationBarColor(Color.parseColor("#0B0F14"));
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#070B14"));
+        root.setBackgroundColor(Color.parseColor("#0B0F14"));
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#070B14"));
-        configureWebViewSettings(webView.getSettings());
+        webView.setBackgroundColor(Color.parseColor("#0B0F14"));
+        configureMainWebViewSettings(webView.getSettings());
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(webView, true);
 
+        // Lightweight bridge for embedded FPL WebView + device capabilities
+        webView.addJavascriptInterface(new FplEdgeNativeBridge(), "FplEdgeNative");
         webView.setWebViewClient(new MainWebViewClient());
         webView.setWebChromeClient(new MainWebChromeClient());
+
+        fplOverlay = buildFplWebViewOverlay();
+        fplOverlay.setVisibility(View.GONE);
 
         errorOverlay = buildErrorOverlay();
         errorOverlay.setVisibility(View.GONE);
 
         root.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(fplOverlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(errorOverlay, new FrameLayout.LayoutParams(
@@ -73,6 +107,9 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         registerBackNavigation();
+
+        // Check existing persisted FPL session cookies on startup
+        fplSessionConnected = hasFplAuthCookies();
 
         try {
             localServer = new LocalAssetHttpServer(getAssets(), BuildConfig.DEFAULT_API_BASE_URL);
@@ -84,7 +121,7 @@ public class MainActivity extends Activity {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private void configureWebViewSettings(WebSettings settings) {
+    private void configureMainWebViewSettings(WebSettings settings) {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
@@ -95,7 +132,14 @@ public class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        // Remove "; wv" marker so Google Sign-In OAuth popups succeed cleanly inside WebView
+        // Keep WebView lean and secure
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setGeolocationEnabled(false);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setSupportZoom(false);
+
+        // Remove "; wv" marker so Google/FPL auth flows succeed smoothly inside WebView
         String ua = settings.getUserAgentString();
         if (ua != null) {
             ua = ua.replace("; wv)", ")").replace("; wv", "").replaceAll("Version/\\d+\\.\\d+\\s*", "");
@@ -103,17 +147,564 @@ public class MainActivity extends Activity {
         }
     }
 
+    @SuppressLint("SetJavaScriptEnabled")
+    private void configureFplWebViewSettings(WebSettings settings) {
+        configureMainWebViewSettings(settings);
+        settings.setSupportMultipleWindows(false);
+        settings.setSupportZoom(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+    }
+
+    private LinearLayout buildFplWebViewOverlay() {
+        float density = getResources().getDisplayMetrics().density;
+        int padH = (int) (10 * density);
+        int padV = (int) (8 * density);
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackgroundColor(Color.parseColor("#0B0F14"));
+
+        // Row 1: Return to app + Live status title + Live Sync button
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setBackgroundColor(Color.parseColor("#111827"));
+        topBar.setPadding(padH, padV, padH, padV);
+
+        Button backBtn = new Button(this);
+        backBtn.setText("العودة");
+        backBtn.setAllCaps(false);
+        backBtn.setTextSize(12f);
+        backBtn.setTypeface(null, Typeface.BOLD);
+        backBtn.setTextColor(Color.parseColor("#E2E8F0"));
+        GradientDrawable ghostBg = new GradientDrawable();
+        ghostBg.setColor(Color.parseColor("#1E293B"));
+        ghostBg.setCornerRadius(10 * density);
+        backBtn.setBackground(ghostBg);
+        int btnPadH = (int) (10 * density);
+        backBtn.setPadding(btnPadH, 0, btnPadH, 0);
+        backBtn.setMinimumHeight((int) (36 * density));
+        backBtn.setMinimumWidth(0);
+        backBtn.setOnClickListener(v -> closeFplOverlay());
+
+        fplStatusTitle = new TextView(this);
+        fplStatusTitle.setText("Fantasy Premier League");
+        fplStatusTitle.setTextColor(Color.parseColor("#F3F4F6"));
+        fplStatusTitle.setTextSize(12.5f);
+        fplStatusTitle.setTypeface(null, Typeface.BOLD);
+        fplStatusTitle.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        titleParams.setMargins(padH, 0, padH, 0);
+
+        Button liveSyncBtn = new Button(this);
+        liveSyncBtn.setText("سحب حي");
+        liveSyncBtn.setAllCaps(false);
+        liveSyncBtn.setTextSize(12f);
+        liveSyncBtn.setTypeface(null, Typeface.BOLD);
+        liveSyncBtn.setTextColor(Color.parseColor("#05140E"));
+        GradientDrawable syncBg = new GradientDrawable();
+        syncBg.setColor(Color.parseColor("#10B981"));
+        syncBg.setCornerRadius(10 * density);
+        liveSyncBtn.setBackground(syncBg);
+        liveSyncBtn.setPadding(btnPadH, 0, btnPadH, 0);
+        liveSyncBtn.setMinimumHeight((int) (36 * density));
+        liveSyncBtn.setMinimumWidth(0);
+        liveSyncBtn.setOnClickListener(v -> injectLiveSquadExtraction());
+
+        topBar.addView(backBtn);
+        topBar.addView(fplStatusTitle, titleParams);
+        topBar.addView(liveSyncBtn);
+
+        // Row 2: Simple Browser Navigation Controls + Editable Address Bar
+        LinearLayout navBar = new LinearLayout(this);
+        navBar.setOrientation(LinearLayout.HORIZONTAL);
+        navBar.setGravity(Gravity.CENTER_VERTICAL);
+        navBar.setBackgroundColor(Color.parseColor("#0F172A"));
+        navBar.setPadding(padH, (int) (6 * density), padH, (int) (6 * density));
+
+        fplBackNavBtn = makeBrowserIconBtn("‹", density, () -> {
+            if (fplWebView != null && fplWebView.canGoBack()) fplWebView.goBack();
+        });
+        fplFwdNavBtn = makeBrowserIconBtn("›", density, () -> {
+            if (fplWebView != null && fplWebView.canGoForward()) fplWebView.goForward();
+        });
+        Button reloadBtn = makeBrowserIconBtn("↻", density, () -> {
+            if (fplWebView != null) fplWebView.reload();
+        });
+
+        fplAddressBar = new EditText(this);
+        fplAddressBar.setText(FPL_ORIGIN + "/my-team");
+        fplAddressBar.setSingleLine(true);
+        fplAddressBar.setTextSize(11.5f);
+        fplAddressBar.setTextColor(Color.parseColor("#E2E8F0"));
+        fplAddressBar.setHintTextColor(Color.parseColor("#64748B"));
+        fplAddressBar.setHint("fantasy.premierleague.com/...");
+        fplAddressBar.setImeOptions(EditorInfo.IME_ACTION_GO);
+        fplAddressBar.setTypeface(Typeface.MONOSPACE);
+        GradientDrawable addrBg = new GradientDrawable();
+        addrBg.setColor(Color.parseColor("#0B0F14"));
+        addrBg.setStroke((int) density, Color.parseColor("#334155"));
+        addrBg.setCornerRadius(8 * density);
+        fplAddressBar.setBackground(addrBg);
+        int addrPadH = (int) (10 * density);
+        fplAddressBar.setPadding(addrPadH, (int) (6 * density), addrPadH, (int) (6 * density));
+        LinearLayout.LayoutParams addrParams = new LinearLayout.LayoutParams(
+                0, (int) (36 * density), 1f);
+        addrParams.setMargins((int) (6 * density), 0, (int) (6 * density), 0);
+        fplAddressBar.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                navigateFplAddressBar(v.getText().toString());
+                return true;
+            }
+            return false;
+        });
+
+        navBar.addView(fplBackNavBtn);
+        navBar.addView(fplFwdNavBtn);
+        navBar.addView(fplAddressBar, addrParams);
+        navBar.addView(reloadBtn);
+
+        // Row 3: Quick Game Server Shortcuts
+        HorizontalScrollView shortcutsScroll = new HorizontalScrollView(this);
+        shortcutsScroll.setHorizontalScrollBarEnabled(false);
+        shortcutsScroll.setBackgroundColor(Color.parseColor("#0B0F14"));
+        LinearLayout shortcutsRow = new LinearLayout(this);
+        shortcutsRow.setOrientation(LinearLayout.HORIZONTAL);
+        shortcutsRow.setPadding(padH, (int) (4 * density), padH, (int) (6 * density));
+        shortcutsRow.addView(makeShortcutBtn("فريقي", FPL_ORIGIN + "/my-team", density));
+        shortcutsRow.addView(makeShortcutBtn("التبديلات", FPL_ORIGIN + "/transfers", density));
+        shortcutsRow.addView(makeShortcutBtn("المباريات", FPL_ORIGIN + "/fixtures", density));
+        shortcutsRow.addView(makeShortcutBtn("تسجيل الدخول", FPL_ORIGIN + "/", density));
+        shortcutsRow.addView(makeShortcutBtn("API فريقي", FPL_ORIGIN + "/api/me/", density));
+        shortcutsScroll.addView(shortcutsRow);
+
+        // Simple thin horizontal progress bar
+        fplProgressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        fplProgressBar.setMax(100);
+        fplProgressBar.setProgress(0);
+        fplProgressBar.setVisibility(View.GONE);
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int) (3 * density));
+
+        container.addView(topBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        container.addView(navBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        container.addView(shortcutsScroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        container.addView(fplProgressBar, barParams);
+
+        return container;
+    }
+
+    private Button makeBrowserIconBtn(String label, float density, Runnable onClick) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(16f);
+        b.setTextColor(Color.parseColor("#CBD5E1"));
+        b.setBackgroundColor(Color.TRANSPARENT);
+        int w = (int) (34 * density);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, (int) (36 * density));
+        b.setLayoutParams(lp);
+        b.setPadding(0, 0, 0, 0);
+        b.setMinimumWidth(0);
+        b.setMinimumHeight(0);
+        b.setOnClickListener(v -> onClick.run());
+        return b;
+    }
+
+    private Button makeShortcutBtn(String label, String url, float density) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(11f);
+        b.setTypeface(null, Typeface.BOLD);
+        b.setTextColor(Color.parseColor("#CBD5E1"));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor("#161F2C"));
+        bg.setStroke((int) density, Color.parseColor("#263244"));
+        bg.setCornerRadius(8 * density);
+        b.setBackground(bg);
+        int px = (int) (10 * density);
+        b.setPadding(px, 0, px, 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, (int) (30 * density));
+        lp.setMargins(0, 0, (int) (6 * density), 0);
+        b.setLayoutParams(lp);
+        b.setMinimumWidth(0);
+        b.setMinimumHeight(0);
+        b.setOnClickListener(v -> {
+            ensureFplWebViewCreated();
+            lastFplUrl = url;
+            if (fplAddressBar != null) fplAddressBar.setText(url);
+            fplWebView.loadUrl(url);
+        });
+        return b;
+    }
+
+    private void navigateFplAddressBar(String rawInput) {
+        if (rawInput == null) return;
+        String trimmed = rawInput.trim();
+        if (trimmed.isEmpty()) return;
+        String candidate;
+        if (trimmed.startsWith("/")) {
+            candidate = FPL_ORIGIN + trimmed;
+        } else if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+            candidate = "https://" + trimmed;
+        } else {
+            candidate = trimmed;
+        }
+        Uri uri = Uri.parse(candidate);
+        if (!isFplDomain(uri)) {
+            if (fplStatusTitle != null) {
+                fplStatusTitle.setText("مسموح فقط بنطاق fantasy.premierleague.com");
+            }
+            return;
+        }
+        ensureFplWebViewCreated();
+        lastFplUrl = candidate;
+        fplWebView.loadUrl(candidate);
+    }
+
+    private void updateNavButtonsState() {
+        if (fplWebView == null) return;
+        if (fplBackNavBtn != null) {
+            boolean can = fplWebView.canGoBack();
+            fplBackNavBtn.setEnabled(can);
+            fplBackNavBtn.setAlpha(can ? 1f : 0.35f);
+        }
+        if (fplFwdNavBtn != null) {
+            boolean can = fplWebView.canGoForward();
+            fplFwdNavBtn.setEnabled(can);
+            fplFwdNavBtn.setAlpha(can ? 1f : 0.35f);
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void ensureFplWebViewCreated() {
+        if (fplWebView != null) return;
+        fplWebView = new WebView(this);
+        fplWebView.setBackgroundColor(Color.parseColor("#0B0F14"));
+        configureFplWebViewSettings(fplWebView.getSettings());
+
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(fplWebView, true);
+
+        fplWebView.addJavascriptInterface(new FplSyncJsBridge(), "FplEdgeSync");
+
+        fplWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
+                if (!"http".equals(scheme) && !"https".equals(scheme)) {
+                    openExternalUri(uri);
+                    return true;
+                }
+                // Keep ALL FPL & Premier League & auth domains strictly inside this WebView
+                if (isFplDomain(uri) || isAuthDomain(uri)) {
+                    return false;
+                }
+                openExternalUri(uri);
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                CookieManager.getInstance().flush();
+                if (url != null) {
+                    lastFplUrl = url;
+                    if (fplAddressBar != null) fplAddressBar.setText(url);
+                }
+                updateNavButtonsState();
+                boolean nowConnected = hasFplAuthCookies();
+                boolean wasConnected = fplSessionConnected;
+                fplSessionConnected = nowConnected;
+                updateFplOverlayTitle(nowConnected);
+                if (nowConnected != wasConnected || isFplTeamPage(url)) {
+                    notifyJsSessionChanged(nowConnected, url);
+                }
+                if (pendingLineupJson != null && nowConnected && isFplDomain(Uri.parse(url == null ? "" : url))) {
+                    String toApply = pendingLineupJson;
+                    pendingLineupJson = null;
+                    injectLiveApplyLineup(toApply);
+                }
+            }
+        });
+
+        fplWebView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                if (fplProgressBar == null) return;
+                if (newProgress >= 100) {
+                    fplProgressBar.setVisibility(View.GONE);
+                } else {
+                    fplProgressBar.setVisibility(View.VISIBLE);
+                    fplProgressBar.setProgress(newProgress);
+                }
+            }
+        });
+
+        fplOverlay.addView(fplWebView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+    }
+
+    private void openFplOverlay(String targetUrl, String mode) {
+        runOnUiThread(() -> {
+            ensureFplWebViewCreated();
+            String safeUrl = (targetUrl != null && isFplDomain(Uri.parse(targetUrl)))
+                    ? targetUrl
+                    : FPL_ORIGIN + "/my-team";
+            lastFplUrl = safeUrl;
+            if (fplAddressBar != null) fplAddressBar.setText(safeUrl);
+            updateFplOverlayTitle(hasFplAuthCookies());
+            fplOverlay.setVisibility(View.VISIBLE);
+            fplWebView.loadUrl(safeUrl);
+        });
+    }
+
+    private void injectLiveSquadExtraction() {
+        runOnUiThread(() -> {
+            ensureFplWebViewCreated();
+            if (fplStatusTitle != null) fplStatusTitle.setText("جارٍ السحب الحي من FPL...");
+            String script = "(async()=>{try{"
+                    + "if(!location.hostname.endsWith('fantasy.premierleague.com')){"
+                    + "window.FplEdgeSync.onActionResult('sync',false,'افتح موقع FPL وسجّل دخولك أولاً.');return;}"
+                    + "const j=async(u)=>{const r=await fetch(u,{credentials:'include'});if(!r.ok)throw new Error('HTTP_'+r.status);return r.json();};"
+                    + "const me=await j('/api/me/');const eid=me&&me.player&&me.player.entry;"
+                    + "if(!eid){window.FplEdgeSync.onActionResult('sync',false,'سجّل الدخول بحسابك في FPL أولاً.');return;}"
+                    + "const entry=await j('/api/entry/'+eid+'/');const gw=entry.current_event||1;"
+                    + "let ft=1;try{const mt=await j('/api/my-team/'+eid+'/');if(mt&&mt.transfers&&typeof mt.transfers.limit==='number')ft=Math.max(1,mt.transfers.limit-(mt.transfers.made||0));}catch(e){}"
+                    + "const [hist,picks]=await Promise.all([j('/api/entry/'+eid+'/history/'),j('/api/entry/'+eid+'/event/'+gw+'/picks/')]);"
+                    + "window.FplEdgeSync.onBundleCaptured(JSON.stringify({entry,historyPayload:hist,picksPayload:picks,freeTransfersEstimate:ft}));"
+                    + "}catch(err){window.FplEdgeSync.onActionResult('sync',false,'تعذر السحب الحي: '+(err&&err.message||'تأكد من تسجيل الدخول'));}})();";
+            fplWebView.evaluateJavascript(script, null);
+        });
+    }
+
+    private void injectLiveApplyLineup(String picksJson) {
+        runOnUiThread(() -> {
+            ensureFplWebViewCreated();
+            if (fplStatusTitle != null) fplStatusTitle.setText("جارٍ رفع التشكيلة لخادم FPL...");
+            String quotedPicks = JSONObject.quote(picksJson);
+            String script = "(async()=>{try{"
+                    + "const picks=JSON.parse(" + quotedPicks + ");"
+                    + "const j=async(u,opt)=>{const r=await fetch(u,{credentials:'include',...opt});if(!r.ok)throw new Error('HTTP_'+r.status);return r.json();};"
+                    + "const me=await j('/api/me/');const eid=me&&me.player&&me.player.entry;"
+                    + "if(!eid){window.FplEdgeSync.onActionResult('apply_lineup',false,'سجّل الدخول في FPL أولاً.');return;}"
+                    + "await j('/api/my-team/'+eid+'/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({picks,chip:null})});"
+                    + "window.FplEdgeSync.onActionResult('apply_lineup',true,'تم رفع التشكيلة بنجاح إلى خادم FPL مباشرة.');"
+                    + "}catch(err){window.FplEdgeSync.onActionResult('apply_lineup',false,'رفض خادم FPL رفع التشكيلة: '+(err&&err.message||'خطأ'));}})();";
+            fplWebView.evaluateJavascript(script, null);
+        });
+    }
+
+    private class FplSyncJsBridge {
+        @JavascriptInterface
+        public void onBundleCaptured(String rawJson) {
+            if (rawJson == null || rawJson.isEmpty()) return;
+            if (!isFplDomain(Uri.parse(lastFplUrl == null ? "" : lastFplUrl))) return;
+            runOnUiThread(() -> {
+                String safeJson = JSONObject.quote(rawJson);
+                String js = "window.__onFplNativeBundleReceived && window.__onFplNativeBundleReceived(JSON.parse(" + safeJson + "));";
+                if (webView != null) webView.evaluateJavascript(js, null);
+                updateFplOverlayTitle(true);
+                closeFplOverlay();
+            });
+        }
+
+        @JavascriptInterface
+        public void onActionResult(String action, boolean ok, String message) {
+            if (!isFplDomain(Uri.parse(lastFplUrl == null ? "" : lastFplUrl))) return;
+            runOnUiThread(() -> {
+                if (fplStatusTitle != null) fplStatusTitle.setText(ok ? "تم التنفيذ الحي بنجاح" : message);
+                String payload = "{\"action\":" + JSONObject.quote(action == null ? "sync" : action)
+                        + ",\"ok\":" + ok
+                        + ",\"message\":" + JSONObject.quote(message == null ? "" : message) + "}";
+                if (webView != null) {
+                    webView.evaluateJavascript("window.__onFplNativeActionResult && window.__onFplNativeActionResult(" + payload + ");", null);
+                }
+                if (ok && "apply_lineup".equals(action)) {
+                    closeFplOverlay();
+                }
+            });
+        }
+    }
+
+    private void closeFplOverlay() {
+        runOnUiThread(() -> {
+            CookieManager.getInstance().flush();
+            boolean nowConnected = hasFplAuthCookies();
+            fplSessionConnected = nowConnected;
+            fplOverlay.setVisibility(View.GONE);
+            notifyJsSessionChanged(nowConnected, lastFplUrl);
+        });
+    }
+
+    private void updateFplOverlayTitle(boolean connected) {
+        if (fplStatusTitle == null) return;
+        fplStatusTitle.setText(connected ? "متصل بحساب FPL" : "تسجيل الدخول إلى FPL");
+    }
+
+    private boolean isFplDomain(Uri uri) {
+        if (uri == null || uri.getHost() == null) return false;
+        String lower = uri.getHost().toLowerCase(Locale.US);
+        return lower.equals("fantasy.premierleague.com")
+                || lower.endsWith(".premierleague.com")
+                || lower.equals("premierleague.com")
+                || lower.endsWith(".pingone.com")
+                || lower.endsWith(".pingidentity.com");
+    }
+
+    private boolean isAuthDomain(Uri uri) {
+        if (uri == null || uri.getHost() == null) return false;
+        String lower = uri.getHost().toLowerCase(Locale.US);
+        return lower.equals("accounts.google.com")
+                || lower.endsWith(".google.com")
+                || lower.endsWith(".googleapis.com")
+                || lower.endsWith(".gstatic.com")
+                || lower.endsWith(".firebaseapp.com")
+                || lower.endsWith(".web.app")
+                || lower.endsWith(".apple.com")
+                || lower.endsWith(".facebook.com");
+    }
+
+    private boolean isFplTeamPage(String url) {
+        if (url == null) return false;
+        String lower = url.toLowerCase(Locale.US);
+        return lower.contains("fantasy.premierleague.com/my-team")
+                || lower.contains("fantasy.premierleague.com/transfers")
+                || lower.contains("fantasy.premierleague.com/entry/");
+    }
+
+    private boolean hasFplAuthCookies() {
+        try {
+            String raw = CookieManager.getInstance().getCookie(FPL_ORIGIN);
+            if (raw == null || raw.isEmpty()) return false;
+            String lower = raw.toLowerCase(Locale.US);
+            return lower.contains("pl_profile=")
+                    || lower.contains("sessionid=")
+                    || lower.contains("authorization=");
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void notifyJsSessionChanged(boolean connected, String url) {
+        if (webView == null) return;
+        String safeUrl = url == null ? "" : url.replace("'", "");
+        String js = "window.__onFplNativeSessionChanged && window.__onFplNativeSessionChanged({"
+                + "connected:" + connected + ","
+                + "url:'" + safeUrl + "'"
+                + "});";
+        webView.post(() -> webView.evaluateJavascript(js, null));
+    }
+
+    private boolean isLowPowerDevice() {
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null) {
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                long totalRamMb = mi.totalMem / (1024L * 1024L);
+                if (totalRamMb > 0 && totalRamMb <= 4200) {
+                    return true;
+                }
+            }
+            return Runtime.getRuntime().availableProcessors() <= 4;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private class FplEdgeNativeBridge {
+        @JavascriptInterface
+        public void openFplWebView(String url, String mode) {
+            openFplOverlay(url, mode);
+        }
+
+        @JavascriptInterface
+        public void closeFplWebView() {
+            closeFplOverlay();
+        }
+
+        @JavascriptInterface
+        public String getFplSessionStatus() {
+            boolean connected = hasFplAuthCookies();
+            String safeUrl = lastFplUrl == null ? "" : lastFplUrl.replace("\"", "");
+            return "{\"connected\":" + connected + ",\"lastUrl\":\"" + safeUrl + "\"}";
+        }
+
+        @JavascriptInterface
+        public void clearFplSession() {
+            runOnUiThread(() -> {
+                CookieManager cm = CookieManager.getInstance();
+                cm.removeAllCookies(val -> {
+                    cm.flush();
+                    fplSessionConnected = false;
+                    notifyJsSessionChanged(false, "");
+                });
+            });
+        }
+
+        @JavascriptInterface
+        public boolean isLowPower() {
+            return isLowPowerDevice();
+        }
+
+        @JavascriptInterface
+        public void syncLiveSquadFromFpl() {
+            runOnUiThread(() -> {
+                if (hasFplAuthCookies()) {
+                    ensureFplWebViewCreated();
+                    fplOverlay.setVisibility(View.VISIBLE);
+                    if (!isFplDomain(Uri.parse(lastFplUrl == null ? "" : lastFplUrl))) {
+                        fplWebView.loadUrl(FPL_ORIGIN + "/my-team");
+                    }
+                    injectLiveSquadExtraction();
+                } else {
+                    openFplOverlay(FPL_ORIGIN + "/", "connect");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void applyLiveLineupInFpl(String picksJson) {
+            if (picksJson == null || picksJson.isEmpty()) return;
+            runOnUiThread(() -> {
+                if (hasFplAuthCookies()) {
+                    ensureFplWebViewCreated();
+                    fplOverlay.setVisibility(View.VISIBLE);
+                    if (isFplDomain(Uri.parse(lastFplUrl == null ? "" : lastFplUrl))) {
+                        injectLiveApplyLineup(picksJson);
+                    } else {
+                        pendingLineupJson = picksJson;
+                        fplWebView.loadUrl(FPL_ORIGIN + "/my-team");
+                    }
+                } else {
+                    pendingLineupJson = picksJson;
+                    openFplOverlay(FPL_ORIGIN + "/", "connect");
+                }
+            });
+        }
+    }
+
     private LinearLayout buildErrorOverlay() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(Color.parseColor("#070B14"));
+        box.setBackgroundColor(Color.parseColor("#0B0F14"));
         int pad = (int) (24 * getResources().getDisplayMetrics().density);
         box.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
         title.setText("FPL EDGE");
-        title.setTextColor(Color.parseColor("#00E59B"));
+        title.setTextColor(Color.parseColor("#10B981"));
         title.setTextSize(22f);
         title.setGravity(Gravity.CENTER);
 
@@ -125,8 +716,8 @@ public class MainActivity extends Activity {
 
         Button retryBtn = new Button(this);
         retryBtn.setText("إعادة المحاولة");
-        retryBtn.setTextColor(Color.parseColor("#03150E"));
-        retryBtn.setBackgroundColor(Color.parseColor("#00E59B"));
+        retryBtn.setTextColor(Color.parseColor("#05140E"));
+        retryBtn.setBackgroundColor(Color.parseColor("#10B981"));
         retryBtn.setOnClickListener(v -> {
             errorOverlay.setVisibility(View.GONE);
             if (localServer != null) {
@@ -157,13 +748,7 @@ public class MainActivity extends Activity {
         if ("localhost".equals(lower) || "127.0.0.1".equals(lower)) {
             return true;
         }
-        return lower.equals("accounts.google.com")
-                || lower.endsWith(".google.com")
-                || lower.endsWith(".googleapis.com")
-                || lower.endsWith(".gstatic.com")
-                || lower.endsWith(".firebaseapp.com")
-                || lower.endsWith(".web.app")
-                || lower.endsWith(".run.app");
+        return isAuthDomain(uri) || lower.endsWith(".run.app");
     }
 
     private void openExternalUri(Uri uri) {
@@ -180,6 +765,11 @@ public class MainActivity extends Activity {
             Uri uri = request.getUrl();
             String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
             if ("http".equals(scheme) || "https".equals(scheme)) {
+                // Never escape fantasy.premierleague.com to external browser
+                if (isFplDomain(uri)) {
+                    openFplOverlay(uri.toString(), "browse");
+                    return true;
+                }
                 if (isInAppOrigin(uri)) {
                     return false;
                 }
@@ -212,8 +802,8 @@ public class MainActivity extends Activity {
 
             authPopupDialog = new Dialog(MainActivity.this, android.R.style.Theme_DeviceDefault_NoActionBar);
             authPopupWebView = new WebView(MainActivity.this);
-            authPopupWebView.setBackgroundColor(Color.parseColor("#070B14"));
-            configureWebViewSettings(authPopupWebView.getSettings());
+            authPopupWebView.setBackgroundColor(Color.parseColor("#0B0F14"));
+            configureMainWebViewSettings(authPopupWebView.getSettings());
 
             CookieManager cookies = CookieManager.getInstance();
             cookies.setAcceptCookie(true);
@@ -223,6 +813,11 @@ public class MainActivity extends Activity {
                 @Override
                 public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest req) {
                     Uri uri = req.getUrl();
+                    if (isFplDomain(uri)) {
+                        closePopupDialog();
+                        openFplOverlay(uri.toString(), "browse");
+                        return true;
+                    }
                     if (isInAppOrigin(uri)) {
                         return false;
                     }
@@ -275,7 +870,13 @@ public class MainActivity extends Activity {
     private void registerBackNavigation() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             backInvokedCallback = () -> {
-                if (authPopupDialog != null && authPopupDialog.isShowing()) {
+                if (fplOverlay != null && fplOverlay.getVisibility() == View.VISIBLE) {
+                    if (fplWebView != null && fplWebView.canGoBack()) {
+                        fplWebView.goBack();
+                    } else {
+                        closeFplOverlay();
+                    }
+                } else if (authPopupDialog != null && authPopupDialog.isShowing()) {
                     closePopupDialog();
                 } else if (webView != null && webView.canGoBack()) {
                     webView.goBack();
@@ -292,7 +893,13 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
-        if (authPopupDialog != null && authPopupDialog.isShowing()) {
+        if (fplOverlay != null && fplOverlay.getVisibility() == View.VISIBLE) {
+            if (fplWebView != null && fplWebView.canGoBack()) {
+                fplWebView.goBack();
+            } else {
+                closeFplOverlay();
+            }
+        } else if (authPopupDialog != null && authPopupDialog.isShowing()) {
             closePopupDialog();
         } else if (webView != null && webView.canGoBack()) {
             webView.goBack();
@@ -304,6 +911,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         CookieManager.getInstance().flush();
+        if (fplWebView != null) fplWebView.onPause();
         if (webView != null) webView.onPause();
         super.onPause();
     }
@@ -312,6 +920,12 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (webView != null) webView.onResume();
+        if (fplWebView != null) fplWebView.onResume();
+        boolean nowConnected = hasFplAuthCookies();
+        if (nowConnected != fplSessionConnected) {
+            fplSessionConnected = nowConnected;
+            notifyJsSessionChanged(nowConnected, lastFplUrl);
+        }
     }
 
     @Override
@@ -322,6 +936,10 @@ public class MainActivity extends Activity {
         }
         if (localServer != null) {
             localServer.stop();
+        }
+        if (fplWebView != null) {
+            fplWebView.destroy();
+            fplWebView = null;
         }
         if (webView != null) {
             webView.destroy();

@@ -28,7 +28,7 @@ import { apiFetch } from '../utils/apiClient';
 import { PlayerGwBars, PlayerHeatmapPitch } from './Charts';
 import { InfoHint, posLabelAr } from './UxHelpers';
 
-type ModalTab = 'model' | 'matches' | 'attack' | 'pass' | 'dribble' | 'defence' | 'fpl';
+type ModalTab = 'model' | 'scenarios' | 'matches' | 'attack' | 'pass' | 'dribble' | 'defence' | 'fpl';
 type SelectedTimelineKey =
   | { kind: 'played'; round: number; index: number }
   | { kind: 'upcoming'; gw: number; index: number };
@@ -525,6 +525,7 @@ export function PlayerModal({
   onClose: () => void;
 }) {
   const [subTab, setSubTab] = useState<ModalTab>('model');
+  const [scenario, setScenario] = useState<'floor' | 'expected' | 'upside'>('expected');
   const [summary, setSummary] = useState<PlayerSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [timelineFilter, setTimelineFilter] = useState<'all' | 'played' | 'upcoming'>('all');
@@ -681,12 +682,12 @@ export function PlayerModal({
 
   return (
     <div
-      className="fixed inset-0 z-[75] overflow-y-auto bg-black/80 backdrop-blur-xs pt-[max(1rem,var(--safe-area-inset-top))] pb-8"
+      className="fixed inset-0 z-[75] overflow-y-auto bg-black/68 backdrop-blur-[6px] pt-[max(1rem,var(--safe-area-inset-top))] pb-8"
       onClick={onClose}
     >
       <div className="min-h-full flex items-end sm:items-center justify-center p-2 sm:p-4">
         <div
-          className="w-full max-w-[920px] surface-menu rounded-2xl p-4 sm:p-6"
+          className="w-full max-w-[920px] glass-modal p-4 sm:p-6"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
@@ -829,6 +830,7 @@ export function PlayerModal({
                 className="input-dark px-3 text-xs font-bold text-white flex-1 sm:min-w-[230px]"
               >
                 <option value="model">التحليل الاحتمالي (10,000 محاكاة)</option>
+                <option value="scenarios">محاكاة السيناريو والسقف الأقصى (Upside)</option>
                 <option value="matches">المباريات والجدول ({reversedHistory.length + upcomingForecasts.length})</option>
                 <option value="attack">الهجوم والتسديد</option>
                 <option value="pass">الصناعة والتمريرات</option>
@@ -840,7 +842,114 @@ export function PlayerModal({
           </div>
 
           {/* Probabilistic Prediction Engine & 10,000-MC Breakdown */}
-          {subTab === 'model' ? (
+          {subTab === 'scenarios' ? (() => {
+            const mean = Math.max(0.5, xpNext);
+            const std = Math.max(1.2, player.prediction?.monteCarlo?.stdDev ?? (ceiling - floor) / 2.6);
+            const activeVal = scenario === 'floor' ? floor : scenario === 'upside' ? ceiling : mean;
+            const minX = 0;
+            const maxX = Math.max(ceiling + 4, Math.ceil(mean + std * 2.8));
+            const W = 520;
+            const H = 155;
+            const padX = 22;
+            const padTop = 24;
+            const padBot = 22;
+            const innerW = W - padX * 2;
+            const innerH = H - padTop - padBot;
+            const steps = 36;
+            const pts: Array<{ x: number; y: number }> = [];
+            let maxY = 0;
+            for (let i = 0; i <= steps; i++) {
+              const score = minX + ((maxX - minX) * i) / steps;
+              const z = (score - mean) / std;
+              const skew = z > 0 ? 0.82 : 1.2;
+              const d = Math.exp(-0.5 * Math.pow(z * skew, 2));
+              if (d > maxY) maxY = d;
+              pts.push({ x: i / steps, y: d });
+            }
+            const norm = pts.map((p) => ({ x: p.x, y: maxY > 0 ? p.y / maxY : 0 }));
+            const linePath = norm
+              .map((p, i) => `${i === 0 ? 'M' : 'L'} ${(padX + p.x * innerW).toFixed(1)} ${(padTop + (1 - p.y) * innerH).toFixed(1)}`)
+              .join(' ');
+            const areaPath = `${linePath} L ${(padX + innerW).toFixed(1)} ${(padTop + innerH).toFixed(1)} L ${padX.toFixed(1)} ${(padTop + innerH).toFixed(1)} Z`;
+            const ratio = Math.max(0.04, Math.min(0.96, (activeVal - minX) / Math.max(1, maxX - minX)));
+            const activeX = padX + ratio * innerW;
+            const activeIdx = Math.min(norm.length - 1, Math.max(0, Math.round(ratio * (norm.length - 1))));
+            const activeY = padTop + (1 - (norm[activeIdx]?.y ?? 0.5)) * innerH;
+            const p5 = player.prediction?.monteCarlo?.p5Plus;
+            const p10 = player.prediction?.monteCarlo?.p10Plus;
+            const own = player.selectedByPercent;
+            const riskTag = own >= 35 ? 'مخاطرة منخفضة (قالب)' : own >= 15 ? 'فارق متوسط' : 'فارق هجومي (Differential)';
+            return (
+              <div className="mt-3 surface-sub p-3.5 sm:p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="font-bold text-xs sm:text-sm text-white">محاكاة سقف النقاط (مدمجة)</h4>
+                  <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0B0F14] border border-white/[0.08]">
+                    {(
+                      [
+                        { key: 'floor', label: 'الحد الأدنى' },
+                        { key: 'expected', label: 'المتوقع' },
+                        { key: 'upside', label: 'السقف الأقصى' },
+                      ] as const
+                    ).map((s) => (
+                      <button
+                        key={s.key}
+                        type="button"
+                        onClick={() => setScenario(s.key)}
+                        className={`px-2.5 min-h-[34px] rounded-md text-[11px] font-bold cursor-pointer transition ${
+                          scenario === s.key
+                            ? 'bg-[#10B981] text-[#05140E]'
+                            : 'text-[var(--muted)] hover:text-white'
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="py-1.5 border-e border-white/[0.08]">
+                    <div className="text-[10.5px] text-[var(--muted)]">الأدنى (P10)</div>
+                    <div dir="ltr" className="num font-bold text-base text-slate-200 tabular-nums">{floor}</div>
+                  </div>
+                  <div className="py-1.5 border-e border-white/[0.08]">
+                    <div className="text-[10.5px] text-[var(--muted)]">المتوقع (xP)</div>
+                    <div dir="ltr" className="num font-black text-base text-[#10B981] tabular-nums">{xpNext}</div>
+                  </div>
+                  <div className="py-1.5">
+                    <div className="text-[10.5px] text-[var(--muted)]">السقف (P90)</div>
+                    <div dir="ltr" className="num font-bold text-base text-[#F59E0B] tabular-nums">{ceiling}</div>
+                  </div>
+                </div>
+                <div dir="ltr" className="w-full">
+                  <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto overflow-visible">
+                    <defs>
+                      <linearGradient id="playerUpsideGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#10B981" stopOpacity="0.28" />
+                        <stop offset="100%" stopColor="#10B981" stopOpacity="0.02" />
+                      </linearGradient>
+                    </defs>
+                    <line x1={padX} y1={padTop + innerH} x2={padX + innerW} y2={padTop + innerH} stroke="rgba(255,255,255,0.1)" />
+                    <path d={areaPath} fill="url(#playerUpsideGrad)" />
+                    <path d={linePath} fill="none" stroke="#10B981" strokeWidth="2.5" strokeLinecap="round" />
+                    <line x1={activeX} y1={activeY} x2={activeX} y2={padTop + innerH} stroke={scenario === 'upside' ? '#F59E0B' : '#10B981'} strokeDasharray="4 3" />
+                    <circle cx={activeX} cy={activeY} r="5.5" fill={scenario === 'upside' ? '#F59E0B' : '#10B981'} stroke="#111827" strokeWidth="2" />
+                    <text x={Math.min(W - 46, Math.max(46, activeX))} y={Math.max(14, activeY - 10)} textAnchor="middle" fill={scenario === 'upside' ? '#FCD34D' : '#34D399'} fontSize="12" fontWeight="700" className="num">
+                      {activeVal.toFixed(1)} pts
+                    </text>
+                  </svg>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-white/[0.08] text-[var(--muted)]">
+                  <span>التصنيف: <strong className="text-white">{riskTag}</strong> ({own.toFixed(1)}%)</span>
+                  {typeof p5 === 'number' && (
+                    <span dir="ltr" className="num tabular-nums">
+                      P(5+): <strong className="text-[#10B981]">{Math.round(p5 * 100)}%</strong>
+                      {typeof p10 === 'number' && <> · P(10+): <strong className="text-[#F59E0B]">{Math.round(p10 * 100)}%</strong></>}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })() : subTab === 'model' ? (
             <div className="mt-3 space-y-3">
               {player.prediction ? (
                 <>

@@ -1,27 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
-  BarChart3,
-  BookOpen,
-  Briefcase,
+  AlertCircle,
+  CalendarDays,
   CheckCircle2,
-  ChevronDown,
-  Cloud,
-  Flame,
-  History,
-  KeyRound,
-  LayoutDashboard,
-  Link2,
-  LogIn,
+  Home,
   RefreshCw,
   Search,
-  Server,
-  ShieldCheck,
+  Settings,
+  Shield,
   Sparkles,
-  Target,
-  UploadCloud,
-  Users,
   Wand2,
+  X,
 } from 'lucide-react';
 import type {
   BootstrapPayload,
@@ -30,14 +19,14 @@ import type {
   ManagerPick,
   OptimalSquadResult,
   Player,
+  PositionCode,
   RankMode,
   SquadUpgradePlan,
-  TabId,
 } from './types/fpl';
 import {
   FORMATIONS,
-  RANK_MODE_LABELS,
   buildDefaultEliteSquad,
+  calcPlayerXp,
   computeRankThreats,
   findBestTransfers,
   getModeRankScore,
@@ -49,48 +38,81 @@ import {
   ensureCloudUserProfile,
   loadCloudFplAccounts,
   onAuthStateChanged,
-  reloadCurrentUser,
-  resendVerificationEmail,
   sanitizeAccountId,
   saveCloudFplAccount,
   setCloudActiveAccountId,
   signInWithGoogleAccount,
   signOutAccount,
-  testFirestoreConnection,
   type FplAccountState,
   type User,
 } from './firebase';
-import {
-  DashboardView,
-  MyTeamView,
-  PlayerExplorerView,
-  TransfersView,
-} from './components/DashboardAndTeamViews';
-import {
-  AnalyticsView,
-  ComparisonView,
-  ConnectAccountModal,
-  HistoryView,
-  OptimizerView,
-} from './components/ResearchAndOptimizerViews';
-import { BreakoutEngineView } from './components/BreakoutEngineView';
-import { BacktestView } from './components/BacktestView';
-import { SeasonDecisionView } from './components/SeasonDecisionView';
-import { EplOracleView } from './components/EplOracleView';
-import { DataHealthView } from './components/DataHealthView';
+import { MyTeamView } from './components/DashboardAndTeamViews';
+import { TodayView } from './components/TodayView';
+import { ScoutView } from './components/ScoutView';
+import { FixturesView } from './components/FixturesView';
 import { PlayerModal } from './components/PlayerModal';
-import { AuthAccountModal } from './components/AuthAccountModal';
-import { ServerSettingsModal } from './components/ServerSettingsModal';
-import { FirstVisitGuide, GlossaryModal } from './components/UxHelpers';
-import { DeadlineCountdown } from './components/DeadlineCountdown';
-import { UpsideDrawer } from './components/UpsideDrawer';
-import { LoginGatePage } from './components/LoginGatePage';
+import { AuthSettingsModal } from './components/AuthSettingsModal';
+import { ConflictResolutionModal } from './components/ConflictResolutionModal';
+import type { VerifiedAccountProfile } from './auth/auth.contract';
 import { apiFetch } from './utils/apiClient';
-import { APP_COPY, IS_DEV_VARIANT } from './config/appVariant';
+import {
+  FPL_URLS,
+  detectAndApplyLowPowerFallback,
+  getFplNativeSessionState,
+  openFplEmbeddedWebView,
+  subscribeFplNativeActionResult,
+  subscribeFplNativeBundle,
+  subscribeFplSessionChanges,
+  type FplLineupPickInput,
+} from './utils/fplBridge';
+import { APP_NAME, IS_DEV_VARIANT } from './config/appVariant';
 
 const LOCAL_STORAGE_KEY = 'fpl_edge_accounts_v2';
-const ONBOARDING_DISMISS_KEY = 'fpl_edge_onboarding_dismissed_v1';
-const ENTERED_ONCE_KEY = 'fpl_edge_entered_once_v1';
+
+// Single Source of Truth Navigation Tree (4 routes ONLY)
+export type AppRoute = 'today' | 'team' | 'scout' | 'fixtures';
+
+const ROUTE_PATHS: Record<AppRoute, string> = {
+  today: '/today',
+  team: '/team',
+  scout: '/scout',
+  fixtures: '/fixtures',
+};
+
+const LEGACY_REDIRECTS: Record<string, AppRoute> = {
+  '/': 'today',
+  '/today': 'today',
+  '/dashboard': 'today',
+  '/home': 'today',
+  '/history': 'today',
+  '/season': 'today',
+  '/backtest': 'today',
+  '/data-health': 'today',
+  '/team': 'team',
+  '/squad': 'team',
+  '/optimizer': 'team',
+  '/transfers': 'team',
+  '/wildcard': 'team',
+  '/scout': 'scout',
+  '/players': 'scout',
+  '/compare': 'scout',
+  '/breakout': 'scout',
+  '/explore': 'scout',
+  '/fixtures': 'fixtures',
+  '/oracle': 'fixtures',
+  '/matches': 'fixtures',
+  '/table': 'fixtures',
+  '/analytics': 'fixtures',
+};
+
+function resolveRouteFromPathname(pathname: string): { route: AppRoute; redirected: boolean } {
+  const clean = pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  const mapped = LEGACY_REDIRECTS[clean];
+  if (mapped) {
+    return { route: mapped, redirected: clean !== ROUTE_PATHS[mapped] };
+  }
+  return { route: 'today', redirected: true };
+}
 
 interface SourcesSummary {
   lastSyncedAt: string;
@@ -110,6 +132,13 @@ interface SourcesSummary {
 interface StoredLocalWorkspace {
   activeAccountId: string;
   accounts: FplAccountState[];
+}
+
+interface PendingConflictState {
+  expectedAccountId: number | null;
+  returnedProfile: VerifiedAccountProfile;
+  alreadyExistsLocally: boolean;
+  bundle?: ManagerBundle;
 }
 
 /** Turns raw technical errors (e.g. HTTP_500) into a short Arabic message for the user. */
@@ -244,6 +273,60 @@ function loadLocalWorkspace(bootstrap: BootstrapPayload, playerById: Map<number,
   return { activeAccountId: initial.id, accounts: [initial] };
 }
 
+function buildAccountFromBundle(
+  acc: FplAccountState,
+  bundle: ManagerBundle,
+  playerById: Map<number, Player>
+): FplAccountState | null {
+  const sortedPicks = [...bundle.picks].sort((a, b) => a.position - b.position);
+  const nextStarters = sortedPicks
+    .filter((p) => p.position <= 11 && playerById.has(p.element))
+    .map((p) => p.element);
+  const nextBench = sortedPicks
+    .filter((p) => p.position > 11 && playerById.has(p.element))
+    .map((p) => p.element);
+  if (nextStarters.length !== 11 || nextBench.length !== 4) return null;
+
+  const starterPlayers = nextStarters.map((id) => playerById.get(id)!);
+  const inferredFormation = inferFormationFromStarters(starterPlayers) || '3-4-3';
+  const capPick = sortedPicks.find((p) => p.isCaptain);
+  const vicePick = sortedPicks.find((p) => p.isViceCaptain);
+
+  return {
+    ...acc,
+    entryId: bundle.profile.id,
+    managerName: bundle.profile.name || bundle.profile.playerName,
+    label:
+      acc.label === 'فريقي الأساسي'
+        ? bundle.profile.name || acc.label
+        : acc.label,
+    formation: inferredFormation,
+    starterIds: nextStarters,
+    benchIds: nextBench,
+    bank: bundle.profile.lastDeadlineBank,
+    freeTransfers: bundle.freeTransfersEstimate,
+    captainId: capPick?.element || nextStarters[0],
+    viceCaptainId: vicePick?.element || nextStarters[1] || nextStarters[0],
+  };
+}
+
+function doesBundleDifferFromAccount(
+  bundle: ManagerBundle,
+  account: FplAccountState | null,
+  playerById: Map<number, Player>
+): boolean {
+  if (!account) return false;
+  const candidate = buildAccountFromBundle(account, bundle, playerById);
+  if (!candidate) return false;
+  const localStarters = new Set(account.starterIds);
+  if (candidate.starterIds.some((id) => !localStarters.has(id))) return true;
+  if (candidate.benchIds.some((id, i) => account.benchIds[i] !== id)) return true;
+  if (candidate.captainId !== account.captainId) return true;
+  if (candidate.viceCaptainId !== account.viceCaptainId) return true;
+  if (Math.abs(candidate.bank - account.bank) >= 0.1) return true;
+  return false;
+}
+
 export default function App() {
   const [bootstrap, setBootstrap] = useState<BootstrapPayload | null>(null);
   const [sourcesStatus, setSourcesStatus] = useState<SourcesSummary | null>(null);
@@ -251,82 +334,171 @@ export default function App() {
   const [bootError, setBootError] = useState<string | null>(null);
   const [syncingSources, setSyncingSources] = useState(false);
 
-  // Navigation & Sub-tabs
-  const [activeTab, setActiveTab] = useState<TabId>('dashboard');
-  const [dashboardSubTab, setDashboardSubTab] = useState<'overview' | 'history'>('overview');
-  const [playersSubTab, setPlayersSubTab] = useState<'explorer' | 'compare'>('explorer');
-  const [optimizerSubTab, setOptimizerSubTab] = useState<'upgrades' | 'transfers' | 'wildcard'>('upgrades');
-  const [analyticsSubTab, setAnalyticsSubTab] = useState<'analytics' | 'backtest' | 'data-health'>('analytics');
-  const [inspectEspnEventId, setInspectEspnEventId] = useState<string | null>(null);
+  // Single Source of Truth 4-route router (/today, /team, /scout, /fixtures)
+  const [route, setRoute] = useState<AppRoute>(() => {
+    if (typeof window === 'undefined') return 'today';
+    return resolveRouteFromPathname(window.location.pathname).route;
+  });
+  const [scoutPosFilter, setScoutPosFilter] = useState<PositionCode | 'ALL'>('ALL');
+  const [optimizePreviewOpen, setOptimizePreviewOpen] = useState(false);
 
-  // Navigation & Account Dropdowns + Modals
-  const [navMenuOpen, setNavMenuOpen] = useState(false);
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const navMenuRef = useRef<HTMLDivElement | null>(null);
-  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  // Top bar data status popover + strictly 3 modals
+  const [statusPopoverOpen, setStatusPopoverOpen] = useState(false);
+  const statusPopoverRef = useRef<HTMLDivElement | null>(null);
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
-  const [connectModalOpen, setConnectModalOpen] = useState(false);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [serverModalOpen, setServerModalOpen] = useState(false);
-  const [glossaryOpen, setGlossaryOpen] = useState(false);
-  const [upsideDrawerOpen, setUpsideDrawerOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [settingsInitialSection, setSettingsInitialSection] = useState<'account' | 'browser' | 'server' | 'accuracy'>('account');
+  const [settingsExpandJson, setSettingsExpandJson] = useState(false);
+  const [pendingConflict, setPendingConflict] = useState<PendingConflictState | null>(null);
+  const [conflictBusy, setConflictBusy] = useState(false);
+  const [pendingFplBundle, setPendingFplBundle] = useState<ManagerBundle | null>(null);
+  const [syncingFplEntry, setSyncingFplEntry] = useState(false);
   const [planToast, setPlanToast] = useState<string | null>(null);
-  const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(ONBOARDING_DISMISS_KEY) === '1';
-    } catch {
-      return false;
-    }
+  const [fplConnected, setFplConnected] = useState<boolean>(() => {
+    return getFplNativeSessionState().connected;
   });
-  const [simOutId, setSimOutId] = useState<number | null>(null);
-  const [simInId, setSimInId] = useState<number | null>(null);
-  // First-time / reopened login & official game-server connection gate
-  const [showLoginGate, setShowLoginGate] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(ENTERED_ONCE_KEY) !== '1';
-    } catch {
-      return false;
+  const activeAccountRef = useRef<FplAccountState | null>(null);
+  const syncFplEntryRef = useRef<((entryId: number, opts?: { silent?: boolean }) => Promise<void>) | null>(null);
+  const loadedBundleRef = useRef<((bundle: ManagerBundle) => void) | null>(null);
+
+  // Automatically enable solid glass fallback on low-power devices + subscribe to embedded FPL WebView live events
+  useEffect(() => {
+    detectAndApplyLowPowerFallback();
+    const unsubSession = subscribeFplSessionChanges((state) => {
+      setFplConnected(state.connected);
+      if (state.connected) {
+        setPlanToast('متصل بحساب FPL — تم حفظ الجلسة محلياً.');
+        window.setTimeout(() => setPlanToast(null), 3200);
+        const entryId = activeAccountRef.current?.entryId || 0;
+        if (entryId > 0) {
+          void syncFplEntryRef.current?.(entryId, { silent: true });
+        }
+      }
+    });
+    const unsubBundle = subscribeFplNativeBundle((rawPayload) => {
+      if (!rawPayload || typeof rawPayload !== 'object') return;
+      const obj = rawPayload as {
+        entry?: Record<string, unknown>;
+        historyPayload?: { current?: Array<Record<string, unknown>>; chips?: Array<Record<string, unknown>> };
+        picksPayload?: { active_chip?: string | null; entry_history?: Record<string, unknown>; picks?: Array<Record<string, unknown>> };
+        freeTransfersEstimate?: number;
+      };
+      const entry = obj.entry;
+      const rawPicks = obj.picksPayload?.picks;
+      if (!entry || !Array.isArray(rawPicks) || rawPicks.length !== 15) return;
+      const entryId = Number(entry.id || 0);
+      if (!Number.isInteger(entryId) || entryId <= 0) return;
+      const eh = obj.picksPayload?.entry_history || {};
+      const picksGw = Number(entry.current_event || eh.event || 1);
+      const bankVal = Number(((Number(eh.bank ?? entry.last_deadline_bank ?? 0)) / 10).toFixed(1));
+      const valVal = Number(((Number(eh.value ?? entry.last_deadline_value ?? 1000)) / 10).toFixed(1));
+      const bundle: ManagerBundle = {
+        profile: {
+          id: entryId,
+          name: String(entry.name || `Team #${entryId}`),
+          playerName: `${entry.player_first_name || ''} ${entry.player_last_name || ''}`.trim() || `Manager #${entryId}`,
+          overallPoints: Number(entry.summary_overall_points || 0),
+          overallRank: entry.summary_overall_rank ? Number(entry.summary_overall_rank) : null,
+          eventPoints: Number(entry.summary_event_points || 0),
+          eventRank: entry.summary_event_rank ? Number(entry.summary_event_rank) : null,
+          lastDeadlineValue: valVal,
+          lastDeadlineBank: bankVal,
+          totalTransfers: Number(entry.last_deadline_total_transfers || 0),
+          currentGw: picksGw,
+        },
+        history: (obj.historyPayload?.current || []).map((h) => ({
+          event: Number(h.event || 0),
+          points: Number(h.points || 0),
+          totalPoints: Number(h.total_points || 0),
+          rank: h.rank ? Number(h.rank) : null,
+          overallRank: h.overall_rank ? Number(h.overall_rank) : null,
+          bank: Number(((Number(h.bank || 0)) / 10).toFixed(1)),
+          value: Number(((Number(h.value || 0)) / 10).toFixed(1)),
+          eventTransfers: Number(h.event_transfers || 0),
+          eventTransfersCost: Number(h.event_transfers_cost || 0),
+          pointsOnBench: Number(h.points_on_bench || 0),
+        })),
+        chips: (obj.historyPayload?.chips || []).map((c) => ({
+          name: String(c.name || ''),
+          event: Number(c.event || 0),
+          time: String(c.time || ''),
+        })),
+        picks: rawPicks.map((pk, idx) => ({
+          element: Number(pk.element || 0),
+          position: Number(pk.position || idx + 1),
+          multiplier: Number(pk.multiplier ?? (idx < 11 ? 1 : 0)),
+          isCaptain: Boolean(pk.is_captain),
+          isViceCaptain: Boolean(pk.is_vice_captain),
+          sellingPrice: pk.selling_price ? Number((Number(pk.selling_price) / 10).toFixed(1)) : undefined,
+          purchasePrice: pk.purchase_price ? Number((Number(pk.purchase_price) / 10).toFixed(1)) : undefined,
+        })),
+        activeChip: obj.picksPayload?.active_chip ?? null,
+        freeTransfersEstimate: Math.max(1, Math.min(5, Math.round(Number(obj.freeTransfersEstimate || 1)))),
+        picksGw,
+      };
+      setFplConnected(true);
+      loadedBundleRef.current?.(bundle);
+    });
+    const unsubAction = subscribeFplNativeActionResult((result) => {
+      if (result?.message) {
+        setPlanToast(result.message);
+        window.setTimeout(() => setPlanToast(null), 3600);
+      }
+    });
+    return () => {
+      unsubSession();
+      unsubBundle();
+      unsubAction();
+    };
+  }, []);
+
+  const navigateTo = useCallback((target: AppRoute, replace = false) => {
+    setRoute(target);
+    setStatusPopoverOpen(false);
+    if (typeof window !== 'undefined') {
+      const path = ROUTE_PATHS[target];
+      if (window.location.pathname !== path) {
+        if (replace) {
+          window.history.replaceState({}, '', path);
+        } else {
+          window.history.pushState({}, '', path);
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  });
-  // Optional FPL live session bridge — STRICTLY in React memory (never persisted or logged)
-  const [fplLiveSession, setFplLiveSession] = useState<{
-    cookie: string;
-    entryId: number;
-    playerName: string;
-  } | null>(null);
-  const [pushingLineup, setPushingLineup] = useState(false);
+  }, []);
+
+  // Ensure legacy paths redirect on initial mount & browser back/forward
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const initial = resolveRouteFromPathname(window.location.pathname);
+    if (initial.redirected) {
+      window.history.replaceState({}, '', ROUTE_PATHS[initial.route]);
+      setRoute(initial.route);
+    }
+    const onPopState = () => {
+      const resolved = resolveRouteFromPathname(window.location.pathname);
+      if (resolved.redirected) {
+        window.history.replaceState({}, '', ROUTE_PATHS[resolved.route]);
+      }
+      setRoute(resolved.route);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
-    if (!navMenuOpen && !accountMenuOpen) return;
+    if (!statusPopoverOpen) return;
     const handlePointerDown = (e: MouseEvent) => {
-      if (
-        navMenuOpen &&
-        navMenuRef.current &&
-        !navMenuRef.current.contains(e.target as Node)
-      ) {
-        setNavMenuOpen(false);
-      }
-      if (
-        accountMenuOpen &&
-        accountMenuRef.current &&
-        !accountMenuRef.current.contains(e.target as Node)
-      ) {
-        setAccountMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setNavMenuOpen(false);
-        setAccountMenuOpen(false);
+      if (statusPopoverRef.current && !statusPopoverRef.current.contains(e.target as Node)) {
+        setStatusPopoverOpen(false);
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [navMenuOpen, accountMenuOpen]);
+  }, [statusPopoverOpen]);
 
   // Firebase Multi-Account Auth & Cloud Sync State
   const [user, setUser] = useState<User | null>(null);
@@ -376,7 +548,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    testFirestoreConnection();
+    // Firestore connection check handled lazily when user opens Settings/Account
     loadInitialData();
   }, [loadInitialData]);
 
@@ -448,6 +620,89 @@ export default function App() {
     () => accounts.find((a) => a.id === activeAccountId) || accounts[0] || null,
     [accounts, activeAccountId]
   );
+  activeAccountRef.current = activeAccount;
+
+  const toastTimerRef = useRef<number | null>(null);
+  const showToast = useCallback((msg: string) => {
+    setPlanToast(msg);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => setPlanToast(null), 3400);
+  }, []);
+
+  const flushSaveAccountNow = useCallback(
+    async (accountOverride?: FplAccountState, customCloudSuccessMsg?: string) => {
+      const target = accountOverride || activeAccountRef.current;
+      if (!target) return;
+      if (cloudSyncTimerRef.current) {
+        window.clearTimeout(cloudSyncTimerRef.current);
+        cloudSyncTimerRef.current = null;
+      }
+      const nextAccounts = accounts.some((a) => a.id === target.id)
+        ? accounts.map((a) => (a.id === target.id ? target : a))
+        : [...accounts, target];
+      try {
+        localStorage.setItem(
+          LOCAL_STORAGE_KEY,
+          JSON.stringify({ activeAccountId: target.id, accounts: nextAccounts })
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+
+      if (!user) {
+        showToast('تم حفظ التشكيلة محلياً فقط — سجّل الدخول بـ Google للمزامنة السحابية.');
+        return;
+      }
+      if (!user.emailVerified) {
+        showToast('تم الحفظ محلياً فقط — وثّق البريد الإلكتروني لتفعيل المزامنة السحابية.');
+        return;
+      }
+      setCloudSyncStatus('syncing');
+      try {
+        await saveCloudFplAccount(user, target);
+        setCloudSyncStatus('synced');
+        showToast(customCloudSuccessMsg || 'تم حفظ التشكيلة محلياً وسحابياً بنجاح.');
+      } catch {
+        setCloudSyncStatus('error');
+        showToast('تم الحفظ محلياً، لكن تعذرت المزامنة السحابية حالياً.');
+      }
+    },
+    [accounts, user, showToast]
+  );
+
+  const handleForceCloudRefresh = useCallback(async () => {
+    if (!user || !user.emailVerified || !bootstrap) {
+      showToast('سجّل الدخول بحساب Google موثّق لتحديث البيانات من السحابة.');
+      return;
+    }
+    setCloudSyncStatus('syncing');
+    try {
+      const profileMeta = await ensureCloudUserProfile(user, activeAccountId);
+      const cloudAccs = await loadCloudFplAccounts(user.uid);
+      if (cloudAccs.length > 0) {
+        const repaired = cloudAccs.map((a) =>
+          validateAndRepairAccount(a, bootstrap, playerById)
+        );
+        const nextActiveId = repaired.some((a) => a.id === profileMeta.activeAccountId)
+          ? profileMeta.activeAccountId
+          : repaired[0].id;
+        skipNextCloudSaveRef.current = true;
+        setAccounts(repaired);
+        setActiveAccountId(nextActiveId);
+        setPendingFplBundle(null);
+        setCloudSyncStatus('synced');
+        showToast('تم تحديث التشكيلة من السحابة بنجاح.');
+      } else {
+        setCloudSyncStatus('synced');
+        showToast('لا توجد نسخة سحابية أحدث بعد.');
+      }
+    } catch {
+      setCloudSyncStatus('error');
+      showToast('تعذر التحديث من السحابة حالياً.');
+    }
+  }, [user, bootstrap, activeAccountId, playerById, showToast]);
 
   // Mirror accounts locally & debounce save active account to Firestore
   useEffect(() => {
@@ -487,7 +742,7 @@ export default function App() {
     };
   }, [accounts, activeAccountId, activeAccount, user]);
 
-  // Silently fetch Entry bundle when switching to an account with an Entry ID
+  // Silently fetch Entry bundle when switching to an account with an Entry ID & detect newer picks
   useEffect(() => {
     if (!activeAccount || activeAccount.entryId <= 0) return;
     if (managerBundlesByEntryId[activeAccount.entryId]) return;
@@ -503,6 +758,9 @@ export default function App() {
             ...prev,
             [bundle.profile.id]: bundle,
           }));
+          if (doesBundleDifferFromAccount(bundle, activeAccountRef.current, playerById)) {
+            setPendingFplBundle(bundle);
+          }
         }
       })
       .catch(() => {
@@ -511,7 +769,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [activeAccount, managerBundlesByEntryId]);
+  }, [activeAccount, managerBundlesByEntryId, playerById]);
 
   const updateActiveAccount = useCallback(
     (updater: (acc: FplAccountState) => FplAccountState) => {
@@ -808,7 +1066,7 @@ export default function App() {
         captainId: res.captain.id,
         viceCaptainId: res.viceCaptain.id,
       }));
-      setActiveTab('team');
+      navigateTo('team');
     },
     [updateActiveAccount]
   );
@@ -825,7 +1083,7 @@ export default function App() {
         captainId: plan.captain.id,
         viceCaptainId: plan.viceCaptain.id,
       }));
-      setActiveTab('team');
+      navigateTo('team');
     },
     [updateActiveAccount]
   );
@@ -841,7 +1099,7 @@ export default function App() {
         captainId: res.captain.id,
         viceCaptainId: res.viceCaptain.id,
       }));
-      setActiveTab('team');
+      navigateTo('team');
     },
     [updateActiveAccount]
   );
@@ -853,39 +1111,78 @@ export default function App() {
         ...prev,
         [bundle.profile.id]: bundle,
       }));
-      const sortedPicks = [...bundle.picks].sort((a, b) => a.position - b.position);
-      const nextStarters = sortedPicks
-        .filter((p) => p.position <= 11 && playerById.has(p.element))
-        .map((p) => p.element);
-      const nextBench = sortedPicks
-        .filter((p) => p.position > 11 && playerById.has(p.element))
-        .map((p) => p.element);
-      if (nextStarters.length !== 11 || nextBench.length !== 4) return;
+      setPendingFplBundle(null);
+      const current = activeAccountRef.current;
+      if (!current) return;
+      const updated = buildAccountFromBundle(current, bundle, playerById);
+      if (!updated) return;
 
-      const starterPlayers = nextStarters.map((id) => playerById.get(id)!);
-      const inferredFormation = inferFormationFromStarters(starterPlayers) || '3-4-3';
-      const capPick = sortedPicks.find((p) => p.isCaptain);
-      const vicePick = sortedPicks.find((p) => p.isViceCaptain);
-
-      updateActiveAccount((acc) => ({
-        ...acc,
-        entryId: bundle.profile.id,
-        managerName: bundle.profile.name || bundle.profile.playerName,
-        label:
-          acc.label === 'فريقي الأساسي'
-            ? bundle.profile.name || acc.label
-            : acc.label,
-        formation: inferredFormation,
-        starterIds: nextStarters,
-        benchIds: nextBench,
-        bank: bundle.profile.lastDeadlineBank,
-        freeTransfers: bundle.freeTransfersEstimate,
-        captainId: capPick?.element || nextStarters[0],
-        viceCaptainId: vicePick?.element || nextStarters[1] || nextStarters[0],
-      }));
+      skipNextCloudSaveRef.current = true;
+      setAccounts((prev) =>
+        prev.map((acc) => (acc.id === current.id ? updated : acc))
+      );
+      void flushSaveAccountNow(updated, 'تم تطبيق أحدث تشكيلة من FPL وحفظها.');
     },
-    [bootstrap, playerById, updateActiveAccount]
+    [bootstrap, playerById, flushSaveAccountNow]
   );
+
+  const handleSyncEntryFromFpl = useCallback(
+    async (entryId: number, opts?: { silent?: boolean }) => {
+      if (!entryId || entryId <= 0) {
+        if (!opts?.silent) {
+          setSettingsInitialSection('account');
+          setSettingsExpandJson(false);
+          setSettingsModalOpen(true);
+        }
+        return;
+      }
+      setSyncingFplEntry(true);
+      try {
+        const res = await apiFetch(`/api/fpl/entry/${entryId}?refresh=1`);
+        if (!res.ok) {
+          if (!opts?.silent) {
+            let errCode = '';
+            try {
+              const errJson = (await res.json()) as { error?: string };
+              errCode = errJson?.error || '';
+            } catch {
+              // ignore non-json body
+            }
+            if (errCode === 'FPL_IP_BLOCKED' || res.status === 503) {
+              setSettingsInitialSection('account');
+              setSettingsExpandJson(true);
+              setSettingsModalOpen(true);
+              showToast('خادم FPL يحجب الجلب السحابي — استخدم الاستيراد السريع عبر JSON.');
+            } else {
+              showToast('تعذر جلب أحدث تشكيلة من FPL حالياً.');
+            }
+          }
+          return;
+        }
+        const bundle = (await res.json()) as ManagerBundle;
+        setManagerBundlesByEntryId((prev) => ({
+          ...prev,
+          [bundle.profile.id]: bundle,
+        }));
+        if (opts?.silent) {
+          if (doesBundleDifferFromAccount(bundle, activeAccountRef.current, playerById)) {
+            setPendingFplBundle(bundle);
+            showToast('توجد تعديلات أحدث في FPL — يمكنك تطبيقها من التشكيلة.');
+          }
+        } else {
+          handleLoadedBundle(bundle);
+        }
+      } catch {
+        if (!opts?.silent) {
+          showToast('تعذر الاتصال بجلب التشكيلة من FPL.');
+        }
+      } finally {
+        setSyncingFplEntry(false);
+      }
+    },
+    [playerById, handleLoadedBundle, showToast]
+  );
+  syncFplEntryRef.current = handleSyncEntryFromFpl;
 
   const handleImportPicksJson = useCallback(
     (
@@ -956,17 +1253,26 @@ export default function App() {
         const resolvedTeamName =
           teamNameHint || activeAccount?.managerName || 'تشكيلة مستوردة (JSON)';
 
-        updateActiveAccount((acc) => ({
-          ...acc,
-          entryId: resolvedEntryId,
-          managerName: resolvedTeamName,
-          formation: inferredFormation,
-          starterIds: nextStarters,
-          benchIds: nextBench,
-          bank: resolvedBank,
-          captainId: capPick?.element || nextStarters[0],
-          viceCaptainId: vicePick?.element || nextStarters[1] || nextStarters[0],
-        }));
+        const current = activeAccountRef.current;
+        if (current) {
+          const updated: FplAccountState = {
+            ...current,
+            entryId: resolvedEntryId,
+            managerName: resolvedTeamName,
+            formation: inferredFormation,
+            starterIds: nextStarters,
+            benchIds: nextBench,
+            bank: resolvedBank,
+            captainId: capPick?.element || nextStarters[0],
+            viceCaptainId: vicePick?.element || nextStarters[1] || nextStarters[0],
+          };
+          setPendingFplBundle(null);
+          skipNextCloudSaveRef.current = true;
+          setAccounts((prev) =>
+            prev.map((acc) => (acc.id === current.id ? updated : acc))
+          );
+          void flushSaveAccountNow(updated, 'تم استيراد التشكيلة من JSON وحفظها.');
+        }
 
         if (resolvedEntryId > 0) {
           const totalVal =
@@ -1011,7 +1317,7 @@ export default function App() {
         return false;
       }
     },
-    [bootstrap, playerById, activeAccount, updateActiveAccount]
+    [bootstrap, playerById, activeAccount, flushSaveAccountNow]
   );
 
   // Multi-Account Portfolio Handlers
@@ -1019,6 +1325,7 @@ export default function App() {
     (nextId: string) => {
       if (!accounts.some((a) => a.id === nextId)) return;
       skipNextCloudSaveRef.current = true;
+      setPendingFplBundle(null);
       setActiveAccountId(nextId);
       if (user) {
         setCloudActiveAccountId(user, nextId).catch(() => {
@@ -1140,20 +1447,28 @@ export default function App() {
     [accounts, activeAccountId, user]
   );
 
-  // Loading & Error Gates
+  const openSettings = (
+    section: 'account' | 'browser' | 'server' | 'accuracy' = 'account',
+    opts?: { expandJson?: boolean }
+  ) => {
+    setSettingsInitialSection(section);
+    setSettingsExpandJson(Boolean(opts?.expandJson));
+    setSettingsModalOpen(true);
+    setStatusPopoverOpen(false);
+  };
+
+  // Loading & Error Gates (no LoginGatePage blocker — opens /today directly once loaded)
   if (bootLoading && !bootstrap) {
     return (
       <div className="min-h-screen bg-[#0B0F14] text-slate-100 grid place-items-center p-4" dir="rtl">
-        <div className="surface-card max-w-md w-full p-6 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#10B981]/15 border border-[#10B981]/35 grid place-items-center mx-auto text-[#10B981]">
-            <RefreshCw size={22} className="animate-spin" />
+        <div className="bg-[#131A22] border border-white/[0.08] rounded-2xl max-w-sm w-full p-6 text-center space-y-3">
+          <div className="w-11 h-11 rounded-xl bg-[#10B981]/15 border border-[#10B981]/35 grid place-items-center mx-auto text-[#10B981]">
+            <RefreshCw size={20} className="animate-spin" />
           </div>
-          <div className="space-y-1">
-            <h1 className="text-lg font-black text-white">{APP_COPY.loadingTitle}</h1>
-            <p className="text-xs text-[var(--muted)]">
-              نجمع بيانات المباريات واللاعبين من خمسة مصادر ونحسب توقعات النقاط. قد يستغرق هذا دقيقة...
-            </p>
-          </div>
+          <h1 className="text-base font-black text-white">{APP_NAME}</h1>
+          <p className="text-xs text-[var(--muted)]">
+            جارٍ تحميل بيانات الجولة والتوقعات...
+          </p>
         </div>
       </div>
     );
@@ -1162,939 +1477,529 @@ export default function App() {
   if (bootError || !bootstrap) {
     return (
       <div className="min-h-screen bg-[#0B0F14] text-slate-100 grid place-items-center p-4" dir="rtl">
-        <div className="surface-card max-w-md w-full p-6 text-center space-y-4">
-          <h1 className="text-lg font-black text-white">تعذر الاتصال ببيانات الموسم</h1>
-          <p className="text-xs text-[var(--red)]">{bootError || 'خطأ غير معروف'}</p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
+        <div className="bg-[#131A22] border border-white/[0.08] rounded-2xl max-w-sm w-full p-6 text-center space-y-4">
+          <h1 className="text-base font-black text-white">تعذر تحميل بيانات الموسم</h1>
+          <p className="text-xs text-[#EF4444]">{bootError || 'خطأ غير معروف'}</p>
+          <div className="flex items-center justify-center gap-2">
             <button
+              type="button"
               onClick={loadInitialData}
-              className="btn-accent px-5 py-2.5 text-xs inline-flex items-center gap-2"
+              className="btn-accent px-5 min-h-[42px] text-xs font-black inline-flex items-center gap-2"
             >
               <RefreshCw size={14} />
-              إعادة المحاولة
+              <span>إعادة المحاولة</span>
             </button>
             <button
-              onClick={() => setServerModalOpen(true)}
-              className="btn-ghost px-4 py-2.5 text-xs inline-flex items-center gap-2"
+              type="button"
+              onClick={() => openSettings('server')}
+              className="btn-ghost px-4 min-h-[42px] text-xs font-bold"
             >
-              <Server size={14} />
               إعدادات الخادم
             </button>
           </div>
         </div>
-        {serverModalOpen && (
-          <ServerSettingsModal
-            onSaved={loadInitialData}
-            onClose={() => setServerModalOpen(false)}
+        {settingsModalOpen && (
+          <AuthSettingsModal
+            initialSection="server"
+            user={user}
+            authLoading={authLoading}
+            cloudSyncStatus={cloudSyncStatus}
+            accounts={accounts}
+            activeAccountId={activeAccount?.id || activeAccountId}
+            currentEntryId={activeAccount?.entryId || null}
+            initialExpandJsonImport={settingsExpandJson}
+            onGoogleSignIn={async (forceSelect = true) => {
+              await signInWithGoogleAccount(forceSelect);
+            }}
+            onGoogleSignOut={async () => {
+              await signOutAccount();
+            }}
+            onSwitchAccountSlot={handleSwitchAccountSlot}
+            onCreateAccountSlot={handleCreateAccountSlot}
+            onDeleteAccountSlot={handleDeleteAccountSlot}
+            onLoadedManagerBundle={handleLoadedBundle}
+            onImportPicksJson={handleImportPicksJson}
+            onForceCloudRefresh={handleForceCloudRefresh}
+            onServerSaved={loadInitialData}
+            onClose={() => setSettingsModalOpen(false)}
           />
         )}
       </div>
     );
   }
 
-  // Strictly 5 primary segmented rail tabs (per design specification)
-  type RailId = 'dashboard' | 'team' | 'oracle' | 'analytics' | 'history';
-  const railTabs: Array<{ id: RailId; label: string; icon: React.ReactNode }> = [
-    { id: 'dashboard', label: 'القيادة', icon: <LayoutDashboard size={15} /> },
-    { id: 'team', label: 'التشكيلة', icon: <Briefcase size={15} /> },
-    { id: 'oracle', label: 'التوقعات', icon: <Target size={15} /> },
-    { id: 'analytics', label: 'التحليلات', icon: <BarChart3 size={15} /> },
-    { id: 'history', label: 'السجل', icon: <History size={15} /> },
-  ];
-
-  const activeRailId: RailId =
-    activeTab === 'dashboard'
-      ? dashboardSubTab === 'history'
-        ? 'history'
-        : 'dashboard'
-      : activeTab === 'team'
-      ? 'team'
-      : activeTab === 'oracle'
-      ? 'oracle'
-      : 'analytics';
-
-  const handleSelectRailTab = (id: RailId) => {
-    setNavMenuOpen(false);
-    setAccountMenuOpen(false);
-    if (id === 'dashboard') {
-      setDashboardSubTab('overview');
-      setActiveTab('dashboard');
-    } else if (id === 'history') {
-      setDashboardSubTab('history');
-      setActiveTab('dashboard');
-    } else {
-      setActiveTab(id);
-    }
-  };
-
-  const extraToolItems: Array<{ id: TabId; label: string; desc: string; icon: React.ReactNode }> = [
-    { id: 'players', label: 'اللاعبون والمقارنة', desc: 'استكشاف ومراقبة اللاعبين', icon: <Search size={14} /> },
-    { id: 'optimizer', label: 'بناء التشكيلة المثالية', desc: 'الانتقالات وخطط التطوير', icon: <Wand2 size={14} /> },
-    { id: 'breakout', label: 'مرصد التألق', desc: 'اللاعبون المرشحون للانفجار', icon: <Flame size={14} /> },
-    { id: 'season', label: 'قرار الموسم', desc: 'تقييم الاستراتيجيات والرقائق', icon: <Sparkles size={14} /> },
-  ];
-
-  const isToolSection =
-    activeTab === 'analytics' ||
-    activeTab === 'players' ||
-    activeTab === 'optimizer' ||
-    activeTab === 'breakout' ||
-    activeTab === 'season';
-
   const reachableProvidersCount = sourcesStatus?.reachableProviders ?? 0;
   const totalProvidersCount = sourcesStatus?.totalProviders || 5;
+  const dataHealthy = reachableProvidersCount >= 3;
+  const providersSummary = `${reachableProvidersCount}/${totalProvidersCount}`;
 
-  const handleEnterApp = () => {
-    setShowLoginGate(false);
-    try {
-      localStorage.setItem(ENTERED_ONCE_KEY, '1');
-    } catch {
-      // ignore storage limits
+  const handleOpenFplWebView = (mode: 'connect' | 'transfers' | 'relogin' = 'connect') => {
+    const targetUrl =
+      mode === 'transfers'
+        ? FPL_URLS.transfers
+        : mode === 'relogin'
+        ? FPL_URLS.login
+        : FPL_URLS.myTeam;
+    const { openedNative } = openFplEmbeddedWebView(targetUrl, mode);
+    if (!openedNative) {
+      // On Web preview (outside Android APK), open the built-in Live FPL Game Browser tab
+      openSettings('browser');
     }
   };
 
-  const handleApplyOptimalWithFeedback = () => {
-    handleAutoOptimizeTeam();
-    setPlanToast('تم تطبيق الخطة المقترحة وتعيين القائد على تشكيلتك.');
-    window.setTimeout(() => setPlanToast(null), 3200);
-  };
+  loadedBundleRef.current = handleLoadedBundle;
 
-  const handlePushLiveLineup = async () => {
-    if (!fplLiveSession || !activeAccount?.entryId) return;
-    if (fplLiveSession.entryId !== activeAccount.entryId) {
-      setPlanToast('الجلسة الحية لا تطابق رقم الفريق الحالي.');
-      window.setTimeout(() => setPlanToast(null), 3600);
-      return;
-    }
-    if (starterIds.length !== 11 || benchIds.length !== 4) {
-      setPlanToast('تأكد من اكتمال 11 لاعباً أساسياً و4 بدلاء.');
-      window.setTimeout(() => setPlanToast(null), 3600);
-      return;
-    }
-    setPushingLineup(true);
-    try {
-      const picks = [
-        ...starterIds.map((id, idx) => ({
+  const currentLineupPicks: FplLineupPickInput[] =
+    starterIds.length === 11 && benchIds.length === 4
+      ? [...starterIds, ...benchIds].map((id, idx) => ({
           element: id,
           position: idx + 1,
           is_captain: id === captainId,
           is_vice_captain: id === viceCaptainId,
-        })),
-        ...benchIds.map((id, idx) => ({
-          element: id,
-          position: 12 + idx,
-          is_captain: false,
-          is_vice_captain: false,
-        })),
-      ];
-      const res = await apiFetch(`/api/fpl/live/lineup`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'FPL-EDGE',
-          'X-FPL-Session': fplLiveSession.cookie,
-        },
-        body: JSON.stringify({
-          entryId: fplLiveSession.entryId,
-          picks,
-          chip: null,
-        }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({} as { message?: string; error?: string }));
-        throw new Error(err.message || err.error || 'تعذر حفظ التشكيلة على خادم FPL.');
-      }
-      setPlanToast('تم رفع التشكيلة والشارة بنجاح إلى خادم اللعبة الرسمي.');
-      window.setTimeout(() => setPlanToast(null), 4000);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : 'تعذر الاتصال بخادم اللعبة.';
-      setPlanToast(msg);
-      window.setTimeout(() => setPlanToast(null), 4500);
-    } finally {
-      setPushingLineup(false);
+        }))
+      : [];
+
+  // Current Team vs Optimized Team expected points (instant Before/After comparison in /team)
+  const currentTeamXp = (() => {
+    let total = 0;
+    for (const id of starterIds) {
+      const p = playerById.get(id);
+      if (!p) continue;
+      total += calcPlayerXp(p, rankMode) * (id === captainId ? 2 : 1);
     }
+    return Number(total.toFixed(1));
+  })();
+  const optimizedTeamXp = optimalXi ? Number(optimalXi.totalXp.toFixed(1)) : currentTeamXp;
+  const optimizeDeltaXp = Number((optimizedTeamXp - currentTeamXp).toFixed(1));
+
+  const handleConfirmOptimization = () => {
+    if (!optimalXi) return;
+    const current = activeAccountRef.current;
+    if (current) {
+      const updated: FplAccountState = {
+        ...current,
+        formation: optimalXi.formation,
+        starterIds: optimalXi.starters.map((p) => p.id),
+        benchIds: optimalXi.bench.map((p) => p.id),
+        captainId: optimalXi.captain.id,
+        viceCaptainId: optimalXi.viceCaptain.id,
+      };
+      skipNextCloudSaveRef.current = true;
+      setAccounts((prev) =>
+        prev.map((acc) => (acc.id === current.id ? updated : acc))
+      );
+      setOptimizePreviewOpen(false);
+      void flushSaveAccountNow(updated, 'تم تأكيد وحفظ التشكيلة المحسّنة وتعيين أفضل قائد.');
+      return;
+    }
+    handleAutoOptimizeTeam();
+    setOptimizePreviewOpen(false);
+    showToast('تم تأكيد وحفظ التشكيلة المحسّنة وتعيين أفضل قائد.');
   };
 
-  if (showLoginGate) {
-    return (
-      <LoginGatePage
-        bootstrap={bootstrap}
-        user={user}
-        currentEntryId={activeAccount?.entryId || 0}
-        fplSessionActive={Boolean(fplLiveSession)}
-        fplSessionName={fplLiveSession?.playerName || null}
-        onGoogleSignIn={async (forceSelect = true) => {
-          await signInWithGoogleAccount(forceSelect);
-        }}
-        onLoadedBundle={(bundle) => {
-          handleLoadedBundle(bundle);
-          handleEnterApp();
-        }}
-        onFplSessionVerified={(info) => {
-          setFplLiveSession(info);
-          setPlanToast(`تم تفعيل الجلسة الحية للفريق #${info.entryId}.`);
-          window.setTimeout(() => setPlanToast(null), 3500);
-        }}
-        onFplSessionClear={() => {
-          setFplLiveSession(null);
-          setPlanToast('تم إنهاء الجلسة الحية ومسحها من الذاكرة.');
-          window.setTimeout(() => setPlanToast(null), 3000);
-        }}
-        onImportPicksJson={(rawJson, bankInput, entryIdHint, teamNameHint) => {
-          const ok = handleImportPicksJson(rawJson, bankInput, entryIdHint, teamNameHint);
-          if (ok) handleEnterApp();
-          return ok;
-        }}
-        onContinueAsGuest={handleEnterApp}
-      />
-    );
-  }
+  const handleQuickAddFromScout = (inId: number) => {
+    const target = playerById.get(inId);
+    if (!target) return;
+    if (starterIds.includes(inId) || benchIds.includes(inId)) {
+      navigateTo('team');
+      return;
+    }
+    const samePos = squadPlayers
+      .filter((p) => p.pos === target.pos)
+      .sort((a, b) => calcPlayerXp(a, rankMode) - calcPlayerXp(b, rankMode));
+    const weakest = samePos[0];
+    if (weakest) {
+      handleReplaceSquadPlayer(weakest.id, inId, false);
+      showToast(`تمت إضافة ${target.webName} مكان ${weakest.webName}.`);
+    }
+    navigateTo('team');
+  };
+
+  const navItems: Array<{ id: AppRoute; label: string; icon: React.ReactNode }> = [
+    { id: 'today', label: 'الرئيسية', icon: <Home size={18} /> },
+    { id: 'team', label: 'تشكيلتي', icon: <Shield size={18} /> },
+    { id: 'scout', label: 'الاستكشاف', icon: <Search size={18} /> },
+    { id: 'fixtures', label: 'المباريات', icon: <CalendarDays size={18} /> },
+  ];
 
   return (
     <div className="min-h-screen bg-[#0B0F14] text-slate-100 flex flex-col" dir="rtl">
-      {/* Compact Single-Row Sticky Context Bar */}
-      <header className="sticky top-0 z-50 bg-[#0B0F14] border-b border-white/[0.08]">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-13 flex items-center justify-between gap-2 sm:gap-4">
-          {/* Start Cluster: Brand + Single Source of Truth Season/GW */}
-          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+      {/* Minimal Glass Top Bar: Data status dot (popover on click) + ONE single icon (Settings & Account) */}
+      <header className="sticky top-0 z-40 glass-bar border-b pt-[var(--safe-area-inset-top)]">
+        <div className="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-3">
+          {/* Brand + Data Status Dot */}
+          <div className="flex items-center gap-3 min-w-0" ref={statusPopoverRef}>
             <button
               type="button"
-              onClick={() => handleSelectRailTab('dashboard')}
-              className="flex items-center gap-2 text-start shrink-0 min-h-[44px] cursor-pointer"
+              onClick={() => navigateTo('today')}
+              className="flex items-center gap-2 cursor-pointer shrink-0"
             >
-              <span className="w-8 h-8 rounded-lg bg-[#10B981]/15 border border-[#10B981]/35 grid place-items-center text-[#10B981] shrink-0">
-                <Sparkles size={16} />
+              <span className="font-black text-base tracking-tight text-white">
+                FPL <span className="text-[#10B981]">Edge</span>
               </span>
-              <span className="font-black text-sm sm:text-base tracking-tight text-white latin whitespace-nowrap">
-                FPL <span className="text-[var(--accent)]">edge</span>
-                {IS_DEV_VARIANT ? (
-                  <span className="ms-1 text-[10px] font-bold text-[var(--muted)] align-middle">
-                    dev
-                  </span>
-                ) : null}
-              </span>
+              {IS_DEV_VARIANT && (
+                <span className="text-[10px] font-bold text-[#F59E0B] latin">DEV</span>
+              )}
             </button>
 
-            <span className="h-4 w-px bg-white/[0.12] shrink-0 hidden sm:block" aria-hidden="true" />
-
-            {/* Season & GW Context — Single Source of Truth */}
-            <div className="hidden md:flex items-center gap-2 text-xs text-[var(--muted)] whitespace-nowrap shrink-0">
-              <span dir="ltr" className="num bidi-isolate text-slate-200 font-semibold">
-                {bootstrap.seasonLabel}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span dir="ltr" className="num bidi-isolate text-white font-bold">
-                GW{bootstrap.currentGw} → GW{bootstrap.nextGw}
-              </span>
-            </div>
-          </div>
-
-          {/* Center/End: Compact GW (mobile) + Live Amber Countdown + Team/Account Button */}
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            <span
-              dir="ltr"
-              className="md:hidden px-2 py-1 rounded-lg bg-[#111827] border border-white/[0.08] text-[10.5px] font-bold text-slate-200 num bidi-isolate whitespace-nowrap"
-              title={`الجولة الحالية ${bootstrap.currentGw} والقادمة ${bootstrap.nextGw}`}
-            >
-              GW{bootstrap.currentGw}→{bootstrap.nextGw}
-            </span>
-            <div className="hidden sm:flex items-center">
-              <DeadlineCountdown deadline={bootstrap.nextDeadline} compact />
-            </div>
-
-            <div className="relative" ref={accountMenuRef}>
+            <div className="relative">
               <button
                 type="button"
-                onClick={() => {
-                  setNavMenuOpen(false);
-                  setAccountMenuOpen((prev) => !prev);
-                }}
-                aria-expanded={accountMenuOpen}
-                aria-haspopup="menu"
-                className={`min-h-[44px] px-3 sm:px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
-                  accountMenuOpen
-                    ? 'border-[#10B981]/60 bg-[#10B981]/15 text-white'
-                    : activeAccount?.entryId
-                    ? 'border-white/[0.12] bg-[#111827] text-white hover:border-[#10B981]/50'
-                    : 'border-[#10B981]/45 bg-[#111827] text-[#34D399] hover:border-[#10B981]'
-                }`}
+                onClick={() => setStatusPopoverOpen((v) => !v)}
+                aria-label="حالة مصادر البيانات"
+                title={
+                  dataHealthy
+                    ? `مصادر البيانات متصلة (${providersSummary})`
+                    : `تحذير: بعض المصادر غير متصلة (${providersSummary})`
+                }
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center gap-1.5 rounded-lg hover:bg-white/[0.06] transition cursor-pointer px-1.5"
               >
-                {user?.photoURL ? (
-                  <img
-                    src={user.photoURL}
-                    alt={user.displayName || 'Account'}
-                    className="w-5 h-5 rounded-full object-cover shrink-0"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : activeAccount?.entryId ? (
-                  <Users size={14} className="text-[#10B981] shrink-0" />
-                ) : (
-                  <Link2 size={14} className="text-[#10B981] shrink-0" />
-                )}
-                <span className="max-w-[96px] sm:max-w-[140px] truncate inline-flex items-center gap-1.5">
-                  {fplLiveSession && (
-                    <span
-                      className="w-2 h-2 rounded-full bg-[#10B981] shrink-0"
-                      title="جلسة حية مفعّلة في الذاكرة"
-                    />
-                  )}
-                  {activeAccount?.entryId ? (
-                    <span dir="ltr" className="num bidi-isolate">
-                      #{activeAccount.entryId}
-                    </span>
-                  ) : user ? (
-                    activeAccount?.label || user.displayName || 'حسابي'
-                  ) : (
-                    'ربط الفريق'
-                  )}
-                </span>
-                <ChevronDown
-                  size={14}
-                  className={`text-[var(--muted)] shrink-0 transition-transform ${
-                    accountMenuOpen ? 'rotate-180 text-[#10B981]' : ''
+                <span
+                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                    dataHealthy ? 'bg-[#10B981]' : 'bg-[#EF4444]'
                   }`}
                 />
+                <span className="text-[11px] font-bold text-[var(--muted)] tabular-nums hidden sm:inline" dir="ltr">
+                  {providersSummary}
+                </span>
               </button>
 
-              {accountMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label="إدارة الفريق والحساب والإعدادات"
-                  className="fixed sm:absolute top-[60px] sm:top-full inset-x-3 sm:inset-x-auto sm:end-0 sm:mt-2 sm:w-[320px] surface-menu p-3 z-[60] space-y-3 max-h-[calc(100vh-80px)] overflow-y-auto"
-                >
-                  {/* Season / GW + Mobile Countdown */}
-                  <div className="md:hidden rounded-xl border border-white/[0.08] bg-[#131A22] px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                    <span dir="ltr" className="num bidi-isolate font-bold text-white">
-                      GW{bootstrap.currentGw} → GW{bootstrap.nextGw}
-                    </span>
-                    <DeadlineCountdown deadline={bootstrap.nextDeadline} compact />
-                  </div>
-
-                  {/* Account Summary */}
-                  <div className="rounded-xl border border-white/[0.08] bg-[#131A22] p-2.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white truncate">
-                        {user
-                          ? user.displayName || user.email || 'حساب Google متصل'
-                          : 'زائر محلي'}
-                      </div>
-                      <div className="text-[11px] text-[var(--muted)] mt-0.5">
-                        {activeAccount?.entryId ? (
-                          <>
-                            الفريق:{' '}
-                            <span dir="ltr" className="num bidi-isolate text-slate-200 font-bold">
-                              #{activeAccount.entryId}
-                            </span>
-                          </>
-                        ) : (
-                          'لم يتم ربط رقم فريق بعد'
-                        )}
-                      </div>
-                    </div>
-                    {user && (
-                      <span
-                        className={`text-[10.5px] font-bold shrink-0 ${
-                          user.emailVerified ? 'text-[#10B981]' : 'text-[#F59E0B]'
-                        }`}
-                      >
-                        {user.emailVerified ? 'متصل' : 'بانتظار التفعيل'}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Email Verification Strip (for new Email/Password accounts) */}
-                  {user && !user.emailVerified && (
-                    <div className="rounded-xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 p-2.5 space-y-2 text-[11px]">
-                      <div className="text-[#F59E0B] font-bold leading-4">
-                        فعّل بريدك الإلكتروني لتشغيل المزامنة السحابية الدائمة.
-                      </div>
-                      <div className="flex gap-1.5">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              await resendVerificationEmail();
-                              setPlanToast('تم إعادة إرسال رابط التفعيل إلى بريدك.');
-                              window.setTimeout(() => setPlanToast(null), 3500);
-                            } catch {
-                              setPlanToast('تعذر إرسال الرابط حالياً. انتظر قليلاً.');
-                              window.setTimeout(() => setPlanToast(null), 3500);
-                            }
-                          }}
-                          className="flex-1 min-h-[34px] rounded-lg border border-[#F59E0B]/40 bg-[#0B0F14] font-bold text-[#F59E0B] cursor-pointer"
-                        >
-                          إعادة إرسال
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const updated = await reloadCurrentUser().catch(() => null);
-                            if (updated?.emailVerified) {
-                              setUser(updated);
-                              setAuthVerifyTick((t) => t + 1);
-                              syncedUidRef.current = null;
-                              setPlanToast('تم تفعيل البريد وتشغيل المزامنة السحابية.');
-                            } else {
-                              setPlanToast('لم يتم تأكيد البريد بعد — اضغط الرابط في رسالتك.');
-                            }
-                            window.setTimeout(() => setPlanToast(null), 3500);
-                          }}
-                          className="flex-1 min-h-[34px] rounded-lg bg-[#10B981] font-bold text-[#05140E] cursor-pointer"
-                        >
-                          تحققت الآن
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Active Live Session Banner (In-Memory Only) */}
-                  {fplLiveSession && (
-                    <div className="rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 p-2.5 flex items-center justify-between gap-2">
-                      <div className="min-w-0 text-[11px]">
-                        <div className="font-bold text-[#34D399] inline-flex items-center gap-1">
-                          <ShieldCheck size={13} />
-                          <span>جلسة حية مفعّلة</span>
-                        </div>
-                        <div className="text-slate-300 truncate mt-0.5">
-                          <span dir="ltr" className="num bidi-isolate">#{fplLiveSession.entryId}</span>
-                          {fplLiveSession.playerName ? ` · ${fplLiveSession.playerName}` : ''}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFplLiveSession(null);
-                          setPlanToast('تم إنهاء الجلسة الحية ومسحها من الذاكرة.');
-                          window.setTimeout(() => setPlanToast(null), 3000);
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg border border-white/[0.12] bg-[#0B0F14] text-[10.5px] font-bold text-slate-200 hover:text-white shrink-0 cursor-pointer"
-                      >
-                        إنهاء
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Quick Actions */}
-                  <div className="grid grid-cols-1 gap-1.5">
-                    {fplLiveSession && fplLiveSession.entryId === activeAccount?.entryId && (
-                      <button
-                        type="button"
-                        disabled={pushingLineup}
-                        onClick={() => {
-                          setAccountMenuOpen(false);
-                          void handlePushLiveLineup();
-                        }}
-                        className="w-full min-h-[44px] px-3 rounded-xl bg-[#10B981] hover:bg-[#0EA571] disabled:opacity-60 text-xs font-black text-[#05140E] flex items-center justify-between gap-2 cursor-pointer"
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <UploadCloud size={14} />
-                          {pushingLineup ? 'جارٍ الحفظ...' : 'حفظ التشكيلة على خادم FPL'}
-                        </span>
-                      </button>
-                    )}
-
+              {statusPopoverOpen && (
+                <div className="absolute right-0 top-full mt-2 w-72 glass-menu p-3.5 z-50 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+                    <span className="text-xs font-black text-white">حالة البيانات والمصادر</span>
                     <button
                       type="button"
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        setShowLoginGate(true);
-                      }}
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#131A22] hover:bg-white/[0.06] border border-[#10B981]/30 text-xs font-bold text-white flex items-center justify-between gap-2 cursor-pointer"
+                      onClick={() => setStatusPopoverOpen(false)}
+                      aria-label="إغلاق التفاصيل"
+                      className="text-[var(--muted)] hover:text-white cursor-pointer"
                     >
-                      <span className="inline-flex items-center gap-2">
-                        <KeyRound size={14} className="text-[#10B981]" />
-                        صفحة الدخول
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        handleSelectRailTab('history');
-                      }}
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#131A22] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-white flex items-center justify-between gap-2 cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <History size={14} className="text-[#10B981]" />
-                        توقعات تشكيلتي (السجل)
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        setConnectModalOpen(true);
-                      }}
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#131A22] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-white flex items-center justify-between gap-2 cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <Link2 size={14} className="text-[#10B981]" />
-                        {activeAccount?.entryId ? 'تبديل أو تحديث الفريق' : 'ربط فريقي برقم الفريق'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        setAuthModalOpen(true);
-                      }}
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#131A22] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-white flex items-center justify-between gap-2 cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        {user ? (
-                          <Users size={14} className="text-[#10B981]" />
-                        ) : (
-                          <LogIn size={14} className="text-[var(--blue)]" />
-                        )}
-                        {user ? 'إدارة الحسابات السحابية' : 'تسجيل الدخول عبر Google'}
-                      </span>
-                      <span dir="ltr" className="text-[11px] text-[var(--muted)] num bidi-isolate">
-                        {accounts.length}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        setGlossaryOpen(true);
-                      }}
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#131A22] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-white flex items-center justify-between gap-2 cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <BookOpen size={14} className="text-[#10B981]" />
-                        دليل المصطلحات
-                      </span>
+                      <X size={14} />
                     </button>
                   </div>
 
-                  {/* Additional Analytical Tools */}
-                  <div className="border-t border-white/[0.08] pt-2.5 space-y-1">
-                    <div className="text-[11px] font-bold text-[var(--muted)] px-1 pb-0.5">
-                      أدوات إضافية
-                    </div>
-                    {extraToolItems.map((tool) => (
-                      <button
-                        key={tool.id}
-                        type="button"
-                        onClick={() => {
-                          setAccountMenuOpen(false);
-                          setActiveTab(tool.id);
-                        }}
-                        className={`w-full min-h-[44px] px-3 rounded-xl text-start flex items-center gap-2.5 text-xs transition cursor-pointer ${
-                          activeTab === tool.id
-                            ? 'bg-[#10B981]/15 text-[#34D399] font-bold'
-                            : 'text-slate-200 hover:bg-white/[0.05]'
-                        }`}
-                      >
-                        <span className="text-[#10B981] shrink-0">{tool.icon}</span>
-                        <span className="min-w-0">
-                          <span className="block font-bold">{tool.label}</span>
-                          <span className="block text-[10.5px] text-[var(--muted)]">
-                            {tool.desc}
+                  <div className="space-y-1.5 text-[11.5px]">
+                    {(sourcesStatus?.providers || []).map((prov) => {
+                      const ok = prov.status === 'healthy' || prov.status === 'degraded';
+                      return (
+                        <div key={prov.provider} className="flex items-center justify-between gap-2">
+                          <span dir="ltr" className="latin text-slate-200 truncate">
+                            {prov.provider}
                           </span>
-                        </span>
-                      </button>
-                    ))}
+                          <span
+                            className={`font-bold shrink-0 ${
+                              ok ? 'text-[#10B981]' : 'text-[#EF4444]'
+                            }`}
+                          >
+                            {ok ? 'متصل' : prov.lastError || 'غير متاح'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                    {!sourcesStatus && (
+                      <div className="text-[var(--muted)]">جارٍ قراءة حالة المزودات...</div>
+                    )}
                   </div>
 
-                  {/* Play Style Selector */}
-                  <div className="border-t border-white/[0.08] pt-2.5 space-y-1.5">
-                    <div className="text-[11px] font-bold text-[var(--muted)]">أسلوب الترشيح</div>
-                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-white/[0.08] bg-[#0B0F14]">
-                      {(['safe', 'balanced', 'upside'] as RankMode[]).map((mode) => (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() =>
-                            updateActiveAccount((acc) => ({ ...acc, rankMode: mode }))
-                          }
-                          className={`min-h-[38px] rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                            rankMode === mode
-                              ? 'bg-[#10B981] text-[#05140E]'
-                              : 'text-[var(--muted)] hover:text-white'
-                          }`}
-                        >
-                          {RANK_MODE_LABELS[mode].label.split(' ')[0]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Data Providers Sync */}
-                  <div className="border-t border-white/[0.08] pt-2.5 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
-                      <Activity
-                        size={13}
-                        className={syncingSources ? 'animate-spin text-[var(--blue)]' : 'text-[#10B981]'}
-                      />
-                      <span>المصادر:</span>
-                      <span dir="ltr" className="font-bold text-white num bidi-isolate">
-                        {reachableProvidersCount}/{totalProvidersCount}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleFullSync()}
-                      disabled={syncingSources}
-                      className="btn-ghost px-3 min-h-[38px] text-[11px] font-bold inline-flex items-center gap-1.5"
-                    >
-                      <RefreshCw size={12} className={syncingSources ? 'animate-spin' : ''} />
-                      <span>تحديث</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleFullSync}
+                    disabled={syncingSources}
+                    className="btn-accent w-full min-h-[38px] text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <RefreshCw size={13} className={syncingSources ? 'animate-spin' : ''} />
+                    <span>{syncingSources ? 'جارٍ التحديث...' : 'تحديث البيانات الآن'}</span>
+                  </button>
                 </div>
               )}
             </div>
           </div>
+
+          {/* ONE single icon: Settings & Account */}
+          <button
+            type="button"
+            onClick={() => openSettings('account')}
+            aria-label="الإعدادات والحساب"
+            className="min-w-[44px] min-h-[44px] grid place-items-center rounded-xl text-slate-200 hover:bg-white/[0.06] hover:text-white transition cursor-pointer shrink-0"
+          >
+            <Settings size={20} />
+          </button>
         </div>
       </header>
 
-      {/* Fixed Bottom Navigation Bar — 5 Primary Tabs, Zero Horizontal Scroll */}
+      {/* Transient feedback banner */}
+      {planToast && (
+        <div className="fixed top-[calc(var(--safe-area-inset-top)+4rem)] left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#10B981] text-[#05140E] text-xs font-black shadow-lg flex items-center gap-2 whitespace-nowrap">
+          <CheckCircle2 size={15} />
+          <span>{planToast}</span>
+        </div>
+      )}
+
+      {/* Main Content — Strictly 4 Routes */}
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-5 pt-4 pb-24">
+        {route === 'today' && (
+          <TodayView
+            bootstrap={bootstrap}
+            squadPlayers={squadPlayers}
+            starterIds={starterIds}
+            captainId={captainId}
+            bank={bank}
+            freeTransfers={freeTransfers}
+            rankMode={rankMode}
+            optimalXi={optimalXi}
+            topTransfers={topTransfers}
+            hasLinkedEntry={Boolean(activeAccount?.entryId)}
+            fplConnected={fplConnected}
+            onSelectPlayer={setSelectedPlayer}
+            onSetCaptain={(id) => {
+              handleSetCaptain(id);
+              showToast('تم تحديث الكابتن.');
+            }}
+            onGoToTeam={(triggerCompare) => {
+              setOptimizePreviewOpen(Boolean(triggerCompare));
+              navigateTo('team');
+            }}
+            onGoToScout={(pos) => {
+              if (pos && ['GKP', 'DEF', 'MID', 'FWD'].includes(pos)) {
+                setScoutPosFilter(pos as PositionCode);
+              } else {
+                setScoutPosFilter('ALL');
+              }
+              navigateTo('scout');
+            }}
+            onGoToFixtures={() => navigateTo('fixtures')}
+            onConnectFplAccount={() => handleOpenFplWebView(fplConnected ? 'relogin' : 'connect')}
+            onApplyTransfersInFpl={() => handleOpenFplWebView('transfers')}
+          />
+        )}
+
+        {route === 'team' && (
+          <div className="space-y-4">
+            {/* Instant Optimize & Before/After Comparison Header */}
+            <section className="surface-card p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="space-y-0.5">
+                  <h1 className="text-base font-black text-white">تشكيلتي</h1>
+                  <div className="text-xs text-[var(--muted)] tabular-nums">
+                    المتوقع الحالي:{' '}
+                    <span dir="ltr" className="num font-bold text-white">
+                      {currentTeamXp.toFixed(1)} xP
+                    </span>
+                    {optimalXi && optimizeDeltaXp > 0.1 && (
+                      <>
+                        <span className="mx-1.5 text-white/20">·</span>
+                        <span className="text-[#10B981] font-bold" dir="ltr">
+                          +{optimizeDeltaXp.toFixed(1)} xP متاحة
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setOptimizePreviewOpen((v) => !v)}
+                    className="btn-accent min-h-[42px] px-4 text-xs font-black inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <Wand2 size={14} />
+                    <span>تحسين التشكيلة</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSyncEntryFromFpl(activeAccount?.entryId || 0)}
+                    disabled={syncingFplEntry}
+                    className="btn-ghost min-h-[42px] px-3 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <RefreshCw size={13} className={syncingFplEntry ? 'animate-spin text-[#10B981]' : 'text-[#10B981]'} />
+                    <span>{syncingFplEntry ? 'جارٍ المزامنة...' : 'مزامنة من FPL'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenFplWebView('transfers')}
+                    className="btn-ghost min-h-[42px] px-3 text-xs font-bold whitespace-nowrap"
+                  >
+                    تطبيق التبديلات في FPL
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void flushSaveAccountNow()}
+                    className="btn-ghost min-h-[42px] px-3.5 text-xs font-bold whitespace-nowrap"
+                  >
+                    حفظ
+                  </button>
+                </div>
+              </div>
+
+              {pendingFplBundle && activeAccount && pendingFplBundle.profile.id === activeAccount.entryId && (
+                <div className="bg-[#F59E0B]/10 border border-[#F59E0B]/35 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2 text-xs text-[#FCD34D] min-w-0">
+                    <AlertCircle size={15} className="shrink-0" />
+                    <span className="font-bold">
+                      توجد تشكيلة أحدث من FPL (#{pendingFplBundle.profile.id}) تختلف عن التشكيلة المحلية.
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleLoadedBundle(pendingFplBundle)}
+                      className="btn-accent px-3.5 min-h-[36px] text-xs font-black whitespace-nowrap"
+                    >
+                      تطبيق تشكيلة FPL
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingFplBundle(null)}
+                      className="btn-ghost px-3 min-h-[36px] text-xs font-bold whitespace-nowrap"
+                    >
+                      تجاهل
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {optimizePreviewOpen && optimalXi && (
+                <div className="bg-[#0B0F14] border border-[#10B981]/35 rounded-xl p-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-[#10B981]">
+                      <Sparkles size={14} />
+                      <span>مقارنة فورية قبل / بعد التحسين</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setOptimizePreviewOpen(false)}
+                      className="text-xs text-[var(--muted)] hover:text-white cursor-pointer"
+                    >
+                      إلغاء
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="bg-[#131A22] rounded-lg p-2">
+                      <div className="text-[10.5px] text-[var(--muted)]">قبل</div>
+                      <div dir="ltr" className="num font-bold text-base text-slate-200 tabular-nums">
+                        {currentTeamXp.toFixed(1)}
+                      </div>
+                    </div>
+                    <div className="bg-[#131A22] rounded-lg p-2">
+                      <div className="text-[10.5px] text-[var(--muted)]">بعد</div>
+                      <div dir="ltr" className="num font-black text-base text-[#10B981] tabular-nums">
+                        {optimizedTeamXp.toFixed(1)}
+                      </div>
+                    </div>
+                    <div className="bg-[#131A22] rounded-lg p-2">
+                      <div className="text-[10.5px] text-[var(--muted)]">الفرق</div>
+                      <div
+                        dir="ltr"
+                        className={`num font-black text-base tabular-nums ${
+                          optimizeDeltaXp >= 0 ? 'text-[#F59E0B]' : 'text-[#EF4444]'
+                        }`}
+                      >
+                        {optimizeDeltaXp >= 0 ? '+': ''}
+                        {optimizeDeltaXp.toFixed(1)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+                    <span>
+                      التشكيلة المقترحة:{' '}
+                      <strong className="text-white latin" dir="ltr">
+                        {optimalXi.formation}
+                      </strong>
+                      <span className="mx-1.5 text-white/20">·</span>
+                      القائد:{' '}
+                      <strong className="text-[#F59E0B] latin" dir="ltr">
+                        {optimalXi.captain.webName}
+                      </strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleConfirmOptimization}
+                      className="btn-accent min-h-[40px] px-4 text-xs font-black"
+                    >
+                      تأكيد وحفظ التشكيلة
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <MyTeamView
+              bootstrap={bootstrap}
+              squadPlayers={squadPlayers}
+              starterIds={starterIds}
+              benchIds={benchIds}
+              captainId={captainId}
+              viceCaptainId={viceCaptainId}
+              formation={formation}
+              bank={bank}
+              freeTransfers={freeTransfers}
+              rankMode={rankMode}
+              manager={activeManagerBundle}
+              rankThreats={rankThreats}
+              onSetFormation={handleSetFormation}
+              onSwapPlayers={handleSwapPlayers}
+              onSetCaptain={handleSetCaptain}
+              onSetViceCaptain={handleSetViceCaptain}
+              onSelectPlayer={setSelectedPlayer}
+              onAutoOptimizeTeam={handleConfirmOptimization}
+              onResetDefaultSquad={handleResetDefaultSquad}
+              onOpenConnectModal={() => openSettings('account')}
+              onReplaceSquadPlayer={(outId, inId) =>
+                handleReplaceSquadPlayer(outId, inId, false)
+              }
+              onSimulateThreatSwap={() => {
+                setOptimizePreviewOpen(true);
+                navigateTo('team');
+              }}
+              aiRecommendedSquad={optimalXi}
+              onApplyAiRecommended={handleConfirmOptimization}
+            />
+          </div>
+        )}
+
+        {route === 'scout' && (
+          <ScoutView
+            bootstrap={bootstrap}
+            squadIds={[...starterIds, ...benchIds]}
+            rankMode={rankMode}
+            initialPosFilter={scoutPosFilter}
+            onSelectPlayer={setSelectedPlayer}
+            onAddToTeam={handleQuickAddFromScout}
+          />
+        )}
+
+        {route === 'fixtures' && <FixturesView bootstrap={bootstrap} />}
+      </main>
+
+      {/* Fixed Glass Bottom Navigation — EXACTLY 4 Routes */}
       <nav
         aria-label="التنقل الرئيسي"
-        className="fixed bottom-0 inset-x-0 z-50 bg-[#0B0F14] border-t border-white/[0.08]"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+        className="fixed bottom-0 inset-x-0 z-40 glass-bar border-t pb-[var(--safe-area-inset-bottom)]"
       >
-        <div className="max-w-[720px] mx-auto grid grid-cols-5 h-[58px]">
-          {railTabs.map((tab) => {
-            const isActive = activeRailId === tab.id;
+        <div className="max-w-5xl mx-auto grid grid-cols-4 h-16">
+          {navItems.map((item) => {
+            const active = route === item.id;
             return (
               <button
-                key={tab.id}
+                key={item.id}
                 type="button"
-                onClick={() => handleSelectRailTab(tab.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition cursor-pointer ${
-                  isActive ? 'text-[#10B981]' : 'text-[var(--muted)] hover:text-white'
+                onClick={() => navigateTo(item.id)}
+                className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition cursor-pointer min-h-[44px] ${
+                  active ? 'text-[#10B981]' : 'text-[var(--muted)] hover:text-slate-200'
                 }`}
+                aria-current={active ? 'page' : undefined}
               >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0 inset-x-3 h-[2px] rounded-b bg-[#10B981]"
-                  />
-                )}
-                <span className="shrink-0">{tab.icon}</span>
-                <span className="truncate max-w-full px-1">{tab.label}</span>
+                {item.icon}
+                <span>{item.label}</span>
               </button>
             );
           })}
         </div>
       </nav>
 
-      {/* Subtle Plan Applied Toast */}
-      {planToast && (
-        <div
-          role="status"
-          className="fixed bottom-[72px] left-1/2 -translate-x-1/2 z-[80] bg-[#111827] border border-[#10B981]/50 text-white px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap"
-        >
-          <CheckCircle2 size={15} className="text-[#10B981]" />
-          <span>{planToast}</span>
-        </div>
-      )}
-
-      {/* Dark Backdrop Scrim When Dropdown Menus Are Open */}
-      {(navMenuOpen || accountMenuOpen) && (
-        <div
-          aria-hidden="true"
-          onClick={() => {
-            setNavMenuOpen(false);
-            setAccountMenuOpen(false);
-          }}
-          className="fixed inset-0 bg-black/70 z-40"
-        />
-      )}
-
-      {/* Main Content */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-[76px]">
-        {/* Compact Labeled Dropdown for the Analytics / Tools Cluster */}
-        {isToolSection && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--muted)] w-full sm:w-auto">
-              <BarChart3 size={14} className="text-[#10B981] shrink-0" />
-              <span className="whitespace-nowrap shrink-0">القسم التحليلي:</span>
-              <select
-                aria-label="القسم التحليلي"
-                value={activeTab}
-                onChange={(e) => setActiveTab(e.target.value as TabId)}
-                className="input-dark px-3 text-xs font-bold text-white flex-1 sm:min-w-[220px]"
-              >
-                <option value="analytics">المؤشرات والمصادر والخرائط الحرارية</option>
-                <option value="players">اللاعبون والمقارنة</option>
-                <option value="optimizer">المُحسِّن والانتقالات</option>
-                <option value="breakout">مرصد التألق</option>
-                <option value="season">قرار الموسم</option>
-              </select>
-            </label>
-          </div>
-        )}
-
-        {activeTab === 'dashboard' && (
-          <DashboardView
-            bootstrap={bootstrap}
-            manager={activeManagerBundle}
-            squadPlayers={squadPlayers}
-            optimalXi={optimalXi}
-            topTransfers={topTransfers}
-            rankThreats={rankThreats}
-            rankMode={rankMode}
-            bank={bank}
-            freeTransfers={freeTransfers}
-            subTab={dashboardSubTab}
-            onSetSubTab={setDashboardSubTab}
-            historySlot={
-              <HistoryView
-                bootstrap={bootstrap}
-                manager={activeManagerBundle}
-                activeEntryId={activeAccount?.entryId || undefined}
-                squadStarterIds={starterIds}
-                squadBenchIds={benchIds}
-                captainId={captainId}
-                viceCaptainId={viceCaptainId}
-                formation={formation}
-                onOpenConnectModal={() => setConnectModalOpen(true)}
-              />
-            }
-            onNavigate={setActiveTab}
-            onOpenTransferSim={(outId, inId) => {
-              setSimOutId(outId);
-              setSimInId(inId);
-              setOptimizerSubTab('transfers');
-              setActiveTab('optimizer');
-            }}
-            onInspectEspnMatch={(eventId) => {
-              setInspectEspnEventId(eventId);
-              setAnalyticsSubTab('data-health');
-              setActiveTab('analytics');
-            }}
-            onOpenDataHealth={() => {
-              setAnalyticsSubTab('data-health');
-              setActiveTab('analytics');
-            }}
-            onSelectPlayer={setSelectedPlayer}
-            onOpenConnectModal={() => setConnectModalOpen(true)}
-            onApplyOptimalPlan={handleApplyOptimalWithFeedback}
-            onOpenUpsideDrawer={() => setUpsideDrawerOpen(true)}
-          />
-        )}
-
-        {!onboardingDismissed && activeTab === 'dashboard' && dashboardSubTab === 'overview' && (
-          <div className="mt-4">
-            <FirstVisitGuide
-              hasEntryId={Boolean(activeAccount?.entryId)}
-              onNavigate={setActiveTab}
-              onOpenConnect={() => setConnectModalOpen(true)}
-              onOpenGlossary={() => setGlossaryOpen(true)}
-              onDismiss={() => {
-                setOnboardingDismissed(true);
-                try {
-                  localStorage.setItem(ONBOARDING_DISMISS_KEY, '1');
-                } catch {
-                  // ignore storage limits
-                }
-              }}
-            />
-          </div>
-        )}
-
-        {activeTab === 'team' && (
-          <MyTeamView
-            bootstrap={bootstrap}
-            squadPlayers={squadPlayers}
-            starterIds={starterIds}
-            benchIds={benchIds}
-            captainId={captainId}
-            viceCaptainId={viceCaptainId}
-            formation={formation}
-            bank={bank}
-            freeTransfers={freeTransfers}
-            rankMode={rankMode}
-            manager={activeManagerBundle}
-            rankThreats={rankThreats}
-            onSetFormation={handleSetFormation}
-            onSwapPlayers={handleSwapPlayers}
-            onSetCaptain={handleSetCaptain}
-            onSetViceCaptain={handleSetViceCaptain}
-            onSelectPlayer={setSelectedPlayer}
-            onAutoOptimizeTeam={handleAutoOptimizeTeam}
-            onResetDefaultSquad={handleResetDefaultSquad}
-            onOpenConnectModal={() => setConnectModalOpen(true)}
-            onReplaceSquadPlayer={(outId, inId) =>
-              handleReplaceSquadPlayer(outId, inId, false)
-            }
-            onSimulateThreatSwap={(outId, inId) => {
-              setSimOutId(outId);
-              setSimInId(inId);
-              setOptimizerSubTab('transfers');
-              setActiveTab('optimizer');
-            }}
-            aiRecommendedSquad={optimalXi}
-            onApplyAiRecommended={
-              optimalXi ? () => handleApplyOptimalLineup(optimalXi) : undefined
-            }
-          />
-        )}
-
-        {activeTab === 'players' && (
-          <PlayerExplorerView
-            bootstrap={bootstrap}
-            rankMode={rankMode}
-            watchlist={watchlist}
-            compareIds={compareIds}
-            subTab={playersSubTab}
-            onSetSubTab={setPlayersSubTab}
-            compareSlot={
-              <ComparisonView
-                bootstrap={bootstrap}
-                compareIds={compareIds}
-                rankMode={rankMode}
-                onAddCompare={(id) =>
-                  updateActiveAccount((acc) => ({
-                    ...acc,
-                    compareIds: acc.compareIds.includes(id)
-                      ? acc.compareIds
-                      : [...acc.compareIds, id].slice(-4),
-                  }))
-                }
-                onRemoveCompare={(id) =>
-                  updateActiveAccount((acc) => ({
-                    ...acc,
-                    compareIds: acc.compareIds.filter((x) => x !== id),
-                  }))
-                }
-                onSelectPlayer={setSelectedPlayer}
-              />
-            }
-            onToggleWatchlist={(id) =>
-              updateActiveAccount((acc) => ({
-                ...acc,
-                watchlist: acc.watchlist.includes(id)
-                  ? acc.watchlist.filter((x) => x !== id)
-                  : [id, ...acc.watchlist].slice(0, 60),
-              }))
-            }
-            onAddCompare={(id) => {
-              updateActiveAccount((acc) => ({
-                ...acc,
-                compareIds: acc.compareIds.includes(id)
-                  ? acc.compareIds
-                  : [...acc.compareIds, id].slice(-4),
-              }));
-              setPlayersSubTab('compare');
-            }}
-            onSelectPlayer={setSelectedPlayer}
-          />
-        )}
-
-        {activeTab === 'optimizer' && (
-          <OptimizerView
-            bootstrap={bootstrap}
-            squadPlayers={squadPlayers}
-            starterIds={starterIds}
-            bank={bank}
-            freeTransfers={freeTransfers}
-            rankMode={rankMode}
-            subTab={optimizerSubTab}
-            onSetSubTab={setOptimizerSubTab}
-            onSetFreeTransfers={(ft) =>
-              updateActiveAccount((acc) => ({
-                ...acc,
-                freeTransfers: Math.max(0, Math.min(5, Math.round(ft))),
-              }))
-            }
-            transfersSlot={
-              <TransfersView
-                bootstrap={bootstrap}
-                squadPlayers={squadPlayers}
-                bank={bank}
-                freeTransfers={freeTransfers}
-                rankMode={rankMode}
-                simOutId={simOutId}
-                simInId={simInId}
-                onSetSimOut={setSimOutId}
-                onSetSimIn={setSimInId}
-                onSetFreeTransfers={(ft) =>
-                  updateActiveAccount((acc) => ({
-                    ...acc,
-                    freeTransfers: Math.max(0, Math.min(5, Math.round(ft))),
-                  }))
-                }
-                onApplyTransfer={(outId, inId) => {
-                  handleReplaceSquadPlayer(outId, inId, true);
-                  setActiveTab('team');
-                }}
-                onSelectPlayer={setSelectedPlayer}
-              />
-            }
-            onApplyOptimalLineup={handleApplyOptimalLineup}
-            onApplyUpgradePlan={handleApplyUpgradePlan}
-            onApplyWildcardSquad={handleApplyWildcardSquad}
-            onSelectPlayer={setSelectedPlayer}
-          />
-        )}
-
-        {activeTab === 'breakout' && (
-          <BreakoutEngineView
-            bootstrap={bootstrap}
-            onSelectPlayer={setSelectedPlayer}
-            onSimulateTransferIn={(inId) => {
-              const target = playerById.get(inId);
-              if (target) {
-                const samePos = squadPlayers
-                  .filter((p) => p.pos === target.pos)
-                  .sort(
-                    (a, b) =>
-                      getModeRankScore(a, rankMode, 3) -
-                      getModeRankScore(b, rankMode, 3)
-                  );
-                setSimOutId(samePos[0]?.id ?? null);
-              }
-              setSimInId(inId);
-              setOptimizerSubTab('transfers');
-              setActiveTab('optimizer');
-            }}
-          />
-        )}
-
-        {activeTab === 'season' && <SeasonDecisionView />}
-
-        {activeTab === 'oracle' && <EplOracleView />}
-
-        {activeTab === 'analytics' && (
-          <AnalyticsView
-            bootstrap={bootstrap}
-            rankMode={rankMode}
-            subTab={analyticsSubTab}
-            onSetSubTab={setAnalyticsSubTab}
-            backtestSlot={
-              <BacktestView
-                bootstrap={bootstrap}
-                user={user}
-                activeAccountId={activeAccount?.id || activeAccountId}
-                activeAccountLabel={activeAccount?.label || 'فريقي الأساسي'}
-                starterIds={starterIds}
-                benchIds={benchIds}
-                captainId={captainId}
-                viceCaptainId={viceCaptainId}
-                optimalXi={optimalXi}
-              />
-            }
-            dataHealthSlot={
-              <DataHealthView
-                initialInspectEventId={inspectEspnEventId}
-                onClearInspectEventId={() => setInspectEspnEventId(null)}
-              />
-            }
-            onSelectPlayer={setSelectedPlayer}
-          />
-        )}
-      </main>
-
-      {/* Modals */}
+      {/* STRICTLY 3 MODALS: 1) PlayerModal (merged w/ Upside) 2) ConflictResolutionModal 3) AuthSettingsModal */}
       {selectedPlayer && (
         <PlayerModal
           player={selectedPlayer}
@@ -2116,104 +2021,77 @@ export default function App() {
                 : [...acc.compareIds, id].slice(-4),
             }));
             setSelectedPlayer(null);
-            setPlayersSubTab('compare');
-            setActiveTab('players');
+            navigateTo('scout');
           }}
-          onSimulateTransferOut={(outId) => {
-            const outP = playerById.get(outId);
-            setSimOutId(outId);
-            if (outP && simInId) {
-              const inP = playerById.get(simInId);
-              if (!inP || inP.pos !== outP.pos) {
-                setSimInId(null);
-              }
-            }
+          onSimulateTransferOut={() => {
             setSelectedPlayer(null);
-            setOptimizerSubTab('transfers');
-            setActiveTab('optimizer');
+            setOptimizePreviewOpen(true);
+            navigateTo('team');
           }}
           onSimulateTransferIn={(inId) => {
-            const p = playerById.get(inId);
-            if (p) {
-              const samePos = squadPlayers
-                .filter((s) => s.pos === p.pos)
-                .sort(
-                  (a, b) =>
-                    getModeRankScore(a, rankMode, 3) -
-                    getModeRankScore(b, rankMode, 3)
-                );
-              setSimOutId(samePos[0]?.id ?? null);
-            }
-            setSimInId(inId);
             setSelectedPlayer(null);
-            setOptimizerSubTab('transfers');
-            setActiveTab('optimizer');
+            handleQuickAddFromScout(inId);
           }}
           onClose={() => setSelectedPlayer(null)}
         />
       )}
 
-      {connectModalOpen && (
-        <ConnectAccountModal
-          bootstrap={bootstrap}
-          currentEntryId={activeAccount?.entryId || null}
-          onLoadedBundle={handleLoadedBundle}
-          onImportPicksJson={handleImportPicksJson}
-          onClose={() => setConnectModalOpen(false)}
+      {pendingConflict && (
+        <ConflictResolutionModal
+          expectedAccountId={pendingConflict.expectedAccountId}
+          returnedProfile={pendingConflict.returnedProfile}
+          alreadyExistsLocally={pendingConflict.alreadyExistsLocally}
+          busy={conflictBusy}
+          onResolveAsNew={async () => {
+            setConflictBusy(true);
+            try {
+              if (pendingConflict.bundle) {
+                handleLoadedBundle(pendingConflict.bundle);
+              }
+              setPendingConflict(null);
+            } finally {
+              setConflictBusy(false);
+            }
+          }}
+          onCancel={() => setPendingConflict(null)}
         />
       )}
 
-      {authModalOpen && (
-        <AuthAccountModal
+      {settingsModalOpen && (
+        <AuthSettingsModal
+          initialSection={settingsInitialSection}
           user={user}
           authLoading={authLoading}
           cloudSyncStatus={cloudSyncStatus}
           accounts={accounts}
           activeAccountId={activeAccount?.id || activeAccountId}
+          currentEntryId={activeAccount?.entryId || null}
+          currentGw={bootstrap.currentGw}
+          initialExpandJsonImport={settingsExpandJson}
+          fplConnected={fplConnected}
+          activeRoute={ROUTE_PATHS[route]}
+          providersSummary={providersSummary}
+          currentLineupPicks={currentLineupPicks}
+          onOpenFplWebView={(mode) => {
+            setSettingsModalOpen(false);
+            handleOpenFplWebView(mode);
+          }}
           onGoogleSignIn={async (forceSelect = true) => {
             await signInWithGoogleAccount(forceSelect);
           }}
           onGoogleSignOut={async () => {
-            setFplLiveSession(null);
             await signOutAccount();
           }}
           onSwitchAccountSlot={handleSwitchAccountSlot}
           onCreateAccountSlot={handleCreateAccountSlot}
           onDeleteAccountSlot={handleDeleteAccountSlot}
-          onOpenConnectEntryModal={() => setConnectModalOpen(true)}
-          onOpenServerSettings={() => {
-            setAuthModalOpen(false);
-            setServerModalOpen(true);
-          }}
-          onClose={() => setAuthModalOpen(false)}
+          onLoadedManagerBundle={handleLoadedBundle}
+          onImportPicksJson={handleImportPicksJson}
+          onForceCloudRefresh={handleForceCloudRefresh}
+          onServerSaved={loadInitialData}
+          onClose={() => setSettingsModalOpen(false)}
         />
       )}
-
-      {serverModalOpen && (
-        <ServerSettingsModal
-          onSaved={loadInitialData}
-          onClose={() => setServerModalOpen(false)}
-        />
-      )}
-
-      {glossaryOpen && <GlossaryModal onClose={() => setGlossaryOpen(false)} />}
-
-      <UpsideDrawer
-        open={upsideDrawerOpen}
-        onClose={() => setUpsideDrawerOpen(false)}
-        bootstrap={bootstrap}
-        manager={activeManagerBundle}
-        squadPlayers={squadPlayers}
-        optimalXi={optimalXi}
-        rankMode={rankMode}
-        syncingSources={syncingSources}
-        onSync={handleFullSync}
-        onOpenHistory={() => {
-          setDashboardSubTab('history');
-          setActiveTab('dashboard');
-        }}
-        onSelectPlayer={setSelectedPlayer}
-      />
     </div>
   );
 }

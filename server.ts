@@ -2431,6 +2431,80 @@ async function createServer() {
     res.json(fplConnCache);
   });
 
+  // Strictly allowlisted read-only GET proxy for the in-app FPL API Mini-Browser
+  const BROWSER_ALLOWED_PATH_RE =
+    /^\/api\/(bootstrap-static|fixtures|entry\/\d+(?:\/history|\/event\/\d+\/picks)?|element-summary\/\d+|event\/\d+\/live)\/?$/;
+  app.get('/api/fpl/browser/fetch', async (req, res) => {
+    const rawTarget = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    if (!rawTarget) {
+      res.status(400).json({ ok: false, error: 'MISSING_URL', message: 'أدخل رابط API رسمي من FPL.' });
+      return;
+    }
+    let parsed: URL;
+    try {
+      parsed = rawTarget.startsWith('/')
+        ? new URL(`https://fantasy.premierleague.com${rawTarget}`)
+        : new URL(rawTarget);
+    } catch {
+      res.status(400).json({ ok: false, error: 'INVALID_URL', message: 'صيغة الرابط غير صالحة.' });
+      return;
+    }
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.hostname.toLowerCase() !== 'fantasy.premierleague.com' ||
+      !BROWSER_ALLOWED_PATH_RE.test(parsed.pathname)
+    ) {
+      res.status(403).json({
+        ok: false,
+        error: 'URL_NOT_ALLOWED',
+        message: 'يسمح المتصفح فقط بمسارات القراءة الرسمية من fantasy.premierleague.com/api/.',
+      });
+      return;
+    }
+    const safeUrl = `https://fantasy.premierleague.com${parsed.pathname.endsWith('/') ? parsed.pathname : parsed.pathname + '/'}`;
+    const started = Date.now();
+    try {
+      const upstream = await fetch(safeUrl, {
+        method: 'GET',
+        signal: AbortSignal.timeout(8000),
+        headers: {
+          ...DEFAULT_HEADERS,
+          Accept: 'application/json, text/plain, */*',
+          Referer: 'https://fantasy.premierleague.com/',
+        },
+      });
+      const latencyMs = Date.now() - started;
+      const contentType = upstream.headers.get('content-type') || '';
+      const serverHeader = upstream.headers.get('server') || '';
+      const rawText = await upstream.text();
+      const maxLen = 120_000;
+      const truncated = rawText.length > maxLen;
+      const previewText = truncated ? rawText.slice(0, maxLen) : rawText;
+      res.json({
+        ok: upstream.ok,
+        status: upstream.status,
+        latencyMs,
+        url: safeUrl,
+        contentType,
+        serverHeader,
+        blocked: upstream.status === 403 || upstream.status === 429,
+        truncated,
+        previewText,
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        status: 502,
+        latencyMs: Date.now() - started,
+        url: safeUrl,
+        blocked: false,
+        error: err instanceof Error ? err.message : 'NETWORK_ERROR',
+        message: 'تعذر الوصول إلى خادم FPL حالياً.',
+        previewText: '',
+      });
+    }
+  });
+
   function resolveSafeAppOrigin(req: express.Request): string {
     const envUrl = process.env.APP_URL;
     if (envUrl && /^https:\/\/[a-zA-Z0-9.-]+(:\d+)?\/?$/.test(envUrl)) {

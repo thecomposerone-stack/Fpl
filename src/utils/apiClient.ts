@@ -101,11 +101,11 @@ function makeJsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-async function fetchViaNativeOrDirect(targetUrl: string): Promise<Response> {
+async function fetchViaNativeOrDirect(targetUrl: string, init?: RequestInit): Promise<Response> {
   if (isAndroidApkRuntime()) {
-    return fetch(`/__proxy?url=${encodeURIComponent(targetUrl)}`);
+    return fetch(`/__proxy?url=${encodeURIComponent(targetUrl)}`, init);
   }
-  return fetch(targetUrl);
+  return fetch(targetUrl, init);
 }
 
 async function fetchSeedJson<T>(fileName: string): Promise<T | null> {
@@ -140,7 +140,8 @@ function round2(v: number): number {
 async function fetchDirectEntryBundle(entryId: number): Promise<ManagerBundle | null> {
   try {
     const entryRes = await fetchViaNativeOrDirect(
-      `https://fantasy.premierleague.com/api/entry/${entryId}/`
+      `https://fantasy.premierleague.com/api/entry/${entryId}/`,
+      { cache: 'no-store' }
     );
     if (!entryRes.ok) return null;
     const d = (await entryRes.json()) as Record<string, unknown>;
@@ -148,10 +149,12 @@ async function fetchDirectEntryBundle(entryId: number): Promise<ManagerBundle | 
 
     const [histRes, picksRes] = await Promise.all([
       fetchViaNativeOrDirect(
-        `https://fantasy.premierleague.com/api/entry/${entryId}/history/`
+        `https://fantasy.premierleague.com/api/entry/${entryId}/history/`,
+        { cache: 'no-store' }
       ),
       fetchViaNativeOrDirect(
-        `https://fantasy.premierleague.com/api/entry/${entryId}/event/${picksGw}/picks/`
+        `https://fantasy.premierleague.com/api/entry/${entryId}/event/${picksGw}/picks/`,
+        { cache: 'no-store' }
       ),
     ]);
 
@@ -863,6 +866,82 @@ async function handleStandaloneFallback(
     if (bundle) return makeJsonResponse(bundle);
   }
 
+  if (clean === '/api/oracle/overview') {
+    const seed = await fetchSeedJson<unknown>('oracle-overview.json');
+    if (seed) return makeJsonResponse(seed);
+  }
+
+  if (clean === '/api/oracle/analytics') {
+    const seed = await fetchSeedJson<unknown>('oracle-analytics.json');
+    if (seed) return makeJsonResponse(seed);
+  }
+
+  if (clean === '/api/oracle/history') {
+    const seed = await fetchSeedJson<{
+      totalMatched?: number;
+      items?: Array<{
+        prediction?: {
+          season?: string;
+          gw?: number;
+          modelVersion?: string;
+          homeTeamName?: string;
+          awayTeamName?: string;
+        };
+        evaluation?: { status?: string };
+      }>;
+      availableSeasons?: string[];
+      availableGws?: number[];
+      availableModels?: string[];
+    }>('oracle-history.json');
+    if (seed && Array.isArray(seed.items)) {
+      const qs = new URLSearchParams(path.includes('?') ? path.split('?')[1] : '');
+      const season = qs.get('season') || '';
+      const gw = qs.get('gw') ? Number(qs.get('gw')) : null;
+      const modelVersion = qs.get('modelVersion') || '';
+      const status = qs.get('status') || '';
+      const search = (qs.get('search') || '').trim().toLowerCase();
+      const limit = Math.max(1, Math.min(400, Number(qs.get('limit')) || 120));
+
+      const filtered = seed.items.filter((it) => {
+        const p = it.prediction;
+        const e = it.evaluation;
+        if (season && p?.season !== season) return false;
+        if (gw && p?.gw !== gw) return false;
+        if (modelVersion && p?.modelVersion !== modelVersion) return false;
+        if (status && status !== 'ALL' && e?.status !== status) return false;
+        if (search) {
+          const hay = `${p?.homeTeamName || ''} ${p?.awayTeamName || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      return makeJsonResponse({
+        totalMatched: filtered.length,
+        items: filtered.slice(0, limit),
+        availableSeasons: seed.availableSeasons || [],
+        availableGws: seed.availableGws || [],
+        availableModels: seed.availableModels || [],
+      });
+    }
+  }
+
+  if (clean === '/api/oracle/sync') {
+    return makeJsonResponse({ ok: true, standalone: true });
+  }
+
+  if (clean === '/api/oracle/rollback') {
+    return makeJsonResponse(
+      { ok: false, error: 'يتطلب خادماً متصلاً لتغيير النسخة الفعّالة.' },
+      400
+    );
+  }
+
+  if (clean === '/api/season-decision/report') {
+    const seed = await fetchSeedJson<unknown>('season-decision.json');
+    if (seed) return makeJsonResponse(seed);
+  }
+
   if (clean === '/api/fpl/human-vs-model/evaluate') {
     return makeJsonResponse({ comparisons: [] });
   }
@@ -870,45 +949,161 @@ async function handleStandaloneFallback(
   return null;
 }
 
+const STORAGE_ROUTE_CACHE_PREFIX = 'fpl_edge_cache_v1_';
+const STORAGE_DIAG_KEY = 'fpl_edge_diag_v1';
+const CACHEABLE_PATHS = new Set([
+  '/api/fpl/bootstrap',
+  '/api/fpl/breakout',
+  '/api/oracle/overview',
+  '/api/season-decision/report',
+  '/api/fpl/backtest',
+]);
+
+interface DiagState {
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  cacheHits: number;
+}
+
+function readDiagState(): DiagState {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_DIAG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<DiagState>;
+      return {
+        lastSyncedAt: parsed.lastSyncedAt || null,
+        lastError: parsed.lastError || null,
+        cacheHits: Number(parsed.cacheHits) || 0,
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { lastSyncedAt: null, lastError: null, cacheHits: 0 };
+}
+
+function updateDiagState(patch: Partial<DiagState>) {
+  if (typeof window === 'undefined') return;
+  try {
+    const next = { ...readDiagState(), ...patch };
+    window.localStorage.setItem(STORAGE_DIAG_KEY, JSON.stringify(next));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function saveRouteCache(cleanPath: string, payload: unknown) {
+  if (typeof window === 'undefined' || !CACHEABLE_PATHS.has(cleanPath)) return;
+  try {
+    const entry = {
+      savedAt: new Date().toISOString(),
+      payload,
+    };
+    window.localStorage.setItem(
+      STORAGE_ROUTE_CACHE_PREFIX + cleanPath,
+      JSON.stringify(entry)
+    );
+  } catch {
+    // ignore storage quota errors gracefully on small devices
+  }
+}
+
+function readRouteCache(cleanPath: string): { savedAt: string; payload: unknown } | null {
+  if (typeof window === 'undefined' || !CACHEABLE_PATHS.has(cleanPath)) return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_ROUTE_CACHE_PREFIX + cleanPath);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { savedAt?: string; payload?: unknown };
+    if (parsed && parsed.payload !== undefined) {
+      return { savedAt: parsed.savedAt || '', payload: parsed.payload };
+    }
+  } catch {
+    // ignore corrupted cache
+  }
+  return null;
+}
+
+export function buildQaDiagnosticReport(params: {
+  sessionConnected: boolean;
+  entryId: number | null;
+  activeRoute: string;
+  providersSummary: string;
+  lowPowerMode: boolean;
+}): string {
+  const diag = readDiagState();
+  const cachedCount = Array.from(CACHEABLE_PATHS).filter((p) => Boolean(readRouteCache(p))).length;
+  const lines = [
+    '=== FPL Edge QA Diagnostic Report ===',
+    `Timestamp: ${new Date().toISOString()}`,
+    `Runtime: ${isAndroidApkRuntime() ? 'Android APK (Embedded WebView)' : 'Web'}`,
+    `Route: ${params.activeRoute}`,
+    `FPL Session: ${params.sessionConnected ? 'متصل بحساب FPL' : 'وضع الضيف'}`,
+    `Entry ID: ${params.entryId && params.entryId > 0 ? `#${params.entryId}` : 'غير مربوط'}`,
+    `Providers: ${params.providersSummary}`,
+    `Last Data Update: ${diag.lastSyncedAt || 'غير متاح'}`,
+    `Last Error: ${diag.lastError || 'لا يوجد'}`,
+    `Offline Cache Ready: ${cachedCount}/${CACHEABLE_PATHS.size} (hits: ${diag.cacheHits})`,
+    `Low-Power Fallback: ${params.lowPowerMode ? 'ON (No Blur)' : 'OFF (Glass Active)'}`,
+    `Server URL: ${getConfiguredServerUrl() || 'Default / Auto'}`,
+  ];
+  return lines.join('\n');
+}
+
 export async function apiFetch(
   path: string,
   init?: RequestInit
 ): Promise<Response> {
   const resolved = resolveApiUrl(path);
+  const cleanPath = path.split('?')[0];
   const hasRemoteBase = Boolean(getConfiguredServerUrl());
   const timeoutMs = hasRemoteBase ? 9000 : isAndroidApkRuntime() ? 4000 : 30000;
 
+  const forceRefresh = path.includes('refresh=1');
   try {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
     const mergedSignal = init?.signal || controller.signal;
     const res = await fetch(resolved, {
       ...init,
+      ...(forceRefresh ? { cache: 'no-store' as RequestCache } : {}),
       signal: mergedSignal,
     });
     window.clearTimeout(timer);
 
     // If Cloud server got IP-blocked by FPL on /entry/:id, try direct phone IP inside APK
-    const cleanPath = path.split('?')[0];
     const entryMatch = cleanPath.match(/^\/api\/fpl\/entry\/(\d+)$/);
     if (!res.ok && entryMatch && isAndroidApkRuntime()) {
       const directBundle = await fetchDirectEntryBundle(Number(entryMatch[1]));
       if (directBundle) {
+        updateDiagState({ lastSyncedAt: new Date().toISOString(), lastError: null });
         return makeJsonResponse(directBundle);
       }
     }
 
     if (res.ok) {
-      if (cleanPath === '/api/fpl/bootstrap') {
+      if (cleanPath === '/api/fpl/bootstrap' || CACHEABLE_PATHS.has(cleanPath)) {
         const cloned = res.clone();
         cloned
           .json()
-          .then((payload: BootstrapPayload) => {
-            cachedBootstrapRef = payload;
+          .then((payload: unknown) => {
+            if (cleanPath === '/api/fpl/bootstrap') {
+              cachedBootstrapRef = payload as BootstrapPayload;
+            }
+            saveRouteCache(cleanPath, payload);
+            updateDiagState({ lastSyncedAt: new Date().toISOString(), lastError: null });
           })
           .catch(() => {});
       }
       return res;
+    }
+
+    updateDiagState({ lastError: `${cleanPath} -> HTTP_${res.status}` });
+
+    // Try cached data on weak network before standalone fallback
+    const cached = readRouteCache(cleanPath);
+    if (cached) {
+      updateDiagState({ cacheHits: readDiagState().cacheHits + 1 });
+      return makeJsonResponse(cached.payload);
     }
 
     // If backend returned 404/5xx (e.g. standalone APK loopback or unpublished preview URL), fall back
@@ -916,6 +1111,15 @@ export async function apiFetch(
     if (fallback) return fallback;
     return res;
   } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Network error';
+    updateDiagState({ lastError: `${cleanPath} -> ${msg}` });
+
+    const cached = readRouteCache(cleanPath);
+    if (cached) {
+      updateDiagState({ cacheHits: readDiagState().cacheHits + 1 });
+      return makeJsonResponse(cached.payload);
+    }
+
     const fallback = await handleStandaloneFallback(path, init);
     if (fallback) return fallback;
     throw err;

@@ -83,6 +83,10 @@ async function main() {
     await fetchAndWrite('/api/fpl/breakout', 'breakout.json');
     await fetchAndWrite('/api/data-health', 'data-health.json');
     await fetchAndWrite('/api/fpl/epl-table', 'epl-table.json');
+    await fetchAndWrite('/api/oracle/overview', 'oracle-overview.json');
+    await fetchAndWrite('/api/oracle/history?limit=120', 'oracle-history.json');
+    await fetchAndWrite('/api/oracle/analytics', 'oracle-analytics.json');
+    await fetchAndWrite('/api/season-decision/report', 'season-decision.json');
     console.log('[seed] All standalone APK seed files written to', OUT_DIR);
   } finally {
     killChild();
