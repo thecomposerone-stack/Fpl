@@ -375,6 +375,36 @@ function writeLocalSnapshots(store: Record<string, StandaloneSquadSnapshot[]>): 
   }
 }
 
+async function reconcileSnapshots(entryId: number): Promise<void> {
+  const store = readLocalSnapshots();
+  const records = store[String(entryId)] || [];
+  let changed = false;
+  for (const r of records) {
+    const finished = cachedBootstrapRef?.events.some((e) => e.id === r.gw && e.finished);
+    if (!finished || r.actualTotalPoints !== null) continue;
+    try {
+      const base = 'https://fantasy.premierleague.com/api';
+      const [liveRes, picksRes] = await Promise.all([
+        fetchViaNativeOrDirect(`${base}/event/${r.gw}/live/`),
+        fetchViaNativeOrDirect(`${base}/entry/${entryId}/event/${r.gw}/picks/`),
+      ]);
+      if (!liveRes.ok || !picksRes.ok) continue;
+      const live = (await liveRes.json()) as { elements?: Array<{ id: number; stats?: { total_points?: number } }> };
+      const picks = (await picksRes.json()) as { entry_history?: { points?: number } };
+      const points = new Map((live.elements || []).map((e) => [e.id, nVal(e.stats?.total_points)]));
+      for (const pl of r.players) pl.actualPoints = points.get(pl.id) ?? null;
+      r.actualTotalPoints = optNum(picks.entry_history?.points);
+      if (r.actualTotalPoints !== null) r.diffPoints = round2(r.actualTotalPoints - r.predictedTotalXp);
+      const cap = r.players.find((pl) => pl.isCaptain);
+      r.captainActualPoints = cap && cap.actualPoints !== null ? cap.actualPoints * 2 : null;
+      changed = true;
+    } catch {
+      // try again next time the page is opened
+    }
+  }
+  if (changed) writeLocalSnapshots(store);
+}
+
 function buildStandaloneModelHistory(entryId: number) {
   const store = readLocalSnapshots();
   const records = [...(store[String(entryId)] || [])].sort((a, b) => b.gw - a.gw);
@@ -843,6 +873,7 @@ async function handleStandaloneFallback(
 
   const entryModelHistMatch = clean.match(/^\/api\/fpl\/entry\/(\d+)\/model-history$/);
   if (entryModelHistMatch) {
+    await reconcileSnapshots(Number(entryModelHistMatch[1]));
     return makeJsonResponse(buildStandaloneModelHistory(Number(entryModelHistMatch[1])));
   }
 

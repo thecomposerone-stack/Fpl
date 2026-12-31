@@ -316,3 +316,17 @@ button:focus-visible {
     backdrop-filter: none !important;
   }
 }
+
+/* Brighter accents */
+.hero-card {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(59, 130, 246, 0.2) 55%, rgba(168, 85, 247, 0.26)), #111827;
+  border-color: rgba(52, 211, 153, 0.4);
+}
+main .surface-card:not(.hero-card) {
+  background-image: linear-gradient(160deg, rgba(96, 165, 250, 0.09), rgba(168, 85, 247, 0.04) 60%, transparent);
+}
+nav button:nth-child(1)[aria-current="page"] { color: #34D399; }
+nav button:nth-child(2)[aria-current="page"] { color: #60A5FA; }
+nav button:nth-child(3)[aria-current="page"] { color: #C084FC; }
+nav button:nth-child(4)[aria-current="page"] { color: #FBBF24; }
+nav button:nth-child(5)[aria-current="page"] { color: #F472B6; }

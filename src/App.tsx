@@ -65,16 +65,18 @@ import {
   subscribeFplSessionChanges,
   type FplLineupPickInput,
 } from './utils/fplBridge';
+import { PredictionsView } from './components/PredictionsView';
 import { APP_NAME, IS_DEV_VARIANT } from './config/appVariant';
 
 const LOCAL_STORAGE_KEY = 'fpl_edge_accounts_v2';
 
 // Single Source of Truth Navigation Tree (4 routes ONLY)
-export type AppRoute = 'today' | 'team' | 'scout' | 'fixtures';
+export type AppRoute = 'today' | 'team' | 'predictions' | 'scout' | 'fixtures';
 
 const ROUTE_PATHS: Record<AppRoute, string> = {
   today: '/today',
   team: '/team',
+  predictions: '/predictions',
   scout: '/scout',
   fixtures: '/fixtures',
 };
@@ -84,7 +86,8 @@ const LEGACY_REDIRECTS: Record<string, AppRoute> = {
   '/today': 'today',
   '/dashboard': 'today',
   '/home': 'today',
-  '/history': 'today',
+  '/history': 'predictions',
+  '/predictions': 'predictions',
   '/season': 'today',
   '/backtest': 'today',
   '/data-health': 'today',
@@ -99,7 +102,7 @@ const LEGACY_REDIRECTS: Record<string, AppRoute> = {
   '/breakout': 'scout',
   '/explore': 'scout',
   '/fixtures': 'fixtures',
-  '/oracle': 'fixtures',
+  '/oracle': 'predictions',
   '/matches': 'fixtures',
   '/table': 'fixtures',
   '/analytics': 'fixtures',
@@ -447,6 +450,8 @@ export default function App() {
       unsubAction();
     };
   }, []);
+
+  const [teamViewKey, setTeamViewKey] = useState(0);
 
   const navigateTo = useCallback((target: AppRoute, replace = false) => {
     setRoute(target);
@@ -1453,6 +1458,30 @@ export default function App() {
     setStatusPopoverOpen(false);
   };
 
+  // Keep a local prediction of the squad for the coming gameweek (does not touch the lineup)
+  const snapshotEntryId = activeAccount?.entryId || 0;
+  const snapshotKey = `${snapshotEntryId}|${bootstrap?.nextGw}|${starterIds.join()}|${benchIds.join()}|${captainId}|${viceCaptainId}`;
+  useEffect(() => {
+    if (!bootstrap || !activeManagerBundle || snapshotEntryId <= 0) return;
+    if (starterIds.length !== 11 || benchIds.length !== 4) return;
+    if (bootstrap.nextDeadline && Date.parse(bootstrap.nextDeadline) <= Date.now()) return;
+    const timer = window.setTimeout(() => {
+      apiFetch(`/api/fpl/entry/${snapshotEntryId}/snapshot`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gw: bootstrap.nextGw,
+          formation,
+          starterIds,
+          benchIds,
+          captainId,
+          viceCaptainId,
+        }),
+      }).catch(() => {});
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [snapshotKey, Boolean(activeManagerBundle)]);
+
   // Loading & Error Gates (no LoginGatePage blocker — opens /today directly once loaded)
   if (bootLoading && !bootstrap) {
     return (
@@ -1570,6 +1599,7 @@ export default function App() {
 
   const handleConfirmOptimization = () => {
     if (!optimalXi) return;
+    if (!window.confirm('سيتم تغيير تشكيلتك والقائد. موافق؟')) return;
     const current = activeAccountRef.current;
     if (current) {
       const updated: FplAccountState = {
@@ -1605,6 +1635,7 @@ export default function App() {
       .sort((a, b) => calcPlayerXp(a, rankMode) - calcPlayerXp(b, rankMode));
     const weakest = samePos[0];
     if (weakest) {
+      if (!window.confirm(`استبدال ${weakest.webName} بـ ${target.webName} في تشكيلتك؟`)) return;
       handleReplaceSquadPlayer(weakest.id, inId, false);
       showToast(`تمت إضافة ${target.webName} مكان ${weakest.webName}.`);
     }
@@ -1614,6 +1645,7 @@ export default function App() {
   const navItems: Array<{ id: AppRoute; label: string; icon: React.ReactNode }> = [
     { id: 'today', label: 'الرئيسية', icon: <Home size={18} /> },
     { id: 'team', label: 'تشكيلتي', icon: <Shield size={18} /> },
+    { id: 'predictions', label: 'التوقعات', icon: <Sparkles size={18} /> },
     { id: 'scout', label: 'الاستكشاف', icon: <Search size={18} /> },
     { id: 'fixtures', label: 'المباريات', icon: <CalendarDays size={18} /> },
   ];
@@ -1748,6 +1780,7 @@ export default function App() {
             fplConnected={fplConnected}
             onSelectPlayer={setSelectedPlayer}
             onSetCaptain={(id) => {
+              if (!window.confirm('تعيين هذا اللاعب قائداً لتشكيلتك؟')) return;
               handleSetCaptain(id);
               showToast('تم تحديث الكابتن.');
             }}
@@ -1771,60 +1804,42 @@ export default function App() {
 
         {route === 'team' && (
           <div className="space-y-4">
-            {/* Instant Optimize & Before/After Comparison Header */}
-            <section className="surface-card p-4 sm:p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="space-y-0.5">
-                  <h1 className="text-base font-black text-white">تشكيلتي</h1>
-                  <div className="text-xs text-[var(--muted)] tabular-nums">
-                    المتوقع الحالي:{' '}
-                    <span dir="ltr" className="num font-bold text-white">
-                      {currentTeamXp.toFixed(1)} xP
-                    </span>
-                    {optimalXi && optimizeDeltaXp > 0.1 && (
-                      <>
-                        <span className="mx-1.5 text-white/20">·</span>
-                        <span className="text-[#10B981] font-bold" dir="ltr">
-                          +{optimizeDeltaXp.toFixed(1)} xP متاحة
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setOptimizePreviewOpen((v) => !v)}
-                    className="btn-accent min-h-[42px] px-4 text-xs font-black inline-flex items-center gap-1.5 whitespace-nowrap"
-                  >
-                    <Wand2 size={14} />
-                    <span>تحسين التشكيلة</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleSyncEntryFromFpl(activeAccount?.entryId || 0)}
-                    disabled={syncingFplEntry}
-                    className="btn-ghost min-h-[42px] px-3 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
-                  >
-                    <RefreshCw size={13} className={syncingFplEntry ? 'animate-spin text-[#10B981]' : 'text-[#10B981]'} />
-                    <span>{syncingFplEntry ? 'جارٍ المزامنة...' : 'مزامنة من FPL'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenFplWebView('transfers')}
-                    className="btn-ghost min-h-[42px] px-3 text-xs font-bold whitespace-nowrap"
-                  >
-                    تطبيق التبديلات في FPL
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void flushSaveAccountNow()}
-                    className="btn-ghost min-h-[42px] px-3.5 text-xs font-bold whitespace-nowrap"
-                  >
-                    حفظ
-                  </button>
-                </div>
+            {/* Compact action row */}
+            <section className="surface-card p-2.5 space-y-2">
+              <div className="grid grid-cols-4 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setOptimizePreviewOpen((v) => !v)}
+                  className="btn-accent min-h-[38px] px-1 text-[11px] font-black inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                >
+                  <Wand2 size={13} />
+                  <span>تحسين</span>
+                  {optimalXi && optimizeDeltaXp > 0.1 && (
+                    <span dir="ltr" className="num bidi-isolate">+{optimizeDeltaXp.toFixed(1)}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSyncEntryFromFpl(activeAccount?.entryId || 0)}
+                  disabled={syncingFplEntry}
+                  className="btn-ghost min-h-[38px] px-1 text-[11px] font-bold whitespace-nowrap"
+                >
+                  {syncingFplEntry ? 'جارٍ...' : 'مزامنة'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenFplWebView('transfers')}
+                  className="btn-ghost min-h-[38px] px-1 text-[11px] font-bold whitespace-nowrap"
+                >
+                  التبديلات
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void flushSaveAccountNow()}
+                  className="btn-ghost min-h-[38px] px-1 text-[11px] font-bold whitespace-nowrap"
+                >
+                  حفظ
+                </button>
               </div>
 
               {pendingFplBundle && activeAccount && pendingFplBundle.profile.id === activeAccount.entryId && (
@@ -1922,6 +1937,8 @@ export default function App() {
             </section>
 
             <MyTeamView
+              key={teamViewKey}
+              linked={fplConnected || Boolean(activeAccount?.entryId)}
               bootstrap={bootstrap}
               squadPlayers={squadPlayers}
               starterIds={starterIds}
@@ -1955,6 +1972,20 @@ export default function App() {
           </div>
         )}
 
+        {route === 'predictions' && (
+          <PredictionsView
+            bootstrap={bootstrap}
+            manager={activeManagerBundle}
+            activeEntryId={activeAccount?.entryId || 0}
+            squadStarterIds={starterIds}
+            squadBenchIds={benchIds}
+            captainId={captainId}
+            viceCaptainId={viceCaptainId}
+            formation={formation}
+            onOpenConnectModal={() => openSettings('account')}
+          />
+        )}
+
         {route === 'scout' && (
           <ScoutView
             bootstrap={bootstrap}
@@ -1974,14 +2005,18 @@ export default function App() {
         aria-label="التنقل الرئيسي"
         className="fixed bottom-0 inset-x-0 z-40 glass-bar border-t pb-[var(--safe-area-inset-bottom)]"
       >
-        <div className="max-w-5xl mx-auto grid grid-cols-4 h-16">
+        <div className="max-w-5xl mx-auto grid grid-cols-5 h-16">
           {navItems.map((item) => {
             const active = route === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => navigateTo(item.id)}
+                onClick={() => {
+                  // tapping "my team" again always returns to the user's own squad
+                  if (item.id === 'team') setTeamViewKey((k) => k + 1);
+                  navigateTo(item.id);
+                }}
                 className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition cursor-pointer min-h-[44px] ${
                   active ? 'text-[#10B981]' : 'text-[var(--muted)] hover:text-slate-200'
                 }`}

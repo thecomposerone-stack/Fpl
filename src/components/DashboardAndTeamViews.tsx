@@ -1,3 +1,4 @@
+import { buildDefaultEliteSquad } from '../utils/fplEngine';
 // FPL EDGE — Dashboard, My Team, Explorer & Transfers Views
 import React, { useMemo, useState } from 'react';
 import {
@@ -1167,7 +1168,9 @@ export function MyTeamView({
   onSimulateThreatSwap,
   aiRecommendedSquad,
   onApplyAiRecommended,
+  linked,
 }: {
+  linked?: boolean;
   bootstrap: BootstrapPayload;
   squadPlayers: Player[];
   starterIds: number[];
@@ -1193,7 +1196,7 @@ export function MyTeamView({
   aiRecommendedSquad?: OptimalSquadResult | null;
   onApplyAiRecommended?: (res: OptimalSquadResult) => void;
 }) {
-  const [viewMode, setViewMode] = useState<'mine' | 'ai'>('mine');
+  const [viewMode, setViewMode] = useState<'mine' | 'ai' | 'elite'>('mine');
   const [selectedSwapId, setSelectedSwapId] = useState<number | null>(null);
   const [actionPlayerId, setActionPlayerId] = useState<number | null>(null);
   const [editingSlotId, setEditingSlotId] = useState<number | null>(null);
@@ -1206,21 +1209,42 @@ export function MyTeamView({
   );
 
   const userStarterSet = useMemo(() => new Set([...starterIds, ...benchIds]), [starterIds, benchIds]);
-  const isAiView = viewMode === 'ai' && Boolean(aiRecommendedSquad);
+  const eliteSquad = useMemo(() => {
+    const def = buildDefaultEliteSquad(bootstrap.players);
+    if (!def) return null;
+    const pick = (ids: number[]) => ids.map((id) => byId.get(id)).filter((p): p is Player => Boolean(p));
+    const xi = pick(def.starters);
+    const subs = pick(def.bench);
+    const captain = byId.get(def.captainId);
+    const viceCaptain = byId.get(def.viceCaptainId);
+    if (!captain || !viceCaptain) return null;
+    return {
+      starters: xi,
+      bench: subs,
+      captain,
+      viceCaptain,
+      formation: def.formation,
+      totalCost: [...xi, ...subs].reduce((s, p) => s + p.price, 0),
+    };
+  }, [bootstrap.players, byId]);
+  // Any preview (AI or elite) is read-only: the user's own squad is never touched
+  const preview =
+    viewMode === 'ai' ? aiRecommendedSquad : viewMode === 'elite' ? eliteSquad : null;
+  const isAiView = Boolean(preview);
 
   const starters = useMemo(() => {
-    if (isAiView && aiRecommendedSquad) return aiRecommendedSquad.starters;
+    if (preview) return preview.starters;
     return starterIds.map((id) => byId.get(id)).filter((p): p is Player => Boolean(p));
-  }, [isAiView, aiRecommendedSquad, starterIds, byId]);
+  }, [preview, starterIds, byId]);
 
   const bench = useMemo(() => {
-    if (isAiView && aiRecommendedSquad) return aiRecommendedSquad.bench;
+    if (preview) return preview.bench;
     return benchIds.map((id) => byId.get(id)).filter((p): p is Player => Boolean(p));
-  }, [isAiView, aiRecommendedSquad, benchIds, byId]);
+  }, [preview, benchIds, byId]);
 
-  const activeCaptainId = isAiView && aiRecommendedSquad ? aiRecommendedSquad.captain.id : captainId;
-  const activeViceId = isAiView && aiRecommendedSquad ? aiRecommendedSquad.viceCaptain.id : viceCaptainId;
-  const activeFormation = isAiView && aiRecommendedSquad ? aiRecommendedSquad.formation : formation;
+  const activeCaptainId = preview ? preview.captain.id : captainId;
+  const activeViceId = preview ? preview.viceCaptain.id : viceCaptainId;
+  const activeFormation = preview ? preview.formation : formation;
 
   const gks = starters.filter((p) => p.pos === 'GKP');
   const defs = starters.filter((p) => p.pos === 'DEF');
@@ -1240,8 +1264,13 @@ export function MyTeamView({
       )
     : 0;
 
-  const squadCost = (isAiView && aiRecommendedSquad ? aiRecommendedSquad.totalCost : squadPlayers.reduce((s, p) => s + p.price, 0));
-  const teamXpTotal = isAiView ? aiTeamXpSingleGw : myTeamXpTotal;
+  const squadCost = (preview ? preview.totalCost : squadPlayers.reduce((s, p) => s + p.price, 0));
+  const teamXpTotal = preview
+    ? preview.starters.reduce(
+        (s, p) => s + calcPlayerXp(p, rankMode) * (p.id === preview.captain.id ? 2 : 1),
+        0
+      )
+    : myTeamXpTotal;
 
   const aiOverlapCount = useMemo(() => {
     if (!aiRecommendedSquad) return 0;
@@ -1251,12 +1280,12 @@ export function MyTeamView({
 
   const clubExposure = useMemo(() => {
     const map = new Map<string, number>();
-    const list = isAiView && aiRecommendedSquad ? [...aiRecommendedSquad.starters, ...aiRecommendedSquad.bench] : squadPlayers;
+    const list = preview ? [...preview.starters, ...preview.bench] : squadPlayers;
     for (const p of list) {
       map.set(p.club, (map.get(p.club) || 0) + 1);
     }
     return Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
-  }, [squadPlayers, isAiView, aiRecommendedSquad]);
+  }, [squadPlayers, preview]);
 
   const overClubLimit = clubExposure.filter(([, cnt]) => cnt > 3);
 
@@ -1436,128 +1465,62 @@ export function MyTeamView({
 
   return (
     <div className="space-y-3.5">
-      {/* Page Title & Instant Team Switcher (My Team vs AI Recommended Team) */}
-      <div className="surface-card p-3 sm:p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg sm:text-2xl font-black text-white truncate">
-                {isAiView
-                  ? `التشكيلة الموصى بها بالذكاء الاصطناعي · ${activeFormation}`
-                  : manager
-                  ? `${manager.profile.name} · ${activeFormation}`
-                  : `فريقي النخبوي · ${activeFormation}`}
-              </h1>
-              <span className="text-xs font-bold text-[var(--accent)] num">
-                الجولة {manager?.picksGw || bootstrap.nextGw}
-              </span>
-            </div>
-            <p className="text-[11px] sm:text-xs text-[var(--muted)] mt-0.5 truncate">
-              {isAiView
-                ? 'معاينة آمنة لتشكيلة الذكاء الاصطناعي المثالية دون المساس بلاعبي فريقك المحفوظ.'
-                : manager
-                ? `${manager.profile.playerName} · الترتيب #${
-                    manager.profile.overallRank?.toLocaleString() ?? 'N/A'
-                  } · ${manager.profile.overallPoints.toLocaleString()} pts`
-                : 'اضغط على أي لاعب لتبديله، تعيين القائد، أو فتح سجل مبارياته الكامل.'}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 shrink-0">
-            <button
-              onClick={onOpenConnectModal}
-              className="btn-ghost px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs inline-flex items-center justify-center gap-1 whitespace-nowrap"
-            >
-              <Link2 size={13} />
-              <span>{manager ? 'تغيير ID' : 'ربط ID'}</span>
-            </button>
-            <button
-              onClick={onAutoOptimizeTeam}
-              className="btn-accent px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs inline-flex items-center justify-center gap-1 whitespace-nowrap"
-            >
-              <Sparkles size={13} />
-              <span>أفضل 11</span>
-            </button>
-            <button
-              onClick={onResetDefaultSquad}
-              className="btn-ghost px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs inline-flex items-center justify-center gap-1 whitespace-nowrap"
-            >
-              <RefreshCw size={13} />
-              <span>النخبة</span>
-            </button>
-          </div>
+      {/* Compact title and squad switcher */}
+      <div className="surface-card p-2.5 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-sm font-black text-white truncate min-w-0">
+            {viewMode === 'elite' && preview
+              ? 'تشكيلة النخبة (معاينة)'
+              : preview
+              ? 'اقتراح الذكاء (معاينة)'
+              : manager
+              ? manager.profile.name
+              : 'فريقي'}
+          </h1>
+          <span className="text-[11px] font-bold text-[var(--accent)] whitespace-nowrap">
+            <span dir="ltr" className="num bidi-isolate">{activeFormation}</span> ·{' '}
+            <span dir="ltr" className="num bidi-isolate">{teamXpTotal.toFixed(1)}</span> متوقعة
+          </span>
         </div>
 
-        {/* Instant Non-Destructive Switcher Bar */}
-        {aiRecommendedSquad && (
-          <div className="pt-2.5 border-t border-[var(--line)] flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-            <div className="flex w-full md:w-auto rounded-xl bg-[#0B1325] p-1 border border-[var(--line)] gap-1">
-              <button
-                onClick={() => {
-                  setViewMode('mine');
-                  setSelectedSwapId(null);
-                }}
-                className={`flex-1 md:flex-none px-3 py-2 rounded-lg text-xs font-bold transition text-center leading-tight ${
-                  !isAiView
-                    ? 'bg-[var(--accent)] text-[#04170F]'
-                    : 'text-[var(--muted)] hover:text-white'
-                }`}
-              >
-                <span className="block">فريقي</span>
-                <span className="block text-[10px] font-semibold opacity-80">
-                  <span dir="ltr" className="bidi-isolate num">{myTeamXpTotal.toFixed(1)}</span> نقطة متوقعة
-                </span>
-              </button>
-              <button
-                onClick={() => {
-                  setViewMode('ai');
-                  setSelectedSwapId(null);
-                }}
-                className={`flex-1 md:flex-none px-3 py-2 rounded-lg text-xs font-bold transition text-center leading-tight ${
-                  isAiView
-                    ? 'bg-[var(--gold)] text-[#171102]'
-                    : 'text-[var(--muted)] hover:text-white'
-                }`}
-              >
-                <span className="flex items-center justify-center gap-1">
-                  <Sparkles size={12} />
-                  اقتراح الذكاء الاصطناعي
-                </span>
-                <span className="block text-[10px] font-semibold opacity-80">
-                  <span dir="ltr" className="bidi-isolate num">{aiTeamXpSingleGw.toFixed(1)}</span> نقطة متوقعة
-                </span>
-              </button>
-            </div>
+        <div className={`grid gap-1.5 ${linked ? 'grid-cols-3' : 'grid-cols-4'}`}>
+          {(
+            [
+              ['mine', 'فريقي'],
+              ['elite', 'النخبة'],
+              ['ai', 'اقتراح ذكي'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                setViewMode(id);
+                setSelectedSwapId(null);
+              }}
+              className={`btn-ghost min-h-[36px] px-1 text-[11px] font-bold whitespace-nowrap ${viewMode === id ? 'active' : ''}`}
+            >
+              {label}
+            </button>
+          ))}
+          {!linked && (
+            <button onClick={onOpenConnectModal} className="btn-accent min-h-[36px] px-1 text-[11px] whitespace-nowrap">
+              ربط الحساب
+            </button>
+          )}
+        </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-[var(--muted)] num">
-                فارق النقاط المتوقعة:{' '}
-                <b
-                  className={
-                    aiTeamXpSingleGw - myTeamXpTotal >= 0
-                      ? 'text-[var(--accent)]'
-                      : 'text-[var(--red)]'
-                  }
-                >
-                  {aiTeamXpSingleGw - myTeamXpTotal >= 0 ? '+' : ''}
-                  {(aiTeamXpSingleGw - myTeamXpTotal).toFixed(1)}
-                </b>{' '}
-                · تطابق <b className="text-white">{aiOverlapCount}/15</b>
-              </span>
-              {isAiView && onApplyAiRecommended && (
-                <button
-                  onClick={() => {
-                    onApplyAiRecommended(aiRecommendedSquad);
-                    setViewMode('mine');
-                  }}
-                  className="btn-accent px-3 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <Check size={14} />
-                  اعتماد تشكيلة الذكاء الاصطناعي كفريقي
-                </button>
-              )}
-            </div>
-          </div>
+        {preview && (
+          <button
+            onClick={() => {
+              if (viewMode === 'elite') onResetDefaultSquad();
+              else if (aiRecommendedSquad) onApplyAiRecommended?.(aiRecommendedSquad);
+              setViewMode('mine');
+            }}
+            className="btn-accent w-full min-h-[36px] text-[11px]"
+          >
+            استبدال تشكيلتي بهذه (بعد موافقتك)
+          </button>
         )}
       </div>
 
@@ -1635,7 +1598,7 @@ export function MyTeamView({
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_300px] gap-4">
         {/* Pitch + Bench + Screenshot Summary Footer */}
         <div className="min-w-0 space-y-2.5">
-          <div className="pitch px-1.5 py-3 sm:p-5 min-h-[430px] sm:min-h-[520px] flex flex-col justify-between gap-2.5 sm:gap-3.5">
+          <div className="pitch px-1.5 py-3 sm:p-5 min-h-[360px] sm:min-h-[520px] flex flex-col justify-between gap-2.5 sm:gap-3.5">
             {/* Subtle Penalty Box Line Accent */}
             <div className="pointer-events-none absolute top-[10px] left-1/2 -translate-x-1/2 w-[38%] h-10 sm:h-14 border border-t-0 border-white/20 rounded-b-lg" />
             <div className="pointer-events-none absolute bottom-[10px] left-1/2 -translate-x-1/2 w-[38%] h-10 sm:h-14 border border-b-0 border-white/20 rounded-t-lg" />
