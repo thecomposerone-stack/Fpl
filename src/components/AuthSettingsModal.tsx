@@ -86,7 +86,9 @@ export function AuthSettingsModal({
   onForceCloudRefresh,
   onServerSaved,
   onClose,
+  onSwitchUser,
 }: {
+  onSwitchUser?: () => void;
   initialSection?: ModalSection;
   user: User | null;
   authLoading: boolean;
@@ -454,6 +456,11 @@ export function AuthSettingsModal({
 
           {section === 'account' && (
             <>
+              {onSwitchUser && (
+                <button type="button" onClick={onSwitchUser} className="btn-accent w-full text-xs font-black">
+                  تبديل الحساب
+                </button>
+              )}
               {/* Embedded FPL WebView Session Status + 1-Tap Reconnect */}
               <div className="surface-sub p-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -464,7 +471,7 @@ export function AuthSettingsModal({
                   )}
                   <div className="min-w-0">
                     <div className="text-xs font-black text-white">
-                      {fplConnected ? 'متصل بحساب FPL' : 'وضع الضيف'}
+                      {fplConnected ? 'متصل بحساب FPL' : 'غير متصل بحساب FPL'}
                     </div>
                     <div className="text-[11px] text-[var(--muted)]">
                       {fplConnected

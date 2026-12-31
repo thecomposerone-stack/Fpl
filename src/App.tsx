@@ -66,9 +66,11 @@ import {
   type FplLineupPickInput,
 } from './utils/fplBridge';
 import { PredictionsView } from './components/PredictionsView';
+import { LoginGatePage } from './components/LoginGatePage';
 import { APP_NAME, IS_DEV_VARIANT } from './config/appVariant';
 
 const LOCAL_STORAGE_KEY = 'fpl_edge_accounts_v2';
+const SESSION_KEY = 'fpl_edge_signed_in_v1';
 
 // Single Source of Truth Navigation Tree (4 routes ONLY)
 export type AppRoute = 'today' | 'team' | 'predictions' | 'scout' | 'fixtures';
@@ -436,6 +438,10 @@ export default function App() {
         picksGw,
       };
       setFplConnected(true);
+      if (!signedInRef.current) {
+        enterWithBundleRef.current?.(bundle);
+        return;
+      }
       loadedBundleRef.current?.(bundle);
     });
     const unsubAction = subscribeFplNativeActionResult((result) => {
@@ -452,6 +458,27 @@ export default function App() {
   }, []);
 
   const [teamViewKey, setTeamViewKey] = useState(0);
+
+  // Start page stays up until the user signs in, enters a team ID, or picks a saved team
+  const [signedIn, setSignedInState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SESSION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const signedInRef = useRef(signedIn);
+  signedInRef.current = signedIn;
+  const setSignedIn = useCallback((value: boolean) => {
+    setSignedInState(value);
+    try {
+      if (value) localStorage.setItem(SESSION_KEY, '1');
+      else localStorage.removeItem(SESSION_KEY);
+    } catch {
+      // storage unavailable: ask again next time
+    }
+  }, []);
+  const enterWithBundleRef = useRef<((bundle: ManagerBundle) => boolean) | null>(null);
 
   const navigateTo = useCallback((target: AppRoute, replace = false) => {
     setRoute(target);
@@ -1482,6 +1509,52 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [snapshotKey, Boolean(activeManagerBundle)]);
 
+  // Sign in with a fetched team: reuse its saved slot or create one
+  const enterWithBundle = (bundle: ManagerBundle): boolean => {
+    if (!bootstrap) return false;
+    const picks = [...bundle.picks].sort((a, b) => a.position - b.position);
+    const known = picks.filter((p) => playerById.has(p.element));
+    const starters = known.filter((p) => p.position <= 11).map((p) => p.element);
+    const bench = known.filter((p) => p.position > 11).map((p) => p.element);
+    if (starters.length !== 11 || bench.length !== 4) return false;
+
+    const entryId = bundle.profile.id;
+    const existing = accounts.find((a) => a.entryId === entryId);
+    const id = existing?.id || sanitizeAccountId(`acc_${entryId}`);
+    const next: FplAccountState = {
+      ...(existing || makeDefaultAccount(bootstrap, { id, label: bundle.profile.name })),
+      entryId,
+      managerName: bundle.profile.name,
+      formation: inferFormationFromStarters(starters.map((x) => playerById.get(x)!)) || '3-4-3',
+      starterIds: starters,
+      benchIds: bench,
+      bank: bundle.profile.lastDeadlineBank,
+      freeTransfers: bundle.freeTransfersEstimate,
+      captainId: picks.find((p) => p.isCaptain)?.element || starters[0],
+      viceCaptainId: picks.find((p) => p.isViceCaptain)?.element || starters[1],
+    };
+    setManagerBundlesByEntryId((prev) => ({ ...prev, [entryId]: bundle }));
+    // drop the unlinked placeholder team
+    setAccounts((prev) => [...prev.filter((a) => a.id !== id && a.entryId > 0), next]);
+    setActiveAccountId(id);
+    setPendingFplBundle(null);
+    setSignedIn(true);
+    navigateTo('today', true);
+    return true;
+  };
+  enterWithBundleRef.current = enterWithBundle;
+
+  const handleGateEntry = async (entryId: number): Promise<string | null> => {
+    const failed = 'تعذر جلب الفريق. تأكد من الرقم ومن الإنترنت وحاول تاني.';
+    try {
+      const res = await apiFetch(`/api/fpl/entry/${entryId}`);
+      if (!res.ok) return failed;
+      return enterWithBundle((await res.json()) as ManagerBundle) ? null : failed;
+    } catch {
+      return failed;
+    }
+  };
+
   // Loading & Error Gates (no LoginGatePage blocker — opens /today directly once loaded)
   if (bootLoading && !bootstrap) {
     return (
@@ -1550,6 +1623,21 @@ export default function App() {
           />
         )}
       </div>
+    );
+  }
+
+  if (!signedIn) {
+    return (
+      <LoginGatePage
+        savedAccounts={accounts.filter((a) => a.entryId > 0)}
+        message={planToast}
+        onSelectAccount={(id) => {
+          handleSwitchAccountSlot(id);
+          setSignedIn(true);
+          navigateTo('today', true);
+        }}
+        onEnterId={handleGateEntry}
+      />
     );
   }
 
@@ -2112,6 +2200,10 @@ export default function App() {
           }}
           onGoogleSignOut={async () => {
             await signOutAccount();
+          }}
+          onSwitchUser={() => {
+            setSettingsModalOpen(false);
+            setSignedIn(false);
           }}
           onSwitchAccountSlot={handleSwitchAccountSlot}
           onCreateAccountSlot={handleCreateAccountSlot}
