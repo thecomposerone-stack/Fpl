@@ -557,7 +557,13 @@ public class MainActivity extends Activity {
                 + "if(!eid){B.onNeedLogin();return;}"
                 + "const mine=await j('/api/my-team/'+eid+'/');"
                 + "if(TASK==='apply_lineup'){"
-                + "const picks=JSON.parse(PICKS);"
+                // FPL wants slots ordered GK, DEF, MID, FWD, with the reserve keeper at slot 12
+                + "const boot=await j('/api/bootstrap-static/');"
+                + "const type=new Map(boot.elements.map(e=>[e.id,e.element_type]));"
+                + "const raw=JSON.parse(PICKS).sort((a,b)=>a.position-b.position);"
+                + "const xi=raw.slice(0,11).sort((a,b)=>type.get(a.element)-type.get(b.element));"
+                + "const bench=raw.slice(11).sort((a,b)=>(type.get(b.element)===1)-(type.get(a.element)===1));"
+                + "const picks=[...xi,...bench].map((p,i)=>({...p,position:i+1}));"
                 // keep a team chip (bench boost, triple captain) that is already active
                 + "const chip=(mine.chips||[]).find(c=>c.status_for_entry==='active'&&c.chip_type==='team');"
                 + "await j('/api/my-team/'+eid+'/',{method:'POST',headers:{'Content-Type':'application/json'},"
