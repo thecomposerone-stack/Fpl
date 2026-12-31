@@ -22,6 +22,7 @@ import {
   FPL_URLS,
   hasNativeFplBridge,
   requestNativeApplyLineup,
+  requestNativeFplLogin,
   requestNativeLiveSquadSync,
   type FplLineupPickInput,
 } from '../utils/fplBridge';
@@ -121,6 +122,8 @@ export function FplBrowserPanel({
   ) => boolean;
 }) {
   const isNative = hasNativeFplBridge();
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const isApk = isAndroidApkRuntime();
 
   const [probe, setProbe] = useState<ConnectionProbeState>({
@@ -517,6 +520,38 @@ export function FplBrowserPanel({
             <Globe size={14} className="text-[#10B981]" />
             <span>متصفح FPL المدمج (اتصال حي مباشر)</span>
           </div>
+          <form
+            className="space-y-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (requestNativeFplLogin(loginEmail.trim(), loginPassword)) setLoginPassword('');
+            }}
+          >
+            <input
+              type="email"
+              dir="ltr"
+              required
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              placeholder="البريد الإلكتروني في FPL"
+              className="input-dark w-full px-2.5 min-h-[40px] text-xs"
+            />
+            <input
+              type="password"
+              dir="ltr"
+              required
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              placeholder="كلمة السر"
+              className="input-dark w-full px-2.5 min-h-[40px] text-xs"
+            />
+            <button type="submit" className="btn-accent w-full min-h-[40px] text-xs font-black">
+              دخول وسحب التشكيلة
+            </button>
+            <p className="text-[11px] text-[var(--muted)]">
+              كلمة السر بتمشي لصفحة FPL الرسمية فقط، وما بنحفظها.
+            </p>
+          </form>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <button
               type="button"

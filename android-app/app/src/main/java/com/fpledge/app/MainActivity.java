@@ -70,6 +70,9 @@ public class MainActivity extends Activity {
     private final Runnable taskTimeout = () ->
             failFplTask("انتهت مهلة الاتصال بـ FPL. تأكد من الشبكة وحاول تاني.");
     private String pendingTask;
+    // Held in memory only while signing in on the official page; never saved or sent elsewhere
+    private String pendingEmail;
+    private String pendingPassword;
     private String lastFplUrl = FPL_ORIGIN + "/my-team";
     private String pendingLineupJson = null;
 
@@ -439,9 +442,13 @@ public class MainActivity extends Activity {
                 } else if (pendingTask != null && url != null) {
                     // redirected to the official login page: show it so the user can sign in
                     String host = String.valueOf(Uri.parse(url).getHost());
-                    if (host.equals("account.premierleague.com") || host.endsWith(".pingone.com")) {
+                    if (url.startsWith("https://") && isLoginHost(host)) {
                         taskHandler.removeCallbacks(taskTimeout);
-                        fplOverlay.setVisibility(View.VISIBLE);
+                        if (pendingPassword != null) {
+                            runLoginScript();
+                        } else {
+                            fplOverlay.setVisibility(View.VISIBLE);
+                        }
                     }
                 }
             }
@@ -488,6 +495,49 @@ public class MainActivity extends Activity {
         });
     }
 
+    private boolean isLoginHost(String host) {
+        return host != null && (host.equals("account.premierleague.com") || host.endsWith(".pingone.com"));
+    }
+
+    private void showLoginPage(String message) {
+        taskHandler.removeCallbacks(taskTimeout);
+        pendingEmail = null;
+        pendingPassword = null;
+        if (fplStatusTitle != null) fplStatusTitle.setText(message);
+        fplOverlay.setVisibility(View.VISIBLE);
+    }
+
+    private void runLoginScript() {
+        String script = "(async()=>{"
+                + "if(window.__fplEdgeLogin)return;window.__fplEdgeLogin=true;"
+                + "const E=" + JSONObject.quote(pendingEmail) + ",P=" + JSONObject.quote(pendingPassword) + ";"
+                + "const B=window.FplEdgeSync,wait=()=>new Promise(r=>setTimeout(r,500));"
+                + "const find=q=>[...document.querySelectorAll(q)].find(e=>e.offsetParent&&!e.disabled);"
+                + "const set=(el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);"
+                + "el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};"
+                + "const send=el=>{const f=el.closest('form');const b=(f&&f.querySelector('button[type=submit],input[type=submit]'))"
+                + "||find('button[type=submit],input[type=submit]');if(b)b.click();else if(f)f.requestSubmit();};"
+                + "let emailSent=false;"
+                + "for(let i=0;i<30;i++){await wait();"
+                + "const u=find('input[type=email],input[name=username],input[name=email],#username');"
+                + "const p=find('input[type=password]');"
+                + "if(p){if(u)set(u,E);set(p,P);await wait();B.onPasswordSubmitted();send(p);"
+                // still on this page after a while: wrong password or an extra check
+                + "for(let k=0;k<24;k++)await wait();B.onLoginStuck();return;}"
+                + "if(u&&!emailSent){set(u,E);await wait();send(u);emailSent=true;}}"
+                + "B.onLoginStuck();})();";
+        fplWebView.evaluateJavascript(script, null);
+    }
+
+    // Logged-out game page: press its own sign-in button
+    private void openSignInFromGamePage() {
+        fplWebView.evaluateJavascript("(async()=>{for(let i=0;i<20;i++){"
+                + "const b=[...document.querySelectorAll('a,button')].find(e=>e.offsetParent&&/^\\s*(sign|log)\\s?in\\s*$/i.test(e.textContent));"
+                + "if(b){b.click();await new Promise(r=>setTimeout(r,8000));break;}"
+                + "await new Promise(r=>setTimeout(r,500));}"
+                + "window.FplEdgeSync.onLoginStuck();})();", null);
+    }
+
     private boolean isFplGameUrl(String url) {
         return url != null && "fantasy.premierleague.com".equals(Uri.parse(url).getHost());
     }
@@ -513,6 +563,8 @@ public class MainActivity extends Activity {
         taskHandler.removeCallbacks(taskTimeout);
         pendingTask = null;
         pendingLineupJson = null;
+        pendingEmail = null;
+        pendingPassword = null;
     }
 
     private void failFplTask(String message) {
@@ -598,8 +650,28 @@ public class MainActivity extends Activity {
                 // Keep the task: it continues when the page reloads after login
                 taskHandler.removeCallbacks(taskTimeout);
                 setFplConnected(false);
+                if (pendingPassword != null) {
+                    openSignInFromGamePage();
+                    return;
+                }
                 if (fplStatusTitle != null) fplStatusTitle.setText("سجّل دخولك، ثم اضغط سحب حي");
                 fplOverlay.setVisibility(View.VISIBLE);
+            });
+        }
+
+        @JavascriptInterface
+        public void onPasswordSubmitted() {
+            runOnUiThread(() -> {
+                pendingEmail = null;
+                pendingPassword = null;
+            });
+        }
+
+        @JavascriptInterface
+        public void onLoginStuck() {
+            runOnUiThread(() -> {
+                if (pendingTask == null) return;
+                showLoginPage("أكمل الدخول من الصفحة");
             });
         }
 
@@ -753,6 +825,27 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isLowPower() {
             return isLowPowerDevice();
+        }
+
+        @JavascriptInterface
+        public void loginFpl(String email, String password) {
+            if (email == null || email.isEmpty() || password == null || password.isEmpty()) return;
+            runOnUiThread(() -> {
+                // start clean so a previous account's session is not reused
+                finishFplTask();
+                WebStorage.getInstance().deleteOrigin(FPL_ORIGIN);
+                WebStorage.getInstance().deleteOrigin("https://account.premierleague.com");
+                if (fplWebView != null) {
+                    fplOverlay.removeView(fplWebView);
+                    fplWebView.destroy();
+                    fplWebView = null;
+                }
+                CookieManager.getInstance().removeAllCookies(done -> {
+                    pendingEmail = email;
+                    pendingPassword = password;
+                    startFplTask(TASK_SYNC, null);
+                });
+            });
         }
 
         @JavascriptInterface
