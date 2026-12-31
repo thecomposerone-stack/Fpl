@@ -2,7 +2,7 @@
 // The FPL password goes to the official FPL page only and is never stored.
 import React, { useState } from 'react';
 import { hasNativeFplBridge, openFplEmbeddedWebView, requestNativeFplLogin, FPL_URLS } from '../utils/fplBridge';
-import type { FplAccountState } from '../types/fpl';
+import type { FplAccountState } from '../firebase';
 
 export function LoginGatePage({
   savedAccounts,
