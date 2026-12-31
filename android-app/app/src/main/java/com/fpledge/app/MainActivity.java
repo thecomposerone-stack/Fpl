@@ -13,6 +13,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import android.view.Gravity;
 import android.view.View;
@@ -24,6 +26,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
+import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
@@ -58,6 +61,15 @@ public class MainActivity extends Activity {
     private Button fplBackNavBtn;
     private Button fplFwdNavBtn;
     private boolean fplSessionConnected = false;
+
+    // Background FPL task: runs in the hidden WebView, which is shown only if login is needed
+    private static final String TASK_SYNC = "sync";
+    private static final String TASK_APPLY = "apply_lineup";
+    private static final long TASK_TIMEOUT_MS = 30000L;
+    private final Handler taskHandler = new Handler(Looper.getMainLooper());
+    private final Runnable taskTimeout = () ->
+            failFplTask("انتهت مهلة الاتصال بـ FPL. تأكد من الشبكة وحاول تاني.");
+    private String pendingTask;
     private String lastFplUrl = FPL_ORIGIN + "/my-team";
     private String pendingLineupJson = null;
 
@@ -109,7 +121,7 @@ public class MainActivity extends Activity {
         registerBackNavigation();
 
         // Check existing persisted FPL session cookies on startup
-        fplSessionConnected = hasFplAuthCookies();
+        fplSessionConnected = isFplConnected();
 
         try {
             localServer = new LocalAssetHttpServer(getAssets(), BuildConfig.DEFAULT_API_BASE_URL);
@@ -212,7 +224,7 @@ public class MainActivity extends Activity {
         liveSyncBtn.setPadding(btnPadH, 0, btnPadH, 0);
         liveSyncBtn.setMinimumHeight((int) (36 * density));
         liveSyncBtn.setMinimumWidth(0);
-        liveSyncBtn.setOnClickListener(v -> injectLiveSquadExtraction());
+        liveSyncBtn.setOnClickListener(v -> startFplTask(TASK_SYNC, null));
 
         topBar.addView(backBtn);
         topBar.addView(fplStatusTitle, titleParams);
@@ -422,17 +434,22 @@ public class MainActivity extends Activity {
                     if (fplAddressBar != null) fplAddressBar.setText(url);
                 }
                 updateNavButtonsState();
-                boolean nowConnected = hasFplAuthCookies();
-                boolean wasConnected = fplSessionConnected;
-                fplSessionConnected = nowConnected;
-                updateFplOverlayTitle(nowConnected);
-                if (nowConnected != wasConnected || isFplTeamPage(url)) {
-                    notifyJsSessionChanged(nowConnected, url);
+                if (pendingTask != null && isFplGameUrl(url)) {
+                    runFplScript();
+                } else if (pendingTask != null && url != null) {
+                    // redirected to the official login page: show it so the user can sign in
+                    String host = String.valueOf(Uri.parse(url).getHost());
+                    if (host.equals("account.premierleague.com") || host.endsWith(".pingone.com")) {
+                        taskHandler.removeCallbacks(taskTimeout);
+                        fplOverlay.setVisibility(View.VISIBLE);
+                    }
                 }
-                if (pendingLineupJson != null && nowConnected && isFplDomain(Uri.parse(url == null ? "" : url))) {
-                    String toApply = pendingLineupJson;
-                    pendingLineupJson = null;
-                    injectLiveApplyLineup(toApply);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame() && pendingTask != null) {
+                    failFplTask("تعذر الوصول إلى FPL. تأكد من الشبكة وحاول تاني.");
                 }
             }
         });
@@ -462,87 +479,155 @@ public class MainActivity extends Activity {
                     : FPL_ORIGIN + "/my-team";
             lastFplUrl = safeUrl;
             if (fplAddressBar != null) fplAddressBar.setText(safeUrl);
-            updateFplOverlayTitle(hasFplAuthCookies());
+            updateFplOverlayTitle(isFplConnected());
             fplOverlay.setVisibility(View.VISIBLE);
+            // Login flows finish by themselves: sync once, then hide
+            pendingTask = ("connect".equals(mode) || "relogin".equals(mode)) ? TASK_SYNC : null;
+            pendingLineupJson = null;
             fplWebView.loadUrl(safeUrl);
         });
     }
 
-    private void injectLiveSquadExtraction() {
+    private boolean isFplGameUrl(String url) {
+        return url != null && "fantasy.premierleague.com".equals(Uri.parse(url).getHost());
+    }
+
+    private void startFplTask(String task, String picksJson) {
         runOnUiThread(() -> {
             ensureFplWebViewCreated();
-            if (fplStatusTitle != null) fplStatusTitle.setText("جارٍ السحب الحي من FPL...");
-            String script = "(async()=>{try{"
-                    + "if(!location.hostname.endsWith('fantasy.premierleague.com')){"
-                    + "window.FplEdgeSync.onActionResult('sync',false,'افتح موقع FPL وسجّل دخولك أولاً.');return;}"
-                    + "const j=async(u)=>{const r=await fetch(u,{credentials:'include'});if(!r.ok)throw new Error('HTTP_'+r.status);return r.json();};"
-                    + "const me=await j('/api/me/');const eid=me&&me.player&&me.player.entry;"
-                    + "if(!eid){window.FplEdgeSync.onActionResult('sync',false,'سجّل الدخول بحسابك في FPL أولاً.');return;}"
-                    + "const entry=await j('/api/entry/'+eid+'/');const gw=entry.current_event||1;"
-                    + "let ft=1;try{const mt=await j('/api/my-team/'+eid+'/');if(mt&&mt.transfers&&typeof mt.transfers.limit==='number')ft=Math.max(1,mt.transfers.limit-(mt.transfers.made||0));}catch(e){}"
-                    + "const [hist,picks]=await Promise.all([j('/api/entry/'+eid+'/history/'),j('/api/entry/'+eid+'/event/'+gw+'/picks/')]);"
-                    + "window.FplEdgeSync.onBundleCaptured(JSON.stringify({entry,historyPayload:hist,picksPayload:picks,freeTransfersEstimate:ft}));"
-                    + "}catch(err){window.FplEdgeSync.onActionResult('sync',false,'تعذر السحب الحي: '+(err&&err.message||'تأكد من تسجيل الدخول'));}})();";
-            fplWebView.evaluateJavascript(script, null);
+            pendingTask = task;
+            pendingLineupJson = picksJson;
+            // INVISIBLE (not GONE): the page keeps a size and runs, but takes no touches
+            if (fplOverlay.getVisibility() != View.VISIBLE) fplOverlay.setVisibility(View.INVISIBLE);
+            taskHandler.removeCallbacks(taskTimeout);
+            taskHandler.postDelayed(taskTimeout, TASK_TIMEOUT_MS);
+            if (isFplGameUrl(fplWebView.getUrl())) {
+                runFplScript();
+            } else {
+                fplWebView.loadUrl(FPL_ORIGIN + "/my-team");
+            }
         });
     }
 
-    private void injectLiveApplyLineup(String picksJson) {
+    private void finishFplTask() {
+        taskHandler.removeCallbacks(taskTimeout);
+        pendingTask = null;
+        pendingLineupJson = null;
+    }
+
+    private void failFplTask(String message) {
         runOnUiThread(() -> {
-            ensureFplWebViewCreated();
-            if (fplStatusTitle != null) fplStatusTitle.setText("جارٍ رفع التشكيلة لخادم FPL...");
-            String quotedPicks = JSONObject.quote(picksJson);
-            String script = "(async()=>{try{"
-                    + "const picks=JSON.parse(" + quotedPicks + ");"
-                    + "const j=async(u,opt)=>{const r=await fetch(u,{credentials:'include',...opt});if(!r.ok)throw new Error('HTTP_'+r.status);return r.json();};"
-                    + "const me=await j('/api/me/');const eid=me&&me.player&&me.player.entry;"
-                    + "if(!eid){window.FplEdgeSync.onActionResult('apply_lineup',false,'سجّل الدخول في FPL أولاً.');return;}"
-                    + "await j('/api/my-team/'+eid+'/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({picks,chip:null})});"
-                    + "window.FplEdgeSync.onActionResult('apply_lineup',true,'تم رفع التشكيلة بنجاح إلى خادم FPL مباشرة.');"
-                    + "}catch(err){window.FplEdgeSync.onActionResult('apply_lineup',false,'رفض خادم FPL رفع التشكيلة: '+(err&&err.message||'خطأ'));}})();";
-            fplWebView.evaluateJavascript(script, null);
+            if (pendingTask == null) return;
+            String task = pendingTask;
+            finishFplTask();
+            sendActionResult(task, false, message);
+            closeFplOverlay();
         });
+    }
+
+    private void sendActionResult(String action, boolean ok, String message) {
+        if (webView == null) return;
+        String payload = "{\"action\":" + JSONObject.quote(action)
+                + ",\"ok\":" + ok
+                + ",\"message\":" + JSONObject.quote(message) + "}";
+        webView.evaluateJavascript("window.__onFplNativeActionResult && window.__onFplNativeActionResult(" + payload + ");", null);
+    }
+
+    private void runFplScript() {
+        if (fplWebView == null || pendingTask == null) return;
+        boolean apply = TASK_APPLY.equals(pendingTask);
+        String picks = apply ? JSONObject.quote(pendingLineupJson) : "null";
+        // Uses the token the official FPL page stored after the user's own login.
+        // The token is only sent back to fantasy.premierleague.com and never leaves the page.
+        String script = "(async()=>{"
+                + "if(window.__fplEdgeBusy)return;window.__fplEdgeBusy=true;"
+                + "const B=window.FplEdgeSync,TASK=" + JSONObject.quote(pendingTask) + ",PICKS=" + picks + ";"
+                + "const token=()=>{for(const s of [localStorage,sessionStorage]){for(let i=0;i<s.length;i++){"
+                + "const k=s.key(i);if(!k||!k.startsWith('oidc.user:'))continue;"
+                + "try{const u=JSON.parse(s.getItem(k));"
+                + "if(u&&u.access_token&&(!u.expires_at||u.expires_at*1000>Date.now()+30000))return u.access_token;}catch(e){}}}return null;};"
+                + "try{"
+                // give the page a few seconds to restore or silently renew the session
+                + "let t=token();for(let i=0;!t&&i<16;i++){await new Promise(r=>setTimeout(r,500));t=token();}"
+                + "if(!t){B.onNeedLogin();return;}"
+                + "const j=async(u,opt={})=>{const r=await fetch(u,{...opt,cache:'no-store',credentials:'include',"
+                + "headers:{...(opt.headers||{}),'X-API-Authorization':'Bearer '+t}});"
+                + "if(!r.ok){const e=new Error('status');e.status=r.status;throw e;}return r.json();};"
+                + "const me=await j('/api/me/');const eid=me&&me.player&&me.player.entry;"
+                + "if(!eid){B.onNeedLogin();return;}"
+                + "const mine=await j('/api/my-team/'+eid+'/');"
+                + "if(TASK==='apply_lineup'){"
+                + "const picks=JSON.parse(PICKS);"
+                // keep a team chip (bench boost, triple captain) that is already active
+                + "const chip=(mine.chips||[]).find(c=>c.status_for_entry==='active'&&c.chip_type==='team');"
+                + "await j('/api/my-team/'+eid+'/',{method:'POST',headers:{'Content-Type':'application/json'},"
+                + "body:JSON.stringify({picks,chip:chip?chip.name:null})});"
+                // read back to confirm FPL really saved it
+                + "const now=await j('/api/my-team/'+eid+'/');"
+                + "const key=a=>a.map(p=>[p.element,p.position,!!p.is_captain,!!p.is_vice_captain].join(':')).sort().join();"
+                + "const same=key(now.picks||[])===key(picks);"
+                + "B.onActionResult(TASK,same,same?'تم رفع التشكيلة وتأكدنا إنها اتحفظت.':'ما تأكد حفظ التشكيلة. راجعها في FPL.');"
+                + "return;}"
+                + "const entry=await j('/api/entry/'+eid+'/');const gw=entry.current_event||1;"
+                + "const tr=mine.transfers;const ft=tr&&typeof tr.limit==='number'?Math.max(1,tr.limit-(tr.made||0)):1;"
+                + "const [hist,gwPicks]=await Promise.all([j('/api/entry/'+eid+'/history/'),j('/api/entry/'+eid+'/event/'+gw+'/picks/')]);"
+                + "const chip=(mine.chips||[]).find(c=>c.status_for_entry==='active');"
+                + "const live={...gwPicks,picks:mine.picks,active_chip:chip?chip.name:null,"
+                + "entry_history:{...gwPicks.entry_history,bank:tr&&tr.bank,value:tr&&tr.value}};"
+                + "B.onBundleCaptured(JSON.stringify({entry,historyPayload:hist,picksPayload:live,freeTransfersEstimate:ft}));"
+                + "}catch(err){const s=err&&err.status;"
+                + "if(s===401){B.onNeedLogin();return;}"
+                + "B.onActionResult(TASK,false,s===403||s===429?'FPL رفض الطلب حالياً. افتح المتصفح الحي وتأكد من دخولك.'"
+                + ":TASK==='apply_lineup'&&s===400?'FPL رفض التشكيلة. اسحب التشكيلة الحية أولاً ثم عدّل.'"
+                + ":'تعذر الاتصال الحي. حاول تاني.');"
+                + "}finally{window.__fplEdgeBusy=false;}})();";
+        fplWebView.evaluateJavascript(script, null);
     }
 
     private class FplSyncJsBridge {
         @JavascriptInterface
+        public void onNeedLogin() {
+            runOnUiThread(() -> {
+                if (pendingTask == null || !isFplGameUrl(fplWebView.getUrl())) return;
+                // Keep the task: it continues when the page reloads after login
+                taskHandler.removeCallbacks(taskTimeout);
+                setFplConnected(false);
+                if (fplStatusTitle != null) fplStatusTitle.setText("سجّل دخولك، ثم اضغط سحب حي");
+                fplOverlay.setVisibility(View.VISIBLE);
+            });
+        }
+
+        @JavascriptInterface
         public void onBundleCaptured(String rawJson) {
             if (rawJson == null || rawJson.isEmpty()) return;
-            if (!isFplDomain(Uri.parse(lastFplUrl == null ? "" : lastFplUrl))) return;
             runOnUiThread(() -> {
+                if (pendingTask == null || !isFplGameUrl(fplWebView.getUrl())) return;
+                finishFplTask();
                 String safeJson = JSONObject.quote(rawJson);
                 String js = "window.__onFplNativeBundleReceived && window.__onFplNativeBundleReceived(JSON.parse(" + safeJson + "));";
                 if (webView != null) webView.evaluateJavascript(js, null);
-                updateFplOverlayTitle(true);
+                setFplConnected(true);
                 closeFplOverlay();
             });
         }
 
         @JavascriptInterface
         public void onActionResult(String action, boolean ok, String message) {
-            if (!isFplDomain(Uri.parse(lastFplUrl == null ? "" : lastFplUrl))) return;
             runOnUiThread(() -> {
-                if (fplStatusTitle != null) fplStatusTitle.setText(ok ? "تم التنفيذ الحي بنجاح" : message);
-                String payload = "{\"action\":" + JSONObject.quote(action == null ? "sync" : action)
-                        + ",\"ok\":" + ok
-                        + ",\"message\":" + JSONObject.quote(message == null ? "" : message) + "}";
-                if (webView != null) {
-                    webView.evaluateJavascript("window.__onFplNativeActionResult && window.__onFplNativeActionResult(" + payload + ");", null);
-                }
-                if (ok && "apply_lineup".equals(action)) {
-                    closeFplOverlay();
-                }
+                if (pendingTask == null || !isFplGameUrl(fplWebView.getUrl())) return;
+                finishFplTask();
+                sendActionResult(action == null ? TASK_SYNC : action, ok, message == null ? "" : message);
+                if (ok) setFplConnected(true);
+                closeFplOverlay();
             });
         }
     }
 
     private void closeFplOverlay() {
         runOnUiThread(() -> {
+            finishFplTask();
             CookieManager.getInstance().flush();
-            boolean nowConnected = hasFplAuthCookies();
-            fplSessionConnected = nowConnected;
             fplOverlay.setVisibility(View.GONE);
-            notifyJsSessionChanged(nowConnected, lastFplUrl);
         });
     }
 
@@ -582,17 +667,16 @@ public class MainActivity extends Activity {
                 || lower.contains("fantasy.premierleague.com/entry/");
     }
 
-    private boolean hasFplAuthCookies() {
-        try {
-            String raw = CookieManager.getInstance().getCookie(FPL_ORIGIN);
-            if (raw == null || raw.isEmpty()) return false;
-            String lower = raw.toLowerCase(Locale.US);
-            return lower.contains("pl_profile=")
-                    || lower.contains("sessionid=")
-                    || lower.contains("authorization=");
-        } catch (Exception ignored) {
-            return false;
-        }
+    private boolean isFplConnected() {
+        return getSharedPreferences("fpl_session", MODE_PRIVATE).getBoolean("connected", false);
+    }
+
+    private void setFplConnected(boolean connected) {
+        boolean changed = connected != isFplConnected();
+        getSharedPreferences("fpl_session", MODE_PRIVATE).edit().putBoolean("connected", connected).apply();
+        fplSessionConnected = connected;
+        updateFplOverlayTitle(connected);
+        if (changed) notifyJsSessionChanged(connected, lastFplUrl);
     }
 
     private void notifyJsSessionChanged(boolean connected, String url) {
@@ -635,7 +719,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getFplSessionStatus() {
-            boolean connected = hasFplAuthCookies();
+            boolean connected = isFplConnected();
             String safeUrl = lastFplUrl == null ? "" : lastFplUrl.replace("\"", "");
             return "{\"connected\":" + connected + ",\"lastUrl\":\"" + safeUrl + "\"}";
         }
@@ -643,11 +727,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void clearFplSession() {
             runOnUiThread(() -> {
+                finishFplTask();
+                WebStorage.getInstance().deleteOrigin(FPL_ORIGIN);
+                WebStorage.getInstance().deleteOrigin("https://account.premierleague.com");
+                if (fplWebView != null) {
+                    fplOverlay.removeView(fplWebView);
+                    fplWebView.destroy();
+                    fplWebView = null;
+                }
+                fplOverlay.setVisibility(View.GONE);
                 CookieManager cm = CookieManager.getInstance();
                 cm.removeAllCookies(val -> {
                     cm.flush();
-                    fplSessionConnected = false;
-                    notifyJsSessionChanged(false, "");
+                    setFplConnected(false);
                 });
             });
         }
@@ -659,38 +751,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void syncLiveSquadFromFpl() {
-            runOnUiThread(() -> {
-                if (hasFplAuthCookies()) {
-                    ensureFplWebViewCreated();
-                    fplOverlay.setVisibility(View.VISIBLE);
-                    if (!isFplDomain(Uri.parse(lastFplUrl == null ? "" : lastFplUrl))) {
-                        fplWebView.loadUrl(FPL_ORIGIN + "/my-team");
-                    }
-                    injectLiveSquadExtraction();
-                } else {
-                    openFplOverlay(FPL_ORIGIN + "/", "connect");
-                }
-            });
+            startFplTask(TASK_SYNC, null);
         }
 
         @JavascriptInterface
         public void applyLiveLineupInFpl(String picksJson) {
             if (picksJson == null || picksJson.isEmpty()) return;
-            runOnUiThread(() -> {
-                if (hasFplAuthCookies()) {
-                    ensureFplWebViewCreated();
-                    fplOverlay.setVisibility(View.VISIBLE);
-                    if (isFplDomain(Uri.parse(lastFplUrl == null ? "" : lastFplUrl))) {
-                        injectLiveApplyLineup(picksJson);
-                    } else {
-                        pendingLineupJson = picksJson;
-                        fplWebView.loadUrl(FPL_ORIGIN + "/my-team");
-                    }
-                } else {
-                    pendingLineupJson = picksJson;
-                    openFplOverlay(FPL_ORIGIN + "/", "connect");
-                }
-            });
+            startFplTask(TASK_APPLY, picksJson);
         }
     }
 
@@ -921,7 +988,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (webView != null) webView.onResume();
         if (fplWebView != null) fplWebView.onResume();
-        boolean nowConnected = hasFplAuthCookies();
+        boolean nowConnected = isFplConnected();
         if (nowConnected != fplSessionConnected) {
             fplSessionConnected = nowConnected;
             notifyJsSessionChanged(nowConnected, lastFplUrl);

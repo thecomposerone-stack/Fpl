@@ -542,7 +542,11 @@ export function FplBrowserPanel({
             <button
               type="button"
               disabled={!canApplyLineup}
-              onClick={() => requestNativeApplyLineup(currentLineupPicks)}
+              onClick={() => {
+                if (window.confirm('سيتم تغيير تشكيلتك في FPL. متأكد؟')) {
+                  requestNativeApplyLineup(currentLineupPicks);
+                }
+              }}
               className="btn-ghost min-h-[40px] px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
             >
               <Upload size={13} className="text-[#F59E0B]" />
