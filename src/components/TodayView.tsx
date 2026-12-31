@@ -239,9 +239,9 @@ export function TodayView({
     null;
 
   return (
-    <div className="space-y-4 sm:space-y-5 pb-6" dir="rtl">
+    <div className="space-y-2.5" dir="rtl">
       {/* 1. Top Hero Card: Deadline + Expected Points + FPL Connection State */}
-      <section className="surface-card p-5 sm:p-6 space-y-5">
+      <section className="surface-card hero-card p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 text-xs font-bold text-[var(--muted)]">
             <span dir="ltr" className="num bidi-isolate text-white font-black text-sm">
@@ -254,7 +254,7 @@ export function TodayView({
               }`}
             >
               {fplConnected ? <UserCheck size={13} /> : <UserX size={13} />}
-              <span>{fplConnected ? 'متصل بحساب FPL' : 'وضع الضيف'}</span>
+              <span>{fplConnected ? 'متصل بحساب FPL' : hasLinkedEntry ? 'فريقك مربوط' : 'غير متصل'}</span>
             </span>
           </div>
           <div className="text-sm sm:text-base font-black">
@@ -262,7 +262,7 @@ export function TodayView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-5">
+        <div className="flex flex-wrap items-end justify-between gap-2.5">
           <div className="space-y-1.5">
             <div className="text-xs font-semibold text-[var(--muted)]">
               النقاط المتوقعة لتشكيلتك
@@ -270,7 +270,7 @@ export function TodayView({
             <div className="flex items-baseline gap-2.5">
               <span
                 dir="ltr"
-                className="num bidi-isolate text-5xl sm:text-6xl font-black text-white tabular-nums tracking-tight leading-none"
+                className="num bidi-isolate text-4xl font-black text-white tabular-nums tracking-tight leading-none"
               >
                 {teamXp.toFixed(1)}
               </span>
@@ -301,24 +301,24 @@ export function TodayView({
               <Wand2 size={15} />
               <span>تحسين التشكيلة</span>
             </button>
+            {!fplConnected && !hasLinkedEntry && (
             <button
               type="button"
               onClick={onConnectFplAccount}
               className="btn-ghost flex-1 sm:flex-none px-4 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <ExternalLink size={14} className="text-[#10B981]" />
-              <span>
-                {fplConnected || hasLinkedEntry ? 'فتح حساب FPL' : 'ربط حساب FPL'}
-              </span>
+              <span>دخول بحساب FPL</span>
             </button>
+            )}
           </div>
         </div>
       </section>
 
       {/* 2. Row of 2 Side-by-Side Cards: Best Captain / Top Alert */}
-      <section className="grid grid-cols-2 gap-3 sm:gap-4">
+      <section className="grid grid-cols-2 gap-2">
         {/* Card A: Best Captain */}
-        <article className="surface-card p-4 sm:p-5 flex flex-col justify-between gap-3.5 min-w-0">
+        <article className="surface-card p-3 flex flex-col justify-between gap-2 min-w-0">
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 text-xs font-bold text-[#F59E0B]">
               <Crown size={15} className="shrink-0" />
@@ -380,7 +380,7 @@ export function TodayView({
         </article>
 
         {/* Card B: Top Alert (Injury / DGW / Readiness) */}
-        <article className="surface-card p-4 sm:p-5 flex flex-col justify-between gap-3.5 min-w-0">
+        <article className="surface-card p-3 flex flex-col justify-between gap-2 min-w-0">
           <div className="space-y-2">
             <div
               className={`flex items-center gap-1.5 text-xs font-bold ${
@@ -444,7 +444,7 @@ export function TodayView({
         </div>
 
         {/* Row 1: Top Transfer */}
-        <div className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-3 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#10B981]/12 border border-[#10B981]/30 grid place-items-center text-[#10B981] shrink-0">
               <ArrowLeftRight size={16} />
@@ -483,25 +483,6 @@ export function TodayView({
           </div>
         </div>
 
-        {/* Row 2: Quick Scout & Fixtures */}
-        <div className="px-4 sm:px-5 py-3 grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => onGoToScout()}
-            className="btn-ghost px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5"
-          >
-            <Search size={14} className="text-[#10B981]" />
-            <span>استكشاف البدائل</span>
-          </button>
-          <button
-            type="button"
-            onClick={onGoToFixtures}
-            className="btn-ghost px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5"
-          >
-            <CalendarDays size={14} className="text-[#60A5FA]" />
-            <span>فحص الجولة (FDR)</span>
-          </button>
-        </div>
       </section>
 
       {/* 4. DoctorFPL-inspired Ranked Cards & Compact Chips/Season Strategy */}
@@ -558,8 +539,8 @@ export function TodayView({
         </div>
 
         {/* Compact Chips & Season Strategy Card */}
-        <article className="surface-card p-4 sm:p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <details className="surface-card p-3 space-y-2">
+          <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">
             <div className="flex items-center gap-2">
               <Sparkles size={15} className="text-[#10B981] shrink-0" />
               <h3 className="text-sm font-black text-white">بطاقة الرقائق وخطة الموسم</h3>
@@ -569,9 +550,9 @@ export function TodayView({
                 {seasonReport.totalEvaluatedGws} جولة · {seasonReport.seasonsEvaluated?.length ?? 6} مواسم
               </span>
             )}
-          </div>
+          </summary>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-2">
             <div className="surface-sub p-3 space-y-1">
               <div className="text-[var(--muted)]">أفضل استراتيجية</div>
               <div className="font-bold text-white truncate">
@@ -612,7 +593,7 @@ export function TodayView({
               </div>
             </div>
           </div>
-        </article>
+        </details>
       </section>
     </div>
   );

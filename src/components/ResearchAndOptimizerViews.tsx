@@ -1634,13 +1634,15 @@ export function HistoryView({
               {savingSnapshot ? 'جاري الحفظ...' : `حفظ توقع الجولة ${bootstrap.nextGw}`}
             </button>
           )}
+          {resolvedEntryId === 0 && (
           <button
             onClick={onOpenConnectModal}
             className="btn-accent px-4 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <Link2 size={14} />
-            {resolvedEntryId > 0 ? `متصل: #${resolvedEntryId}` : 'ربط Entry ID'}
+            ربط الحساب
           </button>
+          )}
         </div>
       </div>
 

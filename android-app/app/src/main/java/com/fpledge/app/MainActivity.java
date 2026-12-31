@@ -304,6 +304,10 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, (int) (3 * density));
 
+        // keep the sign-in screen simple: no address bar or shortcut buttons
+        navBar.setVisibility(View.GONE);
+        shortcutsScroll.setVisibility(View.GONE);
+
         container.addView(topBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         container.addView(navBar, new LinearLayout.LayoutParams(
@@ -650,10 +654,11 @@ public class MainActivity extends Activity {
                 // Keep the task: it continues when the page reloads after login
                 taskHandler.removeCallbacks(taskTimeout);
                 setFplConnected(false);
-                if (pendingPassword != null) {
-                    openSignInFromGamePage();
-                    return;
+                if (pendingPassword == null) {
+                    fplOverlay.setVisibility(View.VISIBLE);
                 }
+                openSignInFromGamePage();
+                if (pendingPassword != null) return;
                 if (fplStatusTitle != null) fplStatusTitle.setText("سجّل دخولك، ثم اضغط سحب حي");
                 fplOverlay.setVisibility(View.VISIBLE);
             });
