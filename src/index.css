@@ -238,7 +238,13 @@ button:focus-visible {
 }
 
 .pitch {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
   color: var(--ink);
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0 48px, transparent 48px 96px),
+    linear-gradient(180deg, #1b6b49, #125238);
 }
 
 /* Day theme: difficulty chips need solid, readable fills */

@@ -230,15 +230,7 @@ export function IntelligenceCenterPanel({ section }: IntelligenceCenterPanelProp
           {badge.label}
         </span>
         <span className="text-muted">
-          المصدر: <strong className="text-ink latin">{meta.source}</strong>
-        </span>
-        {meta.model_version && (
-          <span className="text-muted">
-            النموذج: <span dir="ltr" className="bidi-isolate latin text-muted">{meta.model_version}</span>
-          </span>
-        )}
-        <span className="text-muted">
-          الوقت: <span dir="ltr" className="bidi-isolate num">{formatTime(meta.generated_at)}</span>
+          آخر تحديث: <span dir="ltr" className="bidi-isolate num">{formatTime(meta.generated_at)}</span>
         </span>
       </div>
     );
@@ -406,7 +398,7 @@ export function IntelligenceCenterPanel({ section }: IntelligenceCenterPanelProp
             <div>
               <h3 className="text-sm font-black text-ink">الإصابات والغيابات</h3>
               <p className="text-[11px] text-muted">
-                مرتبطة بالمصدر والوقت ونسبة الثقة — لا تُعرض توقعات الخبراء كتشكيلات مؤكدة.
+                من بيانات FPL الرسمية. نص الخبر بالإنجليزية كما نُشر.
               </p>
             </div>
             <button

@@ -572,21 +572,22 @@ export function MyTeamView({
       )}
 
       {/* Formation & Tile Mode Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {!isAiView ? (
-          <div className="flex flex-wrap gap-1.5">
-            {(Object.keys(FORMATIONS) as FormationString[]).map((fmt) => (
-              <button
-                key={fmt}
-                onClick={() => onSetFormation(fmt)}
-                className={`btn-ghost px-3 min-h-[38px] text-xs num ${
-                  formation === fmt ? 'active' : ''
-                }`}
-              >
-                {fmt}
-              </button>
-            ))}
-          </div>
+          <label className="flex items-center gap-2 text-xs text-muted flex-1">
+            <span className="whitespace-nowrap">خطة اللعب</span>
+            <select
+              aria-label="خطة اللعب"
+              dir="ltr"
+              value={formation}
+              onChange={(e) => onSetFormation(e.target.value as FormationString)}
+              className="input-dark num px-3 min-h-[38px] text-xs font-bold flex-1"
+            >
+              {(Object.keys(FORMATIONS) as FormationString[]).map((fmt) => (
+                <option key={fmt} value={fmt}>{fmt}</option>
+              ))}
+            </select>
+          </label>
         ) : (
           <div className="text-xs text-warn font-bold">
             التشكيلة المقترحة: <span className="num">{activeFormation}</span> · القائد:{' '}
@@ -594,7 +595,7 @@ export function MyTeamView({
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:flex items-center gap-1.5 w-full sm:w-auto shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             onClick={() => setTileViewMode('price')}
             className={`btn-ghost px-2.5 min-h-[38px] text-[11px] text-center ${
@@ -609,7 +610,7 @@ export function MyTeamView({
               tileViewMode === 'xp' ? 'active' : ''
             }`}
           >
-            النقاط المتوقعة
+            المتوقع
           </button>
         </div>
       </div>

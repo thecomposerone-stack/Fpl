@@ -171,37 +171,32 @@ export function ScoutView({
         </div>
 
         {/* 3 Mandatory Filters: PositionCode, Price, Availability/Lens */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-3 gap-1.5">
           <label className="text-[11.5px] text-muted space-y-1">
             <span>المركز</span>
             <select
               aria-label="تصفية حسب المركز"
               value={posFilter}
               onChange={(e) => setPosFilter(e.target.value as PositionCode | 'ALL')}
-              className="input-dark w-full px-3 min-h-[44px] text-xs font-bold text-ink"
+              className="input-dark w-full px-1.5 min-h-[44px] text-xs font-bold text-ink"
             >
               <option value="ALL">كل المراكز</option>
-              <option value="GKP">حارس مرمى (GKP)</option>
-              <option value="DEF">مدافع (DEF)</option>
-              <option value="MID">خط وسط (MID)</option>
-              <option value="FWD">مهاجم (FWD)</option>
+              <option value="GKP">حراس</option>
+              <option value="DEF">دفاع</option>
+              <option value="MID">وسط</option>
+              <option value="FWD">هجوم</option>
             </select>
           </label>
 
           <label className="text-[11.5px] text-muted space-y-1">
-            <span>
-              السعر الأقصى:{' '}
-              <span dir="ltr" className="num bidi-isolate text-ink font-bold">
-                £{maxPrice.toFixed(1)}m
-              </span>
-            </span>
+            <span>أقصى سعر</span>
             <select
               aria-label="السعر الأقصى"
               value={String(maxPrice)}
               onChange={(e) => setMaxPrice(Number(e.target.value))}
-              className="input-dark w-full px-3 min-h-[44px] text-xs font-bold text-ink"
+              className="input-dark w-full px-1.5 min-h-[44px] text-xs font-bold text-ink"
             >
-              <option value="16">الكل (حتى £16.0m)</option>
+              <option value="16">الكل</option>
               <option value="12">حتى £12.0m</option>
               <option value="9">حتى £9.0m</option>
               <option value="7">حتى £7.0m</option>
@@ -210,17 +205,17 @@ export function ScoutView({
           </label>
 
           <label className="text-[11.5px] text-muted space-y-1">
-            <span>الجاهزية والأولوية</span>
+            <span>اعرض</span>
             <select
               aria-label="تصفية حسب الجاهزية والأولوية"
               value={availFilter}
               onChange={(e) =>
                 setAvailFilter(e.target.value as 'ALL' | 'READY' | 'RISING' | 'VALUE')
               }
-              className="input-dark w-full px-3 min-h-[44px] text-xs font-bold text-ink"
+              className="input-dark w-full px-1.5 min-h-[44px] text-xs font-bold text-ink"
             >
               <option value="ALL">الكل</option>
-              <option value="READY">جاهز 100% فقط</option>
+              <option value="READY">الجاهزون فقط</option>
               <option value="RISING">المرشحون للتألق</option>
               <option value="VALUE">أفضل قيمة مقابل السعر</option>
             </select>
@@ -303,7 +298,7 @@ export function ScoutView({
                       dir="ltr"
                       className="num bidi-isolate text-sm font-black text-accent tabular-nums"
                     >
-                      {xp.toFixed(1)} xP
+                      {xp.toFixed(1)} متوقعة
                     </div>
                     <div
                       dir="ltr"

@@ -69,14 +69,14 @@ export function DeadlineCountdown({
     );
   }
 
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const formatted = compact
-    ? parts.days > 0
-      ? `${parts.days}d ${pad(parts.hours)}h ${pad(parts.minutes)}m`
-      : `${pad(parts.hours)}:${pad(parts.minutes)}:${pad(parts.seconds)}`
-    : parts.days > 0
-    ? `${parts.days}d ${pad(parts.hours)}h ${pad(parts.minutes)}m`
-    : `${pad(parts.hours)}h ${pad(parts.minutes)}m ${pad(parts.seconds)}s`;
+  const formatted =
+    parts.days > 0
+      ? `${parts.days} يوم و${parts.hours} ساعة`
+      : parts.hours > 0
+      ? `${parts.hours} ساعة و${parts.minutes} دقيقة`
+      : compact
+      ? `${parts.minutes} دقيقة`
+      : `${parts.minutes} دقيقة و${parts.seconds} ثانية`;
 
   return (
     <span
@@ -84,8 +84,8 @@ export function DeadlineCountdown({
       title="الوقت المتبقي حتى الموعد النهائي لتعديل التشكيلة"
     >
       <Clock size={13} className="shrink-0" />
-      <span dir="ltr" className="num bidi-isolate tabular-nums">
-        {formatted}
+      <span className="tabular-nums">
+        باقي {formatted}
       </span>
     </span>
   );

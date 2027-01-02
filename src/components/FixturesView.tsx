@@ -185,12 +185,12 @@ export function FixturesView({
             <h1 className="text-base sm:text-lg font-black text-ink">
               مباريات الجولة{' '}
               <span dir="ltr" className="num bidi-isolate">
-                GW{nextGw}
+                {nextGw}
               </span>
             </h1>
           </div>
           <span className="text-[11px] text-muted">
-            {loadingOracle ? 'جارٍ جلب احتمالات الفوز...' : 'احتمالات الفوز والكلين شيت'}
+            {loadingOracle ? 'جارٍ جلب احتمالات الفوز...' : 'احتمالات الفوز والشباك النظيفة'}
           </span>
         </div>
 
@@ -208,16 +208,16 @@ export function FixturesView({
                   </span>
                   <span className="latin">{m.awayShort}</span>
                 </div>
-                <span className="text-[10.5px] text-muted num" dir="ltr">
+                <span className="text-[10.5px] text-muted">
                   {m.fixture.kickoffTime
-                    ? new Date(m.fixture.kickoffTime).toLocaleDateString('en-GB', {
+                    ? new Date(m.fixture.kickoffTime).toLocaleDateString('ar-SD-u-nu-latn', {
                         weekday: 'short',
                         day: 'numeric',
                         month: 'short',
                         hour: '2-digit',
                         minute: '2-digit',
                       })
-                    : 'TBD'}
+                    : 'لم يحدد'}
                 </span>
               </div>
 
@@ -225,13 +225,13 @@ export function FixturesView({
               <div className="space-y-1">
                 <div className="flex h-2 rounded-full overflow-hidden bg-ink/[0.06]" dir="ltr">
                   <div style={{ width: `${m.hPct}%` }} className="bg-accent" />
-                  <div style={{ width: `${m.dPct}%` }} className="bg-slate-500/70" />
+                  <div style={{ width: `${m.dPct}%` }} className="bg-muted/60" />
                   <div style={{ width: `${m.aPct}%` }} className="bg-info" />
                 </div>
                 <div className="flex items-center justify-between text-[11px] tabular-nums" dir="ltr">
-                  <span className="text-accent font-bold">H {m.hPct}%</span>
-                  <span className="text-muted">D {m.dPct}%</span>
-                  <span className="text-info font-bold">A {m.aPct}%</span>
+                  <span className="text-accent font-bold"><bdi>{m.homeShort}</bdi> {m.hPct}%</span>
+                  <span className="text-muted">تعادل {m.dPct}%</span>
+                  <span className="text-info font-bold"><bdi>{m.awayShort}</bdi> {m.aPct}%</span>
                 </div>
               </div>
 
@@ -239,7 +239,7 @@ export function FixturesView({
               <div className="flex items-center justify-between gap-2 text-[11px] pt-1.5 border-t border-ink/[0.06]">
                 <span className="inline-flex items-center gap-1 text-muted">
                   <Shield size={12} className="text-accent" />
-                  <span>كلين شيت {m.homeShort}:</span>
+                  <span>شباك نظيفة {m.homeShort}:</span>
                   <span dir="ltr" className="num font-bold text-ink tabular-nums">
                     {m.homeCsPct}%
                   </span>
@@ -276,7 +276,7 @@ export function FixturesView({
                   {fdrGws.map((gw) => (
                     <th key={gw} className="py-2.5 px-2 text-center font-bold">
                       <span dir="ltr" className="num bidi-isolate">
-                        GW{gw}
+                        ج{gw}
                       </span>
                     </th>
                   ))}
