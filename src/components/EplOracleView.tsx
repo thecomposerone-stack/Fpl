@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
-  BarChart3,
   CheckCircle2,
   ChevronDown,
   Database,
@@ -129,7 +128,7 @@ function shortOutcomeCode(outcome: Outcome1X2): string {
 function StatusLabel({ status }: { status: PredictionEvalStatus }) {
   if (status === 'CORRECT') {
     return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#00E68C]">
+      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-accent">
         <CheckCircle2 size={12} />
         توقع صحيح
       </span>
@@ -137,7 +136,7 @@ function StatusLabel({ status }: { status: PredictionEvalStatus }) {
   }
   if (status === 'WRONG') {
     return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF5C72]">
+      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-danger">
         <XCircle size={12} />
         توقع غير موفق
       </span>
@@ -145,13 +144,13 @@ function StatusLabel({ status }: { status: PredictionEvalStatus }) {
   }
   if (status === 'NO_BET') {
     return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#F59E0B]">
+      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-warn">
         تجاوز / غير موصى به
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4EA8FF]">
+    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-info">
       قبل انطلاق المباراة
     </span>
   );
@@ -168,8 +167,8 @@ function PredictionCard({ item }: { item: MatchPredictionWithEvaluation }) {
 
   return (
     <div className="surface-card p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2.5">
-        <div className="text-[11px] text-[var(--muted)] num">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
+        <div className="text-[11px] text-muted num">
           {p.season} · الجولة {p.gw} · <span dir="ltr" className="bidi-isolate">{p.matchDateIso.slice(0, 10)}</span>
         </div>
         <StatusLabel status={ev.status} />
@@ -178,14 +177,14 @@ function PredictionCard({ item }: { item: MatchPredictionWithEvaluation }) {
       {/* Match Title & Core Prediction Output */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-black text-white break-words">
+          <div className="text-sm font-black text-ink break-words">
             <span className="latin">{p.homeTeamName}</span>{' '}
-            <span className="text-[var(--muted)] font-normal mx-1">ضد</span>{' '}
+            <span className="text-muted font-normal mx-1">ضد</span>{' '}
             <span className="latin">{p.awayTeamName}</span>
           </div>
-          <div className="text-xs text-[var(--muted)] mt-1.5 leading-relaxed">
+          <div className="text-xs text-muted mt-1.5 leading-relaxed">
             {isNoBet ? (
-              <span className="text-[#F59E0B] font-bold">
+              <span className="text-warn font-bold">
                 حذر: ثقة منخفضة (أفضلية طفيفة لـ{predictedOutcomeName})
                 <InfoHint
                   title="حذر: ثقة منخفضة"
@@ -193,47 +192,47 @@ function PredictionCard({ item }: { item: MatchPredictionWithEvaluation }) {
                 />
               </span>
             ) : (
-              <span className="text-white font-bold">
+              <span className="text-ink font-bold">
                 الترجيح:{' '}
-                <span className="text-[#00E68C]">{predictedOutcomeName}</span>
+                <span className="text-accent">{predictedOutcomeName}</span>
               </span>
             )}
           </div>
         </div>
 
         <div className="text-end shrink-0">
-          <div className="text-[10px] text-[var(--muted)]">النتيجة المتوقعة</div>
-          <div dir="ltr" className="text-2xl font-black text-white num leading-none mt-0.5">
+          <div className="text-[10px] text-muted">النتيجة المتوقعة</div>
+          <div dir="ltr" className="text-2xl font-black text-ink num leading-none mt-0.5">
             {p.predictedScore.homeGoals} - {p.predictedScore.awayGoals}
           </div>
-          <div className="text-[11px] text-[var(--muted)] num mt-1">
+          <div className="text-[11px] text-muted num mt-1">
             احتمال النتيجة: {(p.exactScoreProb * 100).toFixed(1)}%
           </div>
         </div>
       </div>
 
       {/* Separated 1X2 Probabilities & Confidence */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-[var(--line)] pt-3 text-center">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-line pt-3 text-center">
         <div className="surface-sub py-2 px-1.5">
-          <div className="text-[10px] text-[var(--muted)]">فوز صاحب الأرض</div>
-          <div className="text-xs font-bold text-white num">
+          <div className="text-[10px] text-muted">فوز صاحب الأرض</div>
+          <div className="text-xs font-bold text-ink num">
             {(p.probs1X2.h * 100).toFixed(1)}%
           </div>
         </div>
         <div className="surface-sub py-2 px-1.5">
-          <div className="text-[10px] text-[var(--muted)]">تعادل</div>
-          <div className="text-xs font-bold text-white num">
+          <div className="text-[10px] text-muted">تعادل</div>
+          <div className="text-xs font-bold text-ink num">
             {(p.probs1X2.d * 100).toFixed(1)}%
           </div>
         </div>
         <div className="surface-sub py-2 px-1.5">
-          <div className="text-[10px] text-[var(--muted)]">فوز الضيف</div>
-          <div className="text-xs font-bold text-white num">
+          <div className="text-[10px] text-muted">فوز الضيف</div>
+          <div className="text-xs font-bold text-ink num">
             {(p.probs1X2.a * 100).toFixed(1)}%
           </div>
         </div>
         <div className="surface-sub py-2 px-1.5">
-          <div className="text-[10px] text-[var(--muted)] inline-flex items-center justify-center">
+          <div className="text-[10px] text-muted inline-flex items-center justify-center">
             درجة الثقة
             <InfoHint
               title="درجة الثقة"
@@ -242,7 +241,7 @@ function PredictionCard({ item }: { item: MatchPredictionWithEvaluation }) {
           </div>
           <div
             className={`text-xs font-black num ${
-              isNoBet ? 'text-[#F59E0B]' : 'text-[#00E68C]'
+              isNoBet ? 'text-warn' : 'text-accent'
             }`}
           >
             {p.confidence.toFixed(1)}%
@@ -251,17 +250,17 @@ function PredictionCard({ item }: { item: MatchPredictionWithEvaluation }) {
       </div>
 
       {/* Top Scorelines + Quality/Agreement Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted)] pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted pt-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <span>أبرز النتائج:</span>
           {p.topScorelines.slice(0, 3).map((s, idx) => (
-            <span key={idx} dir="ltr" className="num text-slate-300 bg-white/[0.04] px-1.5 py-0.5 rounded">
+            <span key={idx} dir="ltr" className="num text-muted bg-ink/[0.04] px-1.5 py-0.5 rounded">
               {s.homeGoals}-{s.awayGoals} ({(s.prob * 100).toFixed(0)}%)
             </span>
           ))}
         </div>
         {ev.actualHomeGoals !== null && ev.actualAwayGoals !== null ? (
-          <div className="font-bold text-white">
+          <div className="font-bold text-ink">
             النتيجة الفعلية:{' '}
             <span dir="ltr" className="num">
               {ev.actualHomeGoals} - {ev.actualAwayGoals}
@@ -270,7 +269,7 @@ function PredictionCard({ item }: { item: MatchPredictionWithEvaluation }) {
         ) : (
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
             <span className="inline-flex items-center">
-              توافق النماذج <span className="num text-white font-bold ms-1">{(p.modelAgreement * 100).toFixed(0)}%</span>
+              توافق النماذج <span className="num text-ink font-bold ms-1">{(p.modelAgreement * 100).toFixed(0)}%</span>
               <InfoHint
                 title="توافق النماذج (Agrmt)"
                 text="درجة اتفاق النماذج الرياضية المختلفة على نفس النتيجة المرجحة."
@@ -278,7 +277,7 @@ function PredictionCard({ item }: { item: MatchPredictionWithEvaluation }) {
             </span>
             <span>·</span>
             <span className="inline-flex items-center">
-              جودة التوقع <span className="num text-white font-bold ms-1">{(p.dataQualityScore * 100).toFixed(0)}%</span>
+              جودة التوقع <span className="num text-ink font-bold ms-1">{(p.dataQualityScore * 100).toFixed(0)}%</span>
               <InfoHint
                 title="جودة التوقع (Qual)"
                 text="مدى اكتمال وجاهزية بيانات الفريقين قبل انطلاق المباراة."
@@ -402,8 +401,8 @@ export function EplOracleView() {
   if (loading && !overview) {
     return (
       <div className="surface-card p-8 text-center space-y-3">
-        <RefreshCw size={22} className="animate-spin text-[var(--accent)] mx-auto" />
-        <div className="text-sm font-bold text-white">
+        <RefreshCw size={22} className="animate-spin text-accent mx-auto" />
+        <div className="text-sm font-bold text-ink">
           جاري تحميل توقعات الدوري الإنجليزي...
         </div>
       </div>
@@ -413,7 +412,7 @@ export function EplOracleView() {
   if (error || !overview) {
     return (
       <div className="surface-card p-8 text-center space-y-3">
-        <div className="text-sm font-bold text-[#FF5C72]">
+        <div className="text-sm font-bold text-danger">
           {error || 'تعذر تحميل توقعات الدوري'}
         </div>
         <button onClick={loadOverview} className="btn-accent px-4 py-2 text-xs">
@@ -431,33 +430,33 @@ export function EplOracleView() {
       {/* Top Bar Contract: Clear Purpose + Sub-navigation without overflow */}
       <div className="surface-card p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
         <div className="space-y-1">
-          <div className="text-[11px] text-[var(--muted)]">
+          <div className="text-[11px] text-muted">
             محرك توقعات الدوري الإنجليزي · الإصدار{' '}
-            <span className="num text-white">{overview.activeModel?.modelVersion || 'v2.0.0'}</span>
+            <span className="num text-ink">{overview.activeModel?.modelVersion || 'v2.0.0'}</span>
           </div>
-          <h1 className="text-lg sm:text-xl font-black text-white">
+          <h1 className="text-lg sm:text-xl font-black text-ink">
             توقعات نتائج مباريات الدوري الإنجليزي
           </h1>
-          <div className="text-xs text-[var(--muted)] leading-relaxed">
+          <div className="text-xs text-muted leading-relaxed">
             اختبار مستقل على 5 مواسم ({bt.testSummary.matches} مباراة): دقة التوقعات الموثوقة{' '}
-            <span className="text-[#00E68C] font-bold num">
+            <span className="text-accent font-bold num">
               {bt.testSummary.selective1X2Accuracy}%
             </span>{' '}
             عند اختيار{' '}
-            <span className="text-white font-bold num">{bt.testSummary.coveragePct}%</span> من
+            <span className="text-ink font-bold num">{bt.testSummary.coveragePct}%</span> من
             المباريات الواضحة.
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--muted)] flex-1 sm:flex-none">
-            <Target size={14} className="text-[#10B981] shrink-0" />
+          <label className="inline-flex items-center gap-2 text-xs font-bold text-muted flex-1 sm:flex-none">
+            <Target size={14} className="text-accent shrink-0" />
             <span className="whitespace-nowrap">عرض التوقعات:</span>
             <select
               aria-label="عرض التوقعات"
               value={subTab}
               onChange={(e) => setSubTab(e.target.value as 'predictions' | 'history' | 'analytics')}
-              className="input-dark px-3 text-xs font-bold text-white flex-1 sm:min-w-[160px]"
+              className="input-dark px-3 text-xs font-bold text-ink flex-1 sm:min-w-[160px]"
             >
               <option value="predictions">التوقعات القادمة</option>
               <option value="history">سجل المباريات</option>
@@ -470,7 +469,7 @@ export function EplOracleView() {
             disabled={syncing}
             className="btn-ghost px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
-            <RefreshCw size={13} className={syncing ? 'animate-spin text-[var(--accent)]' : ''} />
+            <RefreshCw size={13} className={syncing ? 'animate-spin text-accent' : ''} />
             تحديث النتائج
           </button>
         </div>
@@ -480,27 +479,27 @@ export function EplOracleView() {
       {subTab === 'predictions' && (
         <div className="space-y-5">
           {/* Quick visual reading hint */}
-          <div className="surface-sub px-4 py-2.5 text-xs text-slate-300 leading-relaxed">
+          <div className="surface-sub px-4 py-2.5 text-xs text-muted leading-relaxed">
             يعرض كل كارت النتيجة الرقمية الأقرب واحتمال الفوز أو التعادل. عندما تتقارب حظوظ الفريقين يوضح النظام أن المباراة متكافئة بدل التخمين.
           </div>
 
           {/* Upcoming Pre-Kickoff Frozen Predictions */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-black text-white">
+              <h2 className="text-sm font-black text-ink">
                 المباريات القادمة (توقعات مقفلة قبل البداية)
               </h2>
-              <span className="text-xs text-[var(--muted)] num">
+              <span className="text-xs text-muted num">
                 {overview.upcomingPredictions.length} مباراة مجدولة
               </span>
             </div>
 
             {overview.upcomingPredictions.length === 0 ? (
               <div className="surface-card p-6 text-center space-y-2">
-                <div className="text-sm font-bold text-white">
+                <div className="text-sm font-bold text-ink">
                   لا توجد مباريات قادمة معلّقة حالياً
                 </div>
-                <p className="text-xs text-[var(--muted)]">
+                <p className="text-xs text-muted">
                   اضغط على "تحديث ومطابقة النتائج" لجلب جدول الجولة القادمة وتوليد التوقعات المقفلة قبل انطلاق المباريات.
                 </p>
               </div>
@@ -516,12 +515,12 @@ export function EplOracleView() {
           {/* Latest Settled Predictions */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-black text-white">
+              <h2 className="text-sm font-black text-ink">
                 أحدث المباريات المنتهية (التوقع مقابل النتيجة الفعلية)
               </h2>
               <button
                 onClick={() => setSubTab('history')}
-                className="text-xs font-bold text-[var(--accent)] hover:underline"
+                className="text-xs font-bold text-accent hover:underline"
               >
                 عرض السجل الكامل ←
               </button>
@@ -543,7 +542,7 @@ export function EplOracleView() {
             <div className="relative flex-1 min-w-0 sm:col-span-2 lg:min-w-[180px]">
               <Search
                 size={14}
-                className="absolute top-1/2 -translate-y-1/2 start-3 text-[var(--muted)]"
+                className="absolute top-1/2 -translate-y-1/2 start-3 text-muted"
               />
               <input
                 value={searchQuery}
@@ -608,57 +607,57 @@ export function EplOracleView() {
 
           {/* Match History Container */}
           <div className="surface-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-bold text-white">سجل التوقعات والنتائج الفعلية</span>
-              <span className="text-[var(--muted)] num">
+            <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-ink">سجل التوقعات والنتائج الفعلية</span>
+              <span className="text-muted num">
                 إجمالي المطابق: {history?.totalMatched ?? 0}
               </span>
             </div>
 
             {/* Mobile Card List (Zero Horizontal Scroll) */}
-            <div className="md:hidden divide-y divide-[var(--line)]">
+            <div className="md:hidden divide-y divide-line">
               {(history?.items || []).map(({ prediction: p, evaluation: ev }) => (
                 <div key={p.predictionId} className="p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-[var(--muted)] num">
+                    <span className="text-[11px] text-muted num">
                       {p.season} · الجولة {p.gw}
                     </span>
                     <StatusLabel status={ev.status} />
                   </div>
-                  <div className="text-sm font-bold text-white">
+                  <div className="text-sm font-bold text-ink">
                     <span className="latin">{p.homeTeamName}</span>{' '}
-                    <span className="text-[var(--muted)] font-normal mx-1">ضد</span>{' '}
+                    <span className="text-muted font-normal mx-1">ضد</span>{' '}
                     <span className="latin">{p.awayTeamName}</span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="surface-sub py-1.5 px-1">
-                      <div className="text-[10px] text-[var(--muted)]">المتوقع</div>
-                      <div dir="ltr" className="num text-sm font-black text-white">
+                      <div className="text-[10px] text-muted">المتوقع</div>
+                      <div dir="ltr" className="num text-sm font-black text-ink">
                         {p.predictedScore.homeGoals} - {p.predictedScore.awayGoals}
                       </div>
                     </div>
                     <div className="surface-sub py-1.5 px-1">
-                      <div className="text-[10px] text-[var(--muted)]">الفعلي</div>
-                      <div dir="ltr" className="num text-sm font-black text-white">
+                      <div className="text-[10px] text-muted">الفعلي</div>
+                      <div dir="ltr" className="num text-sm font-black text-ink">
                         {ev.actualHomeGoals !== null && ev.actualAwayGoals !== null
                           ? `${ev.actualHomeGoals} - ${ev.actualAwayGoals}`
                           : '—'}
                       </div>
                     </div>
                     <div className="surface-sub py-1.5 px-1">
-                      <div className="text-[10px] text-[var(--muted)]">الثقة</div>
+                      <div className="text-[10px] text-muted">الثقة</div>
                       <div
                         className={`num text-xs font-bold ${
                           p.selectionDecision === 'NO_BET'
-                            ? 'text-[#F59E0B]'
-                            : 'text-[#00E68C]'
+                            ? 'text-warn'
+                            : 'text-accent'
                         }`}
                       >
                         {p.confidence.toFixed(0)}%
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[var(--muted)]">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-muted">
                     <span>
                       {p.selectionDecision === 'NO_BET'
                         ? 'حذر: ثقة منخفضة'
@@ -673,7 +672,7 @@ export function EplOracleView() {
                 </div>
               ))}
               {(!history || history.items.length === 0) && (
-                <div className="text-center py-8 text-xs text-[var(--muted)]">
+                <div className="text-center py-8 text-xs text-muted">
                   لا توجد مباريات مطابقة للفلتر المحدد.
                 </div>
               )}
@@ -684,7 +683,7 @@ export function EplOracleView() {
               <table>
                 <thead>
                   <tr>
-                    <th className="sticky start-0 bg-[#0D1424] z-10 min-w-[210px]">المباراة</th>
+                    <th className="sticky start-0 bg-sub z-10 min-w-[210px]">المباراة</th>
                     <th>الموسم والجولة</th>
                     <th>النتيجة المتوقعة</th>
                     <th>احتمال النتيجة الحرفية</th>
@@ -697,36 +696,36 @@ export function EplOracleView() {
                 <tbody>
                   {(history?.items || []).map(({ prediction: p, evaluation: ev }) => (
                     <tr key={p.predictionId}>
-                      <td className="sticky start-0 bg-[#0D1424] z-10 font-bold text-white whitespace-nowrap">
+                      <td className="sticky start-0 bg-sub z-10 font-bold text-ink whitespace-nowrap">
                         <span className="latin">{p.homeTeamName}</span>{' '}
-                        <span className="text-[var(--muted)] font-normal mx-1">ضد</span>{' '}
+                        <span className="text-muted font-normal mx-1">ضد</span>{' '}
                         <span className="latin">{p.awayTeamName}</span>
                       </td>
-                      <td className="num text-xs text-[var(--muted)] whitespace-nowrap">
+                      <td className="num text-xs text-muted whitespace-nowrap">
                         {p.season} · الجولة {p.gw}
                       </td>
-                      <td dir="ltr" className="num font-black text-white whitespace-nowrap text-center">
+                      <td dir="ltr" className="num font-black text-ink whitespace-nowrap text-center">
                         {p.predictedScore.homeGoals} - {p.predictedScore.awayGoals}
                       </td>
-                      <td className="num text-[var(--muted)] whitespace-nowrap">
+                      <td className="num text-muted whitespace-nowrap">
                         {(p.exactScoreProb * 100).toFixed(1)}%
                       </td>
-                      <td className="num text-xs text-slate-300 whitespace-nowrap">
+                      <td className="num text-xs text-muted whitespace-nowrap">
                         {(p.probs1X2.h * 100).toFixed(0)}% / {(p.probs1X2.d * 100).toFixed(0)}% /{' '}
                         {(p.probs1X2.a * 100).toFixed(0)}%
                       </td>
                       <td className="num text-xs whitespace-nowrap">
                         {p.selectionDecision === 'NO_BET' ? (
-                          <span className="text-[#F59E0B] font-bold">
+                          <span className="text-warn font-bold">
                             حذر: ثقة منخفضة ({p.confidence.toFixed(0)}%)
                           </span>
                         ) : (
-                          <span className="text-[#00E68C] font-bold">
+                          <span className="text-accent font-bold">
                             {shortOutcomeCode(p.predictedOutcome)} ({p.confidence.toFixed(0)}%)
                           </span>
                         )}
                       </td>
-                      <td dir="ltr" className="num font-bold text-white whitespace-nowrap text-center">
+                      <td dir="ltr" className="num font-bold text-ink whitespace-nowrap text-center">
                         {ev.actualHomeGoals !== null && ev.actualAwayGoals !== null
                           ? `${ev.actualHomeGoals} - ${ev.actualAwayGoals}`
                           : '—'}
@@ -738,7 +737,7 @@ export function EplOracleView() {
                   ))}
                   {(!history || history.items.length === 0) && (
                     <tr>
-                      <td colSpan={8} className="text-center py-8 text-[var(--muted)]">
+                      <td colSpan={8} className="text-center py-8 text-muted">
                         لا توجد مباريات مطابقة للفلتر المحدد.
                       </td>
                     </tr>
@@ -755,7 +754,7 @@ export function EplOracleView() {
         <div className="space-y-5">
           {/* Analytics Scope Filters */}
           <div className="surface-card p-3.5 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="text-xs font-bold text-white">
+            <div className="text-xs font-bold text-ink">
               تصفية نتائج الدقة حسب الموسم أو نسخة المحرك
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -788,55 +787,55 @@ export function EplOracleView() {
           {/* Core Human-Friendly Metrics Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="surface-card p-4">
-              <div className="text-xs font-bold text-white">دقة التوقعات الموثوقة</div>
-              <div className="text-[11px] text-[var(--muted)] mt-0.5">
+              <div className="text-xs font-bold text-ink">دقة التوقعات الموثوقة</div>
+              <div className="text-[11px] text-muted mt-0.5">
                 نسبة الصواب في المباريات ذات الثقة العالية فقط
               </div>
-              <div className="text-2xl font-black text-[#00E68C] num mt-2">
+              <div className="text-2xl font-black text-accent num mt-2">
                 {activeAnalytics.metrics.selective1X2Accuracy}%
               </div>
-              <div className="text-[11px] text-[var(--muted)] num mt-1">
+              <div className="text-[11px] text-muted num mt-1">
                 من {activeAnalytics.metrics.pickedMatches} مباراة تم حسمها
               </div>
             </div>
 
             <div className="surface-card p-4">
-              <div className="text-xs font-bold text-white">نسبة المباريات المحسومة</div>
-              <div className="text-[11px] text-[var(--muted)] mt-0.5">
+              <div className="text-xs font-bold text-ink">نسبة المباريات المحسومة</div>
+              <div className="text-[11px] text-muted mt-0.5">
                 نسبة المباريات الواضحة التي رجّح فيها النظام طرفاً
               </div>
-              <div className="text-2xl font-black text-white num mt-2">
+              <div className="text-2xl font-black text-ink num mt-2">
                 {activeAnalytics.metrics.coveragePct}%
               </div>
-              <div className="text-[11px] text-[var(--muted)] num mt-1">
+              <div className="text-[11px] text-muted num mt-1">
                 مباريات متكافئة تم تجنبها: {activeAnalytics.metrics.noBetMatches}
               </div>
             </div>
 
             <div className="surface-card p-4">
-              <div className="text-xs font-bold text-white">الدقة على كل المباريات</div>
-              <div className="text-[11px] text-[var(--muted)] mt-0.5">
+              <div className="text-xs font-bold text-ink">الدقة على كل المباريات</div>
+              <div className="text-[11px] text-muted mt-0.5">
                 لو حُسبت جميع المباريات بما فيها المتكافئة
               </div>
-              <div className="text-2xl font-black text-white num mt-2">
+              <div className="text-2xl font-black text-ink num mt-2">
                 {activeAnalytics.metrics.overall1X2Accuracy}%
               </div>
-              <div className="text-[11px] text-[var(--muted)] num mt-1">
+              <div className="text-[11px] text-muted num mt-1">
                 إجمالي المباريات المحسومة: {activeAnalytics.metrics.settledMatches}
               </div>
             </div>
 
-            <div className="surface-card p-4 border-[#4EA8FF]/30">
-              <div className="text-xs font-bold text-[#4EA8FF]">
+            <div className="surface-card p-4 border-info/30">
+              <div className="text-xs font-bold text-info">
                 دقة النتيجة الحرفية (الأهداف الدقيقة)
               </div>
-              <div className="text-[11px] text-[var(--muted)] mt-0.5">
+              <div className="text-[11px] text-muted mt-0.5">
                 مقياس مستقل لتطابق النتيجة الرقمية تماماً (مثل 2-1)
               </div>
-              <div className="text-2xl font-black text-white num mt-2">
+              <div className="text-2xl font-black text-ink num mt-2">
                 {activeAnalytics.metrics.exactScoreAccuracy}%
               </div>
-              <div className="text-[11px] text-[var(--muted)] mt-1">
+              <div className="text-[11px] text-muted mt-1">
                 منفصل عن دقة الفوز والتعادل
               </div>
             </div>
@@ -845,22 +844,22 @@ export function EplOracleView() {
           {/* Home / Draw / Away Accuracy Breakdown */}
           <div className="surface-card p-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div className="surface-sub p-3 flex items-center justify-between gap-2">
-              <span className="text-[var(--muted)]">دقة توقع فوز صاحب الأرض (الموثوقة / الكل)</span>
-              <span className="font-black text-white num shrink-0">
+              <span className="text-muted">دقة توقع فوز صاحب الأرض (الموثوقة / الكل)</span>
+              <span className="font-black text-ink num shrink-0">
                 {activeAnalytics.metrics.homeWinAccuracyPicked}% /{' '}
                 {activeAnalytics.metrics.homeWinAccuracyAll}%
               </span>
             </div>
             <div className="surface-sub p-3 flex items-center justify-between gap-2">
-              <span className="text-[var(--muted)]">دقة توقع التعادل (الموثوقة / الكل)</span>
-              <span className="font-black text-white num shrink-0">
+              <span className="text-muted">دقة توقع التعادل (الموثوقة / الكل)</span>
+              <span className="font-black text-ink num shrink-0">
                 {activeAnalytics.metrics.drawAccuracyPicked}% /{' '}
                 {activeAnalytics.metrics.drawAccuracyAll}%
               </span>
             </div>
             <div className="surface-sub p-3 flex items-center justify-between gap-2">
-              <span className="text-[var(--muted)]">دقة توقع فوز الضيف (الموثوقة / الكل)</span>
-              <span className="font-black text-white num shrink-0">
+              <span className="text-muted">دقة توقع فوز الضيف (الموثوقة / الكل)</span>
+              <span className="font-black text-ink num shrink-0">
                 {activeAnalytics.metrics.awayWinAccuracyPicked}% /{' '}
                 {activeAnalytics.metrics.awayWinAccuracyAll}%
               </span>
@@ -869,41 +868,41 @@ export function EplOracleView() {
 
           {/* 5-Season Independent Out-of-Sample Test Results (Clean User View without RPS) */}
           <div className="surface-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-black text-white">
+            <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-black text-ink">
                 الأداء التاريخي على 5 مواسم مستقلة + الموسم الحالي
               </div>
-              <div className="text-xs text-[var(--muted)]">
+              <div className="text-xs text-muted">
                 تم اختبار النموذج على مباريات لم يدخلها التدريب إطلاقاً
               </div>
             </div>
 
             {/* Mobile Cards */}
-            <div className="md:hidden divide-y divide-[var(--line)]">
+            <div className="md:hidden divide-y divide-line">
               {bt.testSummary.perSeason.map((s) => (
                 <div key={s.season} className="p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="num font-black text-white">موسم {s.season}</span>
-                    <span className="num text-xs text-[var(--muted)]">
+                    <span className="num font-black text-ink">موسم {s.season}</span>
+                    <span className="num text-xs text-muted">
                       {s.picked} / {s.matches} مباراة ({s.coveragePct}%)
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="surface-sub py-1.5 px-1">
-                      <div className="text-[10px] text-[var(--muted)]">الموثوقة</div>
-                      <div className="num text-xs font-black text-[#00E68C]">
+                      <div className="text-[10px] text-muted">الموثوقة</div>
+                      <div className="num text-xs font-black text-accent">
                         {s.selective1X2Accuracy}%
                       </div>
                     </div>
                     <div className="surface-sub py-1.5 px-1">
-                      <div className="text-[10px] text-[var(--muted)]">الكلية</div>
-                      <div className="num text-xs font-bold text-white">
+                      <div className="text-[10px] text-muted">الكلية</div>
+                      <div className="num text-xs font-bold text-ink">
                         {s.overall1X2Accuracy}%
                       </div>
                     </div>
                     <div className="surface-sub py-1.5 px-1">
-                      <div className="text-[10px] text-[var(--muted)]">نتيجة حرفية</div>
-                      <div className="num text-xs font-bold text-[#4EA8FF]">
+                      <div className="text-[10px] text-muted">نتيجة حرفية</div>
+                      <div className="num text-xs font-bold text-info">
                         {s.exactScoreAccuracy}%
                       </div>
                     </div>
@@ -911,31 +910,31 @@ export function EplOracleView() {
                 </div>
               ))}
               {bt.liveSummary && (
-                <div className="p-3.5 space-y-2 bg-[#FFC24B]/[0.04]">
+                <div className="p-3.5 space-y-2 bg-warn/[0.04]">
                   <div className="flex items-center justify-between">
-                    <span className="num font-black text-[#FFC24B]">
+                    <span className="num font-black text-warn">
                       {bt.liveSummary.season} (الموسم الحي)
                     </span>
-                    <span className="num text-xs text-[var(--muted)]">
+                    <span className="num text-xs text-muted">
                       {bt.liveSummary.picked} / {bt.liveSummary.finishedMatches} ({bt.liveSummary.coveragePct}%)
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="surface-sub py-1.5 px-1">
-                      <div className="text-[10px] text-[var(--muted)]">الموثوقة</div>
-                      <div className="num text-xs font-black text-[#00E68C]">
+                      <div className="text-[10px] text-muted">الموثوقة</div>
+                      <div className="num text-xs font-black text-accent">
                         {bt.liveSummary.selective1X2Accuracy}%
                       </div>
                     </div>
                     <div className="surface-sub py-1.5 px-1">
-                      <div className="text-[10px] text-[var(--muted)]">الكلية</div>
-                      <div className="num text-xs font-bold text-white">
+                      <div className="text-[10px] text-muted">الكلية</div>
+                      <div className="num text-xs font-bold text-ink">
                         {bt.liveSummary.overall1X2Accuracy}%
                       </div>
                     </div>
                     <div className="surface-sub py-1.5 px-1">
-                      <div className="text-[10px] text-[var(--muted)]">نتيجة حرفية</div>
-                      <div className="num text-xs font-bold text-[#4EA8FF]">
+                      <div className="text-[10px] text-muted">نتيجة حرفية</div>
+                      <div className="num text-xs font-bold text-info">
                         {bt.liveSummary.exactScoreAccuracy}%
                       </div>
                     </div>
@@ -949,7 +948,7 @@ export function EplOracleView() {
               <table>
                 <thead>
                   <tr>
-                    <th className="sticky start-0 bg-[#0D1424] z-10">الموسم</th>
+                    <th className="sticky start-0 bg-sub z-10">الموسم</th>
                     <th>المباريات</th>
                     <th>المختارة</th>
                     <th>نسبة التغطية</th>
@@ -961,32 +960,32 @@ export function EplOracleView() {
                 <tbody>
                   {bt.testSummary.perSeason.map((s) => (
                     <tr key={s.season}>
-                      <td className="sticky start-0 bg-[#0D1424] z-10 num font-bold text-white">
+                      <td className="sticky start-0 bg-sub z-10 num font-bold text-ink">
                         {s.season}
                       </td>
                       <td className="num">{s.matches}</td>
                       <td className="num">{s.picked}</td>
                       <td className="num">{s.coveragePct}%</td>
-                      <td className="num font-bold text-[#00E68C]">
+                      <td className="num font-bold text-accent">
                         {s.selective1X2Accuracy}%
                       </td>
                       <td className="num">{s.overall1X2Accuracy}%</td>
-                      <td className="num text-[#4EA8FF]">{s.exactScoreAccuracy}%</td>
+                      <td className="num text-info">{s.exactScoreAccuracy}%</td>
                     </tr>
                   ))}
                   {bt.liveSummary && (
                     <tr>
-                      <td className="sticky start-0 bg-[#0D1424] z-10 num font-bold text-[#FFC24B]">
+                      <td className="sticky start-0 bg-sub z-10 num font-bold text-warn">
                         {bt.liveSummary.season} (الموسم الحي)
                       </td>
                       <td className="num">{bt.liveSummary.finishedMatches}</td>
                       <td className="num">{bt.liveSummary.picked}</td>
                       <td className="num">{bt.liveSummary.coveragePct}%</td>
-                      <td className="num font-bold text-[#00E68C]">
+                      <td className="num font-bold text-accent">
                         {bt.liveSummary.selective1X2Accuracy}%
                       </td>
                       <td className="num">{bt.liveSummary.overall1X2Accuracy}%</td>
-                      <td className="num text-[#4EA8FF]">
+                      <td className="num text-info">
                         {bt.liveSummary.exactScoreAccuracy}%
                       </td>
                     </tr>
@@ -1000,30 +999,30 @@ export function EplOracleView() {
           <details className="surface-card group">
             <summary className="p-4 cursor-pointer list-none flex items-center justify-between gap-3">
               <div>
-                <div className="text-sm font-black text-white">
+                <div className="text-sm font-black text-ink">
                   التفاصيل التقنية ومؤشرات المعايرة الإحصائية
                 </div>
-                <div className="text-xs text-[var(--muted)] mt-0.5">
+                <div className="text-xs text-muted mt-0.5">
                   درجة دقة التوزيع (RPS - الأقل أفضل) ومقارنة النماذج المرجعية وإدارة النسخ
                 </div>
               </div>
               <ChevronDown
                 size={18}
-                className="text-[var(--muted)] transition-transform group-open:rotate-180 shrink-0"
+                className="text-muted transition-transform group-open:rotate-180 shrink-0"
               />
             </summary>
 
-            <div className="px-4 pb-4 space-y-4 border-t border-[var(--line)] pt-4">
+            <div className="px-4 pb-4 space-y-4 border-t border-line pt-4">
               {/* Calibration summary */}
               <div className="surface-sub p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <span className="text-[var(--muted)] inline-flex items-center">
+                <span className="text-muted inline-flex items-center">
                   درجة دقة التوزيع (RPS - الأقل أفضل) ومقاييس المعايرة:
                   <InfoHint
                     title="درجة دقة التوزيع (RPS)"
                     text="مقياس تقني لتقييم جودة توزيع الاحتمالات مقارنة بالنتائج الفعلية. القيمة الأقرب إلى الصفر تعني دقة احتمالية أعلى."
                   />
                 </span>
-                <span dir="ltr" className="num font-bold text-white">
+                <span dir="ltr" className="num font-bold text-ink">
                   RPS {activeAnalytics.metrics.rps} · Log Loss {activeAnalytics.metrics.logLoss} ·
                   Brier {activeAnalytics.metrics.brierScore} · ECE {activeAnalytics.metrics.ece}
                 </span>
@@ -1033,40 +1032,40 @@ export function EplOracleView() {
               <div className="flex flex-wrap gap-2">
                 {bt.testSummary.perSeason.map((s) => (
                   <div key={s.season} className="surface-sub px-3 py-1.5 text-[11px] num">
-                    <span className="text-[var(--muted)]">موسم {s.season}:</span>{' '}
-                    <span className="text-white font-bold">RPS {s.rps}</span>
+                    <span className="text-muted">موسم {s.season}:</span>{' '}
+                    <span className="text-ink font-bold">RPS {s.rps}</span>
                   </div>
                 ))}
                 {bt.liveSummary && (
                   <div className="surface-sub px-3 py-1.5 text-[11px] num">
-                    <span className="text-[#FFC24B]">الحي {bt.liveSummary.season}:</span>{' '}
-                    <span className="text-white font-bold">RPS {bt.liveSummary.rps}</span>
+                    <span className="text-warn">الحي {bt.liveSummary.season}:</span>{' '}
+                    <span className="text-ink font-bold">RPS {bt.liveSummary.rps}</span>
                   </div>
                 )}
               </div>
 
               {/* Baselines comparison cards (mobile) + table (desktop) */}
               <div className="space-y-2">
-                <div className="text-xs font-bold text-white">
+                <div className="text-xs font-bold text-ink">
                   مقارنة مع النماذج المرجعية ({bt.bivariateDecision.reason} | {bt.ensembleDecision.reason})
                 </div>
 
                 <div className="md:hidden space-y-2">
                   {bt.testVsBaselines.map((row) => (
                     <div key={row.modelId} className="surface-sub p-3 space-y-1.5 text-xs">
-                      <div className="font-bold text-white latin">{row.label}</div>
-                      <div className="flex flex-wrap justify-between gap-2 num text-[11px] text-[var(--muted)]">
+                      <div className="font-bold text-ink latin">{row.label}</div>
+                      <div className="flex flex-wrap justify-between gap-2 num text-[11px] text-muted">
                         <span>الدقة الكلية: {row.overall1X2Accuracy}%</span>
                         <span>
                           الموثوقة:{' '}
-                          <strong className="text-[#00E68C]">
+                          <strong className="text-accent">
                             {row.selective1X2Accuracy !== null
                               ? `${row.selective1X2Accuracy}% (${row.coveragePct}%)`
                               : '—'}
                           </strong>
                         </span>
                       </div>
-                      <div className="num text-[11px] text-slate-300">
+                      <div className="num text-[11px] text-muted">
                         درجة دقة التوزيع (RPS - الأقل أفضل):{' '}
                         <span dir="ltr" className="bidi-isolate font-bold">
                           {row.rps} [{row.rpsCi95.ciLow}, {row.rpsCi95.ciHigh}]
@@ -1092,19 +1091,19 @@ export function EplOracleView() {
                     <tbody>
                       {bt.testVsBaselines.map((row) => (
                         <tr key={row.modelId}>
-                          <td className="sticky start-0 bg-[#080D19] z-10 font-bold text-white latin">
+                          <td className="sticky start-0 bg-[#080D19] z-10 font-bold text-ink latin">
                             {row.label}
                           </td>
                           <td dir="ltr" className="num">
                             {row.rps}{' '}
-                            <span className="text-[11px] text-[var(--muted)]">
+                            <span className="text-[11px] text-muted">
                               [{row.rpsCi95.ciLow}, {row.rpsCi95.ciHigh}]
                             </span>
                           </td>
                           <td className="num">{row.logLoss}</td>
                           <td className="num">{row.ece}</td>
                           <td className="num">{row.overall1X2Accuracy}%</td>
-                          <td className="num font-bold text-[#00E68C]">
+                          <td className="num font-bold text-accent">
                             {row.selective1X2Accuracy !== null
                               ? `${row.selective1X2Accuracy}% (${row.coveragePct}%)`
                               : '—'}
@@ -1119,8 +1118,8 @@ export function EplOracleView() {
               {/* Model Version Registry & Rollback + DB Migrations */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="surface-sub p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-black text-white">
-                    <ArrowLeftRight size={14} className="text-[var(--accent)]" />
+                  <div className="flex items-center gap-2 text-xs font-black text-ink">
+                    <ArrowLeftRight size={14} className="text-accent" />
                     نسخ المحرك وإمكانية التراجع
                   </div>
                   <div className="space-y-2">
@@ -1129,18 +1128,18 @@ export function EplOracleView() {
                       return (
                         <div
                           key={m.modelVersion}
-                          className="rounded-xl border border-[var(--line)] bg-[#070B14]/60 p-3 flex items-center justify-between gap-2"
+                          className="rounded-xl border border-line bg-bg/60 p-3 flex items-center justify-between gap-2"
                         >
                           <div>
-                            <div className="text-xs font-bold text-white latin">
+                            <div className="text-xs font-bold text-ink latin">
                               {m.modelVersion}
                             </div>
-                            <div className="text-[11px] text-[var(--muted)] mt-0.5">
+                            <div className="text-[11px] text-muted mt-0.5">
                               {m.description}
                             </div>
                           </div>
                           {isActive ? (
-                            <span className="text-[11px] font-black text-[#00E68C] inline-flex items-center gap-1 shrink-0">
+                            <span className="text-[11px] font-black text-accent inline-flex items-center gap-1 shrink-0">
                               <ShieldCheck size={13} />
                               مفعّل
                             </span>
@@ -1159,24 +1158,24 @@ export function EplOracleView() {
                 </div>
 
                 <div className="surface-sub p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-black text-white">
-                    <Database size={14} className="text-[#4EA8FF]" />
+                  <div className="flex items-center gap-2 text-xs font-black text-ink">
+                    <Database size={14} className="text-info" />
                     لقطات البيانات وسلامة التخزين
                   </div>
                   <div className="space-y-2 text-xs">
                     {overview.dataVersions.map((dv) => (
                       <div
                         key={dv.versionId}
-                        className="rounded-xl border border-[var(--line)] bg-[#070B14]/60 p-3 num"
+                        className="rounded-xl border border-line bg-bg/60 p-3 num"
                       >
-                        <div className="font-bold text-white">{dv.versionId}</div>
-                        <div className="text-[11px] text-[var(--muted)] mt-0.5 break-all">
+                        <div className="font-bold text-ink">{dv.versionId}</div>
+                        <div className="text-[11px] text-muted mt-0.5 break-all">
                           المباريات: {dv.totalMatches} (المنتهية: {dv.finishedMatches}) · البصمة:{' '}
                           {dv.datasetHash.slice(0, 16)}...
                         </div>
                       </div>
                     ))}
-                    <div className="rounded-xl border border-[var(--line)] bg-[#070B14]/60 p-3 num text-[11px] text-[var(--muted)]">
+                    <div className="rounded-xl border border-line bg-bg/60 p-3 num text-[11px] text-muted">
                       تحديثات قاعدة البيانات المطبقة:{' '}
                       {overview.migrations.map((mg) => mg.id).join(', ')}
                     </div>

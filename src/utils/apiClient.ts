@@ -807,6 +807,56 @@ async function handleStandaloneFallback(
     return makeJsonResponse(live);
   }
 
+  // Injuries and live scores come straight from the bootstrap data, so they work without a server
+  if (clean === '/api/intelligence/news' || clean === '/api/live/fixtures') {
+    if (!cachedBootstrapRef) {
+      const seed = await fetchSeedJson<BootstrapPayload>('bootstrap.json');
+      if (!seed) return null;
+      cachedBootstrapRef = await hydrateBootstrapWithLiveOverlay(seed);
+    }
+    const boot = cachedBootstrapRef;
+    const meta = {
+      source: 'FPL',
+      data_status: 'STALE',
+      generated_at: boot.fetchedAt,
+      data_cutoff: boot.fetchedAt,
+      stale: true,
+    };
+    if (clean === '/api/live/fixtures') {
+      const fixtures = boot.espnMatches || [];
+      return makeJsonResponse({
+        ok: true,
+        data: {
+          gameweek: boot.currentGw,
+          liveCount: fixtures.filter((m) => m.normalizedStatus === 'live').length,
+          fixtures,
+          ledgerMetrics: { activeEvents: 0, duplicatesIgnored: 0, correctionsApplied: 0 },
+        },
+        meta,
+      });
+    }
+    const items = boot.players
+      .filter((p) => p.news?.trim())
+      .sort((a, b) => b.selectedByPercent - a.selectedByPercent)
+      .slice(0, 80)
+      .map((p) => ({
+        news_id: `fpl-${p.id}`,
+        player_id: p.id,
+        player_name: p.webName,
+        club: p.club,
+        pos: p.pos,
+        source_name: 'FPL',
+        published_at: boot.fetchedAt,
+        information_type: 'AVAILABILITY',
+        confidence: 1,
+        verification_status: 'OFFICIAL',
+        summary: p.news,
+        availability_pct: p.chanceOfPlaying,
+        has_conflict: false,
+      }));
+    return makeJsonResponse({ ok: true, data: { items }, meta });
+  }
+
   if (clean === '/api/fpl/sources/status' || clean === '/api/fpl/sources/sync') {
     const seed = await fetchSeedJson<Record<string, unknown>>('sources-status.json');
     if (seed) {

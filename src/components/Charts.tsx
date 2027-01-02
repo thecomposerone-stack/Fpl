@@ -1,6 +1,9 @@
 // FPL EDGE — SVG Analytics Charts & Pitch Heatmap / Shot Map
 import React, { useEffect, useRef, useState } from 'react';
-import type { Player, PlayerMatchHistory, ShotEvent } from '../types/fpl';
+import type {
+  PlayerMatchHistory,
+  ShotEvent,
+} from '../types/fpl';
 
 export interface LinePoint {
   label: string;
@@ -26,7 +29,7 @@ export function LineTrendChart({
   if (data.length === 0) {
     return (
       <div
-        className="flex items-center justify-center text-xs text-[var(--muted)]"
+        className="flex items-center justify-center text-xs text-muted"
         style={{ height }}
       >
         لا توجد بيانات زمنية كافية للرسم البياني.
@@ -274,221 +277,13 @@ export function DualBarChart({
   );
 }
 
-export function XgXaScatterChart({
-  players,
-  onSelectPlayer,
-}: {
-  players: Player[];
-  onSelectPlayer: (p: Player) => void;
-}) {
-  const [hovered, setHovered] = useState<Player | null>(null);
-  const pool = players.filter((p) => p.minutes >= 250 && (p.xgPer90 > 0 || p.xaPer90 > 0)).slice(0, 65);
 
-  const W = 540;
-  const H = 250;
-  const padL = 40;
-  const padR = 18;
-  const padT = 18;
-  const padB = 30;
-  const innerW = W - padL - padR;
-  const innerH = H - padT - padB;
-
-  const maxXg = Math.max(0.7, ...pool.map((p) => p.xgPer90)) * 1.08;
-  const maxXa = Math.max(0.45, ...pool.map((p) => p.xaPer90)) * 1.08;
-
-  const posColor = (pos: Player['pos']) =>
-    pos === 'FWD' ? '#FFC24B' : pos === 'MID' ? '#10B981' : pos === 'DEF' ? '#4EA8FF' : '#9BA6B8';
-
-  return (
-    <div className="relative w-full" dir="ltr">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto overflow-visible">
-        {[0, 0.5, 1].map((t, i) => {
-          const x = padL + t * innerW;
-          const y = padT + (1 - t) * innerH;
-          return (
-            <g key={i}>
-              <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="rgba(255,255,255,0.07)" />
-              <line x1={x} y1={padT} x2={x} y2={padT + innerH} stroke="rgba(255,255,255,0.07)" />
-              <text x={padL - 6} y={y + 3} textAnchor="end" fill="#9BA6B8" fontSize="9.5" className="num">
-                {(maxXa * t).toFixed(2)}
-              </text>
-              <text x={x} y={H - 8} textAnchor="middle" fill="#9BA6B8" fontSize="9.5" className="num">
-                {(maxXg * t).toFixed(2)}
-              </text>
-            </g>
-          );
-        })}
-
-        <text x={padL + innerW / 2} y={H} textAnchor="middle" fill="#6E7E9E" fontSize="9.5">
-          xG / 90
-        </text>
-        <text
-          x={11}
-          y={padT + innerH / 2}
-          textAnchor="middle"
-          fill="#6E7E9E"
-          fontSize="9.5"
-          transform={`rotate(-90 11 ${padT + innerH / 2})`}
-        >
-          xA / 90
-        </text>
-
-        {pool.map((p) => {
-          const cx = padL + (p.xgPer90 / maxXg) * innerW;
-          const cy = padT + (1 - p.xaPer90 / maxXa) * innerH;
-          const isHov = hovered?.id === p.id;
-          return (
-            <g
-              key={p.id}
-              onMouseEnter={() => setHovered(p)}
-              onMouseLeave={() => setHovered(null)}
-              onClick={() => onSelectPlayer(p)}
-              className="cursor-pointer"
-            >
-              <circle
-                cx={cx}
-                cy={cy}
-                r={isHov ? 7 : Math.max(3.5, Math.min(6.5, p.totalPoints / 18))}
-                fill={posColor(p.pos)}
-                fillOpacity={isHov ? 1 : 0.78}
-                stroke="#0B0F14"
-                strokeWidth="1"
-              />
-              {(isHov || p.xgiPer90 >= 0.65) && (
-                <text
-                  x={cx}
-                  y={cy - 8}
-                  textAnchor="middle"
-                  fill="#F2F6FF"
-                  fontSize="9"
-                  fontWeight="700"
-                >
-                  {p.webName}
-                </text>
-              )}
-            </g>
-          );
-        })}
-
-        {hovered && (
-          <g transform={`translate(${W - 168}, 6)`}>
-            <rect width="160" height="44" rx="8" fill="#111827" stroke="rgba(255,255,255,0.22)" />
-            <text x="10" y="17" fill="#F2F6FF" fontSize="11" fontWeight="700">
-              {hovered.webName} ({hovered.club})
-            </text>
-            <text x="10" y="34" fill="#10B981" fontSize="10" className="num">
-              xG/90 {hovered.xgPer90.toFixed(2)} · xA/90 {hovered.xaPer90.toFixed(2)}
-            </text>
-          </g>
-        )}
-      </svg>
-    </div>
-  );
-}
-
-export function ComparisonRadarChart({
-  players,
-  xpList,
-}: {
-  players: Player[];
-  xpList: number[];
-}) {
-  if (players.length === 0) return null;
-  const axes = [
-    { key: 'xG/90', max: 1.0, get: (p: Player) => p.xgPer90 },
-    { key: 'xA/90', max: 0.6, get: (p: Player) => p.xaPer90 },
-    { key: 'xP', max: 9.0, get: (_p: Player, idx: number) => xpList[idx] || 0 },
-    { key: 'ICT', max: 140, get: (p: Player) => p.ictIndex },
-    { key: 'Form', max: 10, get: (p: Player) => p.form },
-  ];
-  const colors = ['#10B981', '#FFC24B', '#4EA8FF', '#FF5C7A'];
-  const cx = 140;
-  const cy = 125;
-  const radius = 88;
-  const angleStep = (Math.PI * 2) / axes.length;
-
-  const ptAt = (axisIdx: number, ratio: number) => {
-    const angle = -Math.PI / 2 + axisIdx * angleStep;
-    return {
-      x: cx + Math.cos(angle) * radius * Math.min(1, ratio),
-      y: cy + Math.sin(angle) * radius * Math.min(1, ratio),
-    };
-  };
-
-  return (
-    <div className="w-full flex flex-col items-center" dir="ltr">
-      <svg viewBox="0 0 280 250" className="w-full max-w-[310px] h-auto">
-        {[0.25, 0.5, 0.75, 1].map((r) => (
-          <polygon
-            key={r}
-            points={axes
-              .map((_, i) => {
-                const pt = ptAt(i, r);
-                return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
-              })
-              .join(' ')}
-            fill="none"
-            stroke="rgba(255,255,255,0.1)"
-          />
-        ))}
-        {axes.map((ax, i) => {
-          const end = ptAt(i, 1);
-          const lbl = ptAt(i, 1.18);
-          return (
-            <g key={ax.key}>
-              <line x1={cx} y1={cy} x2={end.x} y2={end.y} stroke="rgba(255,255,255,0.1)" />
-              <text
-                x={lbl.x}
-                y={lbl.y + 3}
-                textAnchor="middle"
-                fill="#9BA6B8"
-                fontSize="10"
-                fontWeight="700"
-              >
-                {ax.key}
-              </text>
-            </g>
-          );
-        })}
-        {players.map((p, idx) => {
-          const poly = axes
-            .map((ax, aIdx) => {
-              const pt = ptAt(aIdx, ax.get(p, idx) / ax.max);
-              return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
-            })
-            .join(' ');
-          return (
-            <polygon
-              key={p.id}
-              points={poly}
-              fill={colors[idx % colors.length]}
-              fillOpacity="0.18"
-              stroke={colors[idx % colors.length]}
-              strokeWidth="2"
-            />
-          );
-        })}
-      </svg>
-      <div className="flex flex-wrap justify-center gap-3 text-xs mt-1">
-        {players.map((p, idx) => (
-          <span key={p.id} className="inline-flex items-center gap-1.5">
-            <span
-              className="w-2.5 h-2.5 rounded-sm inline-block"
-              style={{ background: colors[idx % colors.length] }}
-            />
-            <span className="font-bold">{p.webName}</span>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export function ShotMapPitch({ shots }: { shots: ShotEvent[] }) {
   // startX: distance from goal line (0 = goal line, ~35 = outside box); startY: 0..100 pitch width (50 = center)
   return (
     <div dir="ltr" className="w-full">
-      <svg viewBox="0 0 220 140" className="w-full bg-[#0B0F14] rounded-xl border border-white/10">
+      <svg viewBox="0 0 220 140" className="w-full bg-bg rounded-xl border border-ink/10">
         {/* Penalty area */}
         <rect x="44" y="8" width="132" height="58" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="1.2" />
         {/* 6-yard box */}
@@ -642,7 +437,7 @@ export function PlayerHeatmapPitch({
       <div
         className={`${
           compact ? 'h-[135px]' : 'h-[190px]'
-        } rounded-xl border border-white/[0.08] bg-[#0B0F14] flex items-center justify-center text-xs text-[var(--muted)] text-center px-3`}
+        } rounded-xl border border-ink/[0.08] bg-bg flex items-center justify-center text-xs text-muted text-center px-3`}
       >
         لا توجد إحداثيات تسديدات مسجلة لهذا اللاعب حتى الآن.
       </div>
@@ -652,14 +447,14 @@ export function PlayerHeatmapPitch({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#0B0F14] p-0.5 text-[11px] font-bold">
+        <div className="inline-flex items-center rounded-lg border border-ink/[0.08] bg-bg p-0.5 text-[11px] font-bold">
           <button
             type="button"
             onClick={() => setMode('heatmap')}
             className={`px-2.5 min-h-[30px] rounded-md transition cursor-pointer ${
               mode === 'heatmap'
-                ? 'bg-[#10B981] text-[#05140E]'
-                : 'text-[var(--muted)] hover:text-white'
+                ? 'bg-accent text-onaccent'
+                : 'text-muted hover:text-ink'
             }`}
           >
             خريطة حرارية
@@ -669,14 +464,14 @@ export function PlayerHeatmapPitch({
             onClick={() => setMode('shots')}
             className={`px-2.5 min-h-[30px] rounded-md transition cursor-pointer ${
               mode === 'shots'
-                ? 'bg-[#10B981] text-[#05140E]'
-                : 'text-[var(--muted)] hover:text-white'
+                ? 'bg-accent text-onaccent'
+                : 'text-muted hover:text-ink'
             }`}
           >
             التسديدات
           </button>
         </div>
-        <span className="text-[11px] text-[var(--muted)] num">
+        <span className="text-[11px] text-muted num">
           {shots.length} محاولة
         </span>
       </div>
@@ -684,7 +479,7 @@ export function PlayerHeatmapPitch({
       {mode === 'shots' ? (
         <>
           <ShotMapPitch shots={shots} />
-          <p className="text-[11px] text-[var(--muted)] text-start">
+          <p className="text-[11px] text-muted text-start">
             كهرماني = هدف · أزرق = تصدي · زمردي = خارج/مصدودة · الحجم = <span dir="ltr" className="ltr-inline">xG</span>
           </p>
         </>
@@ -692,7 +487,7 @@ export function PlayerHeatmapPitch({
         <>
           <div
             dir="ltr"
-            className="relative w-full aspect-[220/140] rounded-xl border border-white/10 bg-[#0B0F14] overflow-hidden"
+            className="relative w-full aspect-[220/140] rounded-xl border border-ink/10 bg-bg overflow-hidden"
           >
             {/* Subtle grass stripes */}
             <div
@@ -739,11 +534,11 @@ export function PlayerHeatmapPitch({
                 ))}
             </svg>
           </div>
-          <div className="flex items-center justify-between gap-2 text-[10.5px] text-[var(--muted)]">
+          <div className="flex items-center justify-between gap-2 text-[10.5px] text-muted">
             <span className="inline-flex items-center gap-1.5">
               <span>تركيز منخفض</span>
               <span
-                className="inline-block w-16 h-2 rounded-full border border-white/10"
+                className="inline-block w-16 h-2 rounded-full border border-ink/10"
                 style={{
                   background: 'linear-gradient(to left, #EF4444, #F59E0B, #10B981)',
                 }}
@@ -761,7 +556,7 @@ export function PlayerHeatmapPitch({
 export function PlayerGwBars({ history }: { history: PlayerMatchHistory[] }) {
   const recent = history.slice(-8);
   if (recent.length === 0) {
-    return <p className="text-xs text-[var(--muted)]">لا توجد جولات سابقة مسجلة لهذا اللاعب.</p>;
+    return <p className="text-xs text-muted">لا توجد جولات سابقة مسجلة لهذا اللاعب.</p>;
   }
   return (
     <DualBarChart

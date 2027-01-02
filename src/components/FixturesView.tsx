@@ -181,16 +181,16 @@ export function FixturesView({
       <section className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2">
-            <CalendarDays size={16} className="text-[#10B981] shrink-0" />
-            <h1 className="text-base sm:text-lg font-black text-white">
+            <CalendarDays size={16} className="text-accent shrink-0" />
+            <h1 className="text-base sm:text-lg font-black text-ink">
               مباريات الجولة{' '}
               <span dir="ltr" className="num bidi-isolate">
-                GW{nextGw}
+                {nextGw}
               </span>
             </h1>
           </div>
-          <span className="text-[11px] text-[var(--muted)]">
-            {loadingOracle ? 'جارٍ جلب احتمالات الفوز...' : 'احتمالات الفوز والكلين شيت'}
+          <span className="text-[11px] text-muted">
+            {loadingOracle ? 'جارٍ جلب احتمالات الفوز...' : 'احتمالات الفوز والشباك النظيفة'}
           </span>
         </div>
 
@@ -201,52 +201,52 @@ export function FixturesView({
               className="surface-card p-4 space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-black text-sm text-white" dir="ltr">
+                <div className="flex items-center gap-2 font-black text-sm text-ink" dir="ltr">
                   <span className="latin">{m.homeShort}</span>
-                  <span className="text-xs font-bold text-[#F59E0B] tabular-nums">
+                  <span className="text-xs font-bold text-warn tabular-nums">
                     {m.scoreline || 'vs'}
                   </span>
                   <span className="latin">{m.awayShort}</span>
                 </div>
-                <span className="text-[10.5px] text-[var(--muted)] num" dir="ltr">
+                <span className="text-[10.5px] text-muted">
                   {m.fixture.kickoffTime
-                    ? new Date(m.fixture.kickoffTime).toLocaleDateString('en-GB', {
+                    ? new Date(m.fixture.kickoffTime).toLocaleDateString('ar-SD-u-nu-latn', {
                         weekday: 'short',
                         day: 'numeric',
                         month: 'short',
                         hour: '2-digit',
                         minute: '2-digit',
                       })
-                    : 'TBD'}
+                    : 'لم يحدد'}
                 </span>
               </div>
 
               {/* 1X2 Probability Bar */}
               <div className="space-y-1">
-                <div className="flex h-2 rounded-full overflow-hidden bg-white/[0.06]" dir="ltr">
-                  <div style={{ width: `${m.hPct}%` }} className="bg-[#10B981]" />
-                  <div style={{ width: `${m.dPct}%` }} className="bg-slate-500/70" />
-                  <div style={{ width: `${m.aPct}%` }} className="bg-[#4EA8FF]" />
+                <div className="flex h-2 rounded-full overflow-hidden bg-ink/[0.06]" dir="ltr">
+                  <div style={{ width: `${m.hPct}%` }} className="bg-accent" />
+                  <div style={{ width: `${m.dPct}%` }} className="bg-muted/60" />
+                  <div style={{ width: `${m.aPct}%` }} className="bg-info" />
                 </div>
                 <div className="flex items-center justify-between text-[11px] tabular-nums" dir="ltr">
-                  <span className="text-[#10B981] font-bold">H {m.hPct}%</span>
-                  <span className="text-[var(--muted)]">D {m.dPct}%</span>
-                  <span className="text-[#4EA8FF] font-bold">A {m.aPct}%</span>
+                  <span className="text-accent font-bold"><bdi>{m.homeShort}</bdi> {m.hPct}%</span>
+                  <span className="text-muted">تعادل {m.dPct}%</span>
+                  <span className="text-info font-bold"><bdi>{m.awayShort}</bdi> {m.aPct}%</span>
                 </div>
               </div>
 
               {/* Clean Sheet Probabilities */}
-              <div className="flex items-center justify-between gap-2 text-[11px] pt-1.5 border-t border-white/[0.06]">
-                <span className="inline-flex items-center gap-1 text-[var(--muted)]">
-                  <Shield size={12} className="text-[#10B981]" />
-                  <span>كلين شيت {m.homeShort}:</span>
-                  <span dir="ltr" className="num font-bold text-slate-200 tabular-nums">
+              <div className="flex items-center justify-between gap-2 text-[11px] pt-1.5 border-t border-ink/[0.06]">
+                <span className="inline-flex items-center gap-1 text-muted">
+                  <Shield size={12} className="text-accent" />
+                  <span>شباك نظيفة {m.homeShort}:</span>
+                  <span dir="ltr" className="num font-bold text-ink tabular-nums">
                     {m.homeCsPct}%
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1 text-[var(--muted)]">
+                <span className="inline-flex items-center gap-1 text-muted">
                   <span>{m.awayShort}:</span>
-                  <span dir="ltr" className="num font-bold text-slate-200 tabular-nums">
+                  <span dir="ltr" className="num font-bold text-ink tabular-nums">
                     {m.awayCsPct}%
                   </span>
                 </span>
@@ -259,34 +259,34 @@ export function FixturesView({
       {/* FDR Matrix — STRICTLY 5 Upcoming Gameweeks ONLY */}
       <section className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <h2 className="text-sm font-black text-white">
-            جدول صعوبة المباريات (FDR) — 5 جولات قادمة فقط
+          <h2 className="text-sm font-black text-ink">
+            صعوبة مباريات الفرق في 5 جولات
           </h2>
-          <span className="text-[11px] text-[var(--muted)]">مرتب من الأسهل للأصعب</span>
+          <span className="text-[11px] text-muted">مرتب من الأسهل للأصعب</span>
         </div>
 
         <div className="surface-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs border-collapse min-w-[540px]">
               <thead>
-                <tr className="border-b border-white/[0.08] text-[var(--muted)]">
-                  <th className="text-start py-2.5 px-3 sticky right-0 bg-[#131A22] z-10 font-bold">
+                <tr className="border-b border-ink/[0.08] text-muted">
+                  <th className="text-start py-2.5 px-3 sticky right-0 bg-sub z-10 font-bold">
                     الفريق
                   </th>
                   {fdrGws.map((gw) => (
                     <th key={gw} className="py-2.5 px-2 text-center font-bold">
                       <span dir="ltr" className="num bidi-isolate">
-                        GW{gw}
+                        ج{gw}
                       </span>
                     </th>
                   ))}
                   <th className="py-2.5 px-2.5 text-center font-bold">المعدل</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.05]">
+              <tbody className="divide-y divide-ink/[0.05]">
                 {fdrMatrix.map(({ team, cells, avgFdr }) => (
-                  <tr key={team.id} className="hover:bg-white/[0.02]">
-                    <td className="py-2 px-3 sticky right-0 bg-[#131A22] z-10 font-black text-white whitespace-nowrap">
+                  <tr key={team.id} className="hover:bg-ink/[0.02]">
+                    <td className="py-2 px-3 sticky right-0 bg-sub z-10 font-black text-ink whitespace-nowrap">
                       <span dir="ltr" className="latin bidi-isolate">
                         {team.shortName}
                       </span>
@@ -294,7 +294,7 @@ export function FixturesView({
                     {cells.map((cell) => (
                       <td key={cell.gw} className="p-1.5 text-center align-middle">
                         {cell.labels.length === 0 ? (
-                          <span className="text-[10.5px] text-[var(--muted)]">—</span>
+                          <span className="text-[10.5px] text-muted">—</span>
                         ) : (
                           <div className="flex flex-col gap-1">
                             {cell.labels.map((lbl, idx) => (

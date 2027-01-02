@@ -2,7 +2,7 @@ name: UI test
 
 on:
   push:
-    branches: ['ux/**']
+    branches: ['ux/**', 'redesign/**']
 
 permissions:
   contents: read
@@ -24,6 +24,16 @@ jobs:
           npm run dev > server.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:3000 >/dev/null && break; sleep 2; done
           node tests/ui.test.cjs
+      - if: always()
+        run: node tests/print-shots.cjs 0
+      - if: always()
+        run: node tests/print-shots.cjs 1
+      - if: always()
+        run: node tests/print-shots.cjs 2
+      - if: always()
+        run: node tests/print-shots.cjs 3
+      - if: always()
+        run: node tests/print-shots.cjs 4
       - uses: actions/upload-artifact@v4
         if: always()
         with:

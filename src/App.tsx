@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ExternalLink,
   AlertCircle,
   CalendarDays,
   CheckCircle2,
@@ -8,8 +9,6 @@ import {
   Search,
   Settings,
   Shield,
-  Sparkles,
-  Wand2,
   X,
 } from 'lucide-react';
 import type {
@@ -48,8 +47,12 @@ import {
 } from './firebase';
 import { MyTeamView } from './components/DashboardAndTeamViews';
 import { TodayView } from './components/TodayView';
+import { MatchesView } from './components/MatchesView';
+import { Segmented } from './components/Segmented';
+import { HistoryView } from './components/ResearchAndOptimizerViews';
+import { IntelligenceCenterPanel } from './components/IntelligenceCenterPanel';
+import { getConfiguredServerUrl, isAndroidApkRuntime } from './utils/apiClient';
 import { ScoutView } from './components/ScoutView';
-import { FixturesView } from './components/FixturesView';
 import { PlayerModal } from './components/PlayerModal';
 import { AuthSettingsModal } from './components/AuthSettingsModal';
 import { ConflictResolutionModal } from './components/ConflictResolutionModal';
@@ -65,8 +68,6 @@ import {
   subscribeFplSessionChanges,
   type FplLineupPickInput,
 } from './utils/fplBridge';
-import { PredictionsView } from './components/PredictionsView';
-import type { EngineSection } from './components/IntelligenceCenterPanel';
 import { LoginGatePage } from './components/LoginGatePage';
 import { APP_NAME, IS_DEV_VARIANT } from './config/appVariant';
 
@@ -74,12 +75,11 @@ const LOCAL_STORAGE_KEY = 'fpl_edge_accounts_v2';
 const SESSION_KEY = 'fpl_edge_signed_in_v1';
 
 // Single Source of Truth Navigation Tree (4 routes ONLY)
-export type AppRoute = 'today' | 'team' | 'predictions' | 'scout' | 'fixtures';
+export type AppRoute = 'today' | 'team' | 'scout' | 'fixtures';
 
 const ROUTE_PATHS: Record<AppRoute, string> = {
   today: '/today',
   team: '/team',
-  predictions: '/predictions',
   scout: '/scout',
   fixtures: '/fixtures',
 };
@@ -89,8 +89,8 @@ const LEGACY_REDIRECTS: Record<string, AppRoute> = {
   '/today': 'today',
   '/dashboard': 'today',
   '/home': 'today',
-  '/history': 'predictions',
-  '/predictions': 'predictions',
+  '/history': 'team',
+  '/predictions': 'team',
   '/season': 'today',
   '/backtest': 'today',
   '/data-health': 'today',
@@ -105,7 +105,7 @@ const LEGACY_REDIRECTS: Record<string, AppRoute> = {
   '/breakout': 'scout',
   '/explore': 'scout',
   '/fixtures': 'fixtures',
-  '/oracle': 'predictions',
+  '/oracle': 'fixtures',
   '/matches': 'fixtures',
   '/table': 'fixtures',
   '/analytics': 'fixtures',
@@ -347,9 +347,8 @@ export default function App() {
   });
   const [scoutPosFilter, setScoutPosFilter] = useState<PositionCode | 'ALL'>('ALL');
   const [optimizePreviewOpen, setOptimizePreviewOpen] = useState(false);
-  const [predTab, setPredTab] = useState<'squad' | 'matches' | 'intel'>('squad');
-  const [intelSection, setIntelSection] = useState<EngineSection>('optimizer');
-  const [predNavKey, setPredNavKey] = useState(0);
+  const [teamTab, setTeamTab] = useState<'squad' | 'history' | 'rivals'>('squad');
+  const [playersTab, setPlayersTab] = useState<'search' | 'news'>('search');
 
   // Top bar data status popover + strictly 3 modals
   const [statusPopoverOpen, setStatusPopoverOpen] = useState(false);
@@ -1562,13 +1561,13 @@ export default function App() {
   // Loading & Error Gates (no LoginGatePage blocker — opens /today directly once loaded)
   if (bootLoading && !bootstrap) {
     return (
-      <div className="min-h-screen bg-[#0B0F14] text-slate-100 grid place-items-center p-4" dir="rtl">
-        <div className="bg-[#131A22] border border-white/[0.08] rounded-2xl max-w-sm w-full p-6 text-center space-y-3">
-          <div className="w-11 h-11 rounded-xl bg-[#10B981]/15 border border-[#10B981]/35 grid place-items-center mx-auto text-[#10B981]">
+      <div className="min-h-screen bg-bg text-ink grid place-items-center p-4" dir="rtl">
+        <div className="bg-sub border border-ink/[0.08] rounded-2xl max-w-sm w-full p-6 text-center space-y-3">
+          <div className="w-11 h-11 rounded-xl bg-accent/15 border border-accent/35 grid place-items-center mx-auto text-accent">
             <RefreshCw size={20} className="animate-spin" />
           </div>
-          <h1 className="text-base font-black text-white">{APP_NAME}</h1>
-          <p className="text-xs text-[var(--muted)]">
+          <h1 className="text-base font-black text-ink">{APP_NAME}</h1>
+          <p className="text-xs text-muted">
             جارٍ تحميل بيانات الجولة والتوقعات...
           </p>
         </div>
@@ -1578,10 +1577,10 @@ export default function App() {
 
   if (bootError || !bootstrap) {
     return (
-      <div className="min-h-screen bg-[#0B0F14] text-slate-100 grid place-items-center p-4" dir="rtl">
-        <div className="bg-[#131A22] border border-white/[0.08] rounded-2xl max-w-sm w-full p-6 text-center space-y-4">
-          <h1 className="text-base font-black text-white">تعذر تحميل بيانات الموسم</h1>
-          <p className="text-xs text-[#EF4444]">{bootError || 'خطأ غير معروف'}</p>
+      <div className="min-h-screen bg-bg text-ink grid place-items-center p-4" dir="rtl">
+        <div className="bg-sub border border-ink/[0.08] rounded-2xl max-w-sm w-full p-6 text-center space-y-4">
+          <h1 className="text-base font-black text-ink">تعذر تحميل بيانات الموسم</h1>
+          <p className="text-xs text-danger">{bootError || 'خطأ غير معروف'}</p>
           <div className="flex items-center justify-center gap-2">
             <button
               type="button"
@@ -1650,6 +1649,9 @@ export default function App() {
   const dataHealthy = reachableProvidersCount >= 3;
   const providersSummary = `${reachableProvidersCount}/${totalProvidersCount}`;
 
+  // league analysis needs the app server; the standalone APK has none
+  const showRivals = !isAndroidApkRuntime() || Boolean(getConfiguredServerUrl());
+
   const handleOpenFplWebView = (mode: 'connect' | 'transfers' | 'relogin' = 'connect') => {
     const targetUrl =
       mode === 'transfers'
@@ -1675,19 +1677,6 @@ export default function App() {
           is_vice_captain: id === viceCaptainId,
         }))
       : [];
-
-  // Current Team vs Optimized Team expected points (instant Before/After comparison in /team)
-  const currentTeamXp = (() => {
-    let total = 0;
-    for (const id of starterIds) {
-      const p = playerById.get(id);
-      if (!p) continue;
-      total += calcPlayerXp(p, rankMode) * (id === captainId ? 2 : 1);
-    }
-    return Number(total.toFixed(1));
-  })();
-  const optimizedTeamXp = optimalXi ? Number(optimalXi.totalXp.toFixed(1)) : currentTeamXp;
-  const optimizeDeltaXp = Number((optimizedTeamXp - currentTeamXp).toFixed(1));
 
   const handleConfirmOptimization = () => {
     if (!optimalXi) return;
@@ -1735,15 +1724,14 @@ export default function App() {
   };
 
   const navItems: Array<{ id: AppRoute; label: string; icon: React.ReactNode }> = [
-    { id: 'today', label: 'الرئيسية', icon: <Home size={18} /> },
-    { id: 'team', label: 'تشكيلتي', icon: <Shield size={18} /> },
-    { id: 'predictions', label: 'التوقعات', icon: <Sparkles size={18} /> },
-    { id: 'scout', label: 'الاستكشاف', icon: <Search size={18} /> },
-    { id: 'fixtures', label: 'المباريات', icon: <CalendarDays size={18} /> },
+    { id: 'today', label: 'الرئيسية', icon: <Home size={20} /> },
+    { id: 'team', label: 'فريقي', icon: <Shield size={20} /> },
+    { id: 'scout', label: 'اللاعبون', icon: <Search size={20} /> },
+    { id: 'fixtures', label: 'المباريات', icon: <CalendarDays size={20} /> },
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] text-slate-100 flex flex-col" dir="rtl">
+    <div className="min-h-screen bg-bg text-ink flex flex-col" dir="rtl">
       {/* Minimal Glass Top Bar: Data status dot (popover on click) + ONE single icon (Settings & Account) */}
       <header className="sticky top-0 z-40 glass-bar border-b pt-[var(--safe-area-inset-top)]">
         <div className="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-3">
@@ -1754,11 +1742,11 @@ export default function App() {
               onClick={() => navigateTo('today')}
               className="flex items-center gap-2 cursor-pointer shrink-0"
             >
-              <span className="font-black text-base tracking-tight text-white">
-                FPL <span className="text-[#10B981]">Edge</span>
+              <span className="font-black text-base tracking-tight text-ink">
+                FPL <span className="text-accent">Edge</span>
               </span>
               {IS_DEV_VARIANT && (
-                <span className="text-[10px] font-bold text-[#F59E0B] latin">DEV</span>
+                <span className="text-[10px] font-bold text-warn latin">DEV</span>
               )}
             </button>
 
@@ -1772,27 +1760,27 @@ export default function App() {
                     ? `مصادر البيانات متصلة (${providersSummary})`
                     : `تحذير: بعض المصادر غير متصلة (${providersSummary})`
                 }
-                className="min-w-[36px] min-h-[36px] flex items-center justify-center gap-1.5 rounded-lg hover:bg-white/[0.06] transition cursor-pointer px-1.5"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center gap-1.5 rounded-lg hover:bg-ink/[0.06] transition cursor-pointer px-1.5"
               >
                 <span
                   className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                    dataHealthy ? 'bg-[#10B981]' : 'bg-[#EF4444]'
+                    dataHealthy ? 'bg-accent' : 'bg-danger'
                   }`}
                 />
-                <span className="text-[11px] font-bold text-[var(--muted)] tabular-nums hidden sm:inline" dir="ltr">
+                <span className="text-[11px] font-bold text-muted tabular-nums hidden sm:inline" dir="ltr">
                   {providersSummary}
                 </span>
               </button>
 
               {statusPopoverOpen && (
                 <div className="absolute right-0 top-full mt-2 w-72 glass-menu p-3.5 z-50 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
-                    <span className="text-xs font-black text-white">حالة البيانات والمصادر</span>
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-ink/[0.08]">
+                    <span className="text-xs font-black text-ink">حالة البيانات والمصادر</span>
                     <button
                       type="button"
                       onClick={() => setStatusPopoverOpen(false)}
                       aria-label="إغلاق التفاصيل"
-                      className="text-[var(--muted)] hover:text-white cursor-pointer"
+                      className="text-muted hover:text-ink cursor-pointer"
                     >
                       <X size={14} />
                     </button>
@@ -1803,12 +1791,12 @@ export default function App() {
                       const ok = prov.status === 'healthy' || prov.status === 'degraded';
                       return (
                         <div key={prov.provider} className="flex items-center justify-between gap-2">
-                          <span dir="ltr" className="latin text-slate-200 truncate">
+                          <span dir="ltr" className="latin text-ink truncate">
                             {prov.provider}
                           </span>
                           <span
                             className={`font-bold shrink-0 ${
-                              ok ? 'text-[#10B981]' : 'text-[#EF4444]'
+                              ok ? 'text-accent' : 'text-danger'
                             }`}
                           >
                             {ok ? 'متصل' : prov.lastError || 'غير متاح'}
@@ -1817,7 +1805,7 @@ export default function App() {
                       );
                     })}
                     {!sourcesStatus && (
-                      <div className="text-[var(--muted)]">جارٍ قراءة حالة المزودات...</div>
+                      <div className="text-muted">جارٍ قراءة حالة المزودات...</div>
                     )}
                   </div>
 
@@ -1840,7 +1828,7 @@ export default function App() {
             type="button"
             onClick={() => openSettings('account')}
             aria-label="الإعدادات والحساب"
-            className="min-w-[44px] min-h-[44px] grid place-items-center rounded-xl text-slate-200 hover:bg-white/[0.06] hover:text-white transition cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] grid place-items-center rounded-xl text-ink hover:bg-ink/[0.06] hover:text-ink transition cursor-pointer shrink-0"
           >
             <Settings size={20} />
           </button>
@@ -1849,7 +1837,7 @@ export default function App() {
 
       {/* Transient feedback banner */}
       {planToast && (
-        <div className="fixed top-[calc(var(--safe-area-inset-top)+4rem)] left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#10B981] text-[#05140E] text-xs font-black shadow-lg flex items-center gap-2 whitespace-nowrap">
+        <div className="fixed top-[calc(var(--safe-area-inset-top)+4rem)] left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-accent text-onaccent text-xs font-black shadow-lg flex items-center gap-2 whitespace-nowrap">
           <CheckCircle2 size={15} />
           <span>{planToast}</span>
         </div>
@@ -1868,81 +1856,65 @@ export default function App() {
             rankMode={rankMode}
             optimalXi={optimalXi}
             topTransfers={topTransfers}
-            hasLinkedEntry={Boolean(activeAccount?.entryId)}
-            fplConnected={fplConnected}
             onSelectPlayer={setSelectedPlayer}
             onSetCaptain={(id) => {
               if (!window.confirm('تعيين هذا اللاعب قائداً لتشكيلتك؟')) return;
               handleSetCaptain(id);
-              showToast('تم تحديث الكابتن.');
+              showToast('تم تحديث القائد.');
             }}
-            onGoToTeam={(triggerCompare) => {
-              setOptimizePreviewOpen(Boolean(triggerCompare));
+            onImprove={() => {
+              setTeamTab('squad');
+              setOptimizePreviewOpen(true);
               navigateTo('team');
             }}
-            onGoToScout={(pos) => {
-              if (pos && ['GKP', 'DEF', 'MID', 'FWD'].includes(pos)) {
-                setScoutPosFilter(pos as PositionCode);
-              } else {
-                setScoutPosFilter('ALL');
-              }
+            onFindReplacement={(pos) => {
+              setScoutPosFilter(pos as PositionCode);
+              setPlayersTab('search');
               navigateTo('scout');
             }}
             onGoToFixtures={() => navigateTo('fixtures')}
-            onConnectFplAccount={() => handleOpenFplWebView(fplConnected ? 'relogin' : 'connect')}
-            onApplyTransfersInFpl={() => handleOpenFplWebView('transfers')}
-            onOpenEngine={(engine) => {
-              setIntelSection(engine);
-              setPredTab('intel');
-              setPredNavKey((k) => k + 1);
-              navigateTo('predictions');
-            }}
           />
         )}
 
         {route === 'team' && (
-          <div className="space-y-4">
-            {/* Compact action row */}
-            <section className="surface-card p-2.5 space-y-2">
-              <div className="grid grid-cols-4 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setOptimizePreviewOpen((v) => !v)}
-                  className="btn-accent min-h-[38px] px-1 text-[11px] font-black inline-flex items-center justify-center gap-1 whitespace-nowrap"
-                >
-                  <Wand2 size={13} />
-                  <span>تحسين</span>
-                  {optimalXi && optimizeDeltaXp > 0.1 && (
-                    <span dir="ltr" className="num bidi-isolate">+{optimizeDeltaXp.toFixed(1)}</span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleSyncEntryFromFpl(activeAccount?.entryId || 0)}
-                  disabled={syncingFplEntry}
-                  className="btn-ghost min-h-[38px] px-1 text-[11px] font-bold whitespace-nowrap"
-                >
-                  {syncingFplEntry ? 'جارٍ...' : 'مزامنة'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenFplWebView('transfers')}
-                  className="btn-ghost min-h-[38px] px-1 text-[11px] font-bold whitespace-nowrap"
-                >
-                  التبديلات
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void flushSaveAccountNow()}
-                  className="btn-ghost min-h-[38px] px-1 text-[11px] font-bold whitespace-nowrap"
-                >
-                  حفظ
-                </button>
-              </div>
+          <div className="space-y-3">
+            <Segmented
+              value={teamTab}
+              onChange={setTeamTab}
+              options={
+                showRivals
+                  ? [['squad', 'التشكيلة'], ['history', 'سجل النقاط'], ['rivals', 'دوريّي']]
+                  : [['squad', 'التشكيلة'], ['history', 'سجل النقاط']]
+              }
+            />
+
+            {teamTab === 'squad' && (
+              <>
+                {Boolean(activeAccount?.entryId) && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleSyncEntryFromFpl(activeAccount?.entryId || 0)}
+                      disabled={syncingFplEntry}
+                      className="btn-ghost px-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    >
+                      <RefreshCw size={14} className={syncingFplEntry ? 'animate-spin' : ''} />
+                      {syncingFplEntry ? 'جارٍ الجلب...' : 'اجلب من FPL'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenFplWebView('transfers')}
+                      className="btn-ghost px-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    >
+                      <ExternalLink size={14} />
+                      عدّل في FPL
+                    </button>
+                  </div>
+                )}
 
               {pendingFplBundle && activeAccount && pendingFplBundle.profile.id === activeAccount.entryId && (
-                <div className="bg-[#F59E0B]/10 border border-[#F59E0B]/35 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2 text-xs text-[#FCD34D] min-w-0">
+                <div className="bg-warn/10 border border-warn/35 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2 text-xs text-warn min-w-0">
                     <AlertCircle size={15} className="shrink-0" />
                     <span className="font-bold">
                       توجد تشكيلة أحدث من FPL (#{pendingFplBundle.profile.id}) تختلف عن التشكيلة المحلية.
@@ -1967,140 +1939,87 @@ export default function App() {
                 </div>
               )}
 
-              {optimizePreviewOpen && optimalXi && (
-                <div className="bg-[#0B0F14] border border-[#10B981]/35 rounded-xl p-3.5 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-black text-[#10B981]">
-                      <Sparkles size={14} />
-                      <span>مقارنة فورية قبل / بعد التحسين</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setOptimizePreviewOpen(false)}
-                      className="text-xs text-[var(--muted)] hover:text-white cursor-pointer"
-                    >
-                      إلغاء
-                    </button>
-                  </div>
+              <MyTeamView
+                key={teamViewKey}
+                startInSuggestion={optimizePreviewOpen}
+                linked={fplConnected || Boolean(activeAccount?.entryId)}
+                bootstrap={bootstrap}
+                squadPlayers={squadPlayers}
+                starterIds={starterIds}
+                benchIds={benchIds}
+                captainId={captainId}
+                viceCaptainId={viceCaptainId}
+                formation={formation}
+                bank={bank}
+                freeTransfers={freeTransfers}
+                rankMode={rankMode}
+                manager={activeManagerBundle}
+                rankThreats={rankThreats}
+                onSetFormation={handleSetFormation}
+                onSwapPlayers={handleSwapPlayers}
+                onSetCaptain={handleSetCaptain}
+                onSetViceCaptain={handleSetViceCaptain}
+                onSelectPlayer={setSelectedPlayer}
+                onAutoOptimizeTeam={handleConfirmOptimization}
+                onResetDefaultSquad={handleResetDefaultSquad}
+                onOpenConnectModal={() => openSettings('account')}
+                onReplaceSquadPlayer={(outId, inId) =>
+                  handleReplaceSquadPlayer(outId, inId, false)
+                }
+                onSimulateThreatSwap={() => {
+                  setOptimizePreviewOpen(true);
+                  navigateTo('team');
+                }}
+                aiRecommendedSquad={optimalXi}
+                onApplyAiRecommended={handleConfirmOptimization}
+              />
+              </>
+            )}
 
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="bg-[#131A22] rounded-lg p-2">
-                      <div className="text-[10.5px] text-[var(--muted)]">قبل</div>
-                      <div dir="ltr" className="num font-bold text-base text-slate-200 tabular-nums">
-                        {currentTeamXp.toFixed(1)}
-                      </div>
-                    </div>
-                    <div className="bg-[#131A22] rounded-lg p-2">
-                      <div className="text-[10.5px] text-[var(--muted)]">بعد</div>
-                      <div dir="ltr" className="num font-black text-base text-[#10B981] tabular-nums">
-                        {optimizedTeamXp.toFixed(1)}
-                      </div>
-                    </div>
-                    <div className="bg-[#131A22] rounded-lg p-2">
-                      <div className="text-[10.5px] text-[var(--muted)]">الفرق</div>
-                      <div
-                        dir="ltr"
-                        className={`num font-black text-base tabular-nums ${
-                          optimizeDeltaXp >= 0 ? 'text-[#F59E0B]' : 'text-[#EF4444]'
-                        }`}
-                      >
-                        {optimizeDeltaXp >= 0 ? '+': ''}
-                        {optimizeDeltaXp.toFixed(1)}
-                      </div>
-                    </div>
-                  </div>
+            {teamTab === 'history' && (
+              <HistoryView
+                bootstrap={bootstrap}
+                manager={activeManagerBundle}
+                activeEntryId={activeAccount?.entryId || 0}
+                squadStarterIds={starterIds}
+                squadBenchIds={benchIds}
+                captainId={captainId}
+                viceCaptainId={viceCaptainId}
+                formation={formation}
+                onOpenConnectModal={() => openSettings('account')}
+              />
+            )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
-                    <span>
-                      التشكيلة المقترحة:{' '}
-                      <strong className="text-white latin" dir="ltr">
-                        {optimalXi.formation}
-                      </strong>
-                      <span className="mx-1.5 text-white/20">·</span>
-                      القائد:{' '}
-                      <strong className="text-[#F59E0B] latin" dir="ltr">
-                        {optimalXi.captain.webName}
-                      </strong>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleConfirmOptimization}
-                      className="btn-accent min-h-[40px] px-4 text-xs font-black"
-                    >
-                      تأكيد وحفظ التشكيلة
-                    </button>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            <MyTeamView
-              key={teamViewKey}
-              linked={fplConnected || Boolean(activeAccount?.entryId)}
-              bootstrap={bootstrap}
-              squadPlayers={squadPlayers}
-              starterIds={starterIds}
-              benchIds={benchIds}
-              captainId={captainId}
-              viceCaptainId={viceCaptainId}
-              formation={formation}
-              bank={bank}
-              freeTransfers={freeTransfers}
-              rankMode={rankMode}
-              manager={activeManagerBundle}
-              rankThreats={rankThreats}
-              onSetFormation={handleSetFormation}
-              onSwapPlayers={handleSwapPlayers}
-              onSetCaptain={handleSetCaptain}
-              onSetViceCaptain={handleSetViceCaptain}
-              onSelectPlayer={setSelectedPlayer}
-              onAutoOptimizeTeam={handleConfirmOptimization}
-              onResetDefaultSquad={handleResetDefaultSquad}
-              onOpenConnectModal={() => openSettings('account')}
-              onReplaceSquadPlayer={(outId, inId) =>
-                handleReplaceSquadPlayer(outId, inId, false)
-              }
-              onSimulateThreatSwap={() => {
-                setOptimizePreviewOpen(true);
-                navigateTo('team');
-              }}
-              aiRecommendedSquad={optimalXi}
-              onApplyAiRecommended={handleConfirmOptimization}
-            />
+            {teamTab === 'rivals' && showRivals && <IntelligenceCenterPanel section="rivals" />}
           </div>
         )}
 
-        {route === 'predictions' && (
-          <PredictionsView
-            key={predNavKey}
-            initialTab={predTab}
-            initialEngine={intelSection}
-            onGoToTeam={() => navigateTo('team')}
-            onGoToScout={() => navigateTo('scout')}
-            bootstrap={bootstrap}
-            manager={activeManagerBundle}
-            activeEntryId={activeAccount?.entryId || 0}
-            squadStarterIds={starterIds}
-            squadBenchIds={benchIds}
-            captainId={captainId}
-            viceCaptainId={viceCaptainId}
-            formation={formation}
-            onOpenConnectModal={() => openSettings('account')}
-          />
-        )}
-
         {route === 'scout' && (
-          <ScoutView
-            bootstrap={bootstrap}
-            squadIds={[...starterIds, ...benchIds]}
-            rankMode={rankMode}
-            initialPosFilter={scoutPosFilter}
-            onSelectPlayer={setSelectedPlayer}
-            onAddToTeam={handleQuickAddFromScout}
-          />
+          <div className="space-y-3">
+            <Segmented
+              value={playersTab}
+              onChange={setPlayersTab}
+              options={[
+                ['search', 'ابحث عن لاعب'],
+                ['news', 'الإصابات والغيابات'],
+              ]}
+            />
+            {playersTab === 'search' ? (
+              <ScoutView
+                bootstrap={bootstrap}
+                squadIds={[...starterIds, ...benchIds]}
+                rankMode={rankMode}
+                initialPosFilter={scoutPosFilter}
+                onSelectPlayer={setSelectedPlayer}
+                onAddToTeam={handleQuickAddFromScout}
+              />
+            ) : (
+              <IntelligenceCenterPanel section="news" />
+            )}
+          </div>
         )}
 
-        {route === 'fixtures' && <FixturesView bootstrap={bootstrap} />}
+        {route === 'fixtures' && <MatchesView bootstrap={bootstrap} />}
       </main>
 
       {/* Fixed Glass Bottom Navigation — EXACTLY 4 Routes */}
@@ -2108,7 +2027,7 @@ export default function App() {
         aria-label="التنقل الرئيسي"
         className="fixed bottom-0 inset-x-0 z-40 glass-bar border-t pb-[var(--safe-area-inset-bottom)]"
       >
-        <div className="max-w-5xl mx-auto grid grid-cols-5 h-16">
+        <div className="max-w-5xl mx-auto grid grid-cols-4 h-16">
           {navItems.map((item) => {
             const active = route === item.id;
             return (
@@ -2117,11 +2036,15 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   // tapping "my team" again always returns to the user's own squad
-                  if (item.id === 'team') setTeamViewKey((k) => k + 1);
+                  if (item.id === 'team') {
+                    setTeamViewKey((k) => k + 1);
+                    setTeamTab('squad');
+                    setOptimizePreviewOpen(false);
+                  }
                   navigateTo(item.id);
                 }}
                 className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition cursor-pointer min-h-[44px] ${
-                  active ? 'text-[#10B981]' : 'text-[var(--muted)] hover:text-slate-200'
+                  active ? 'text-accent' : 'text-muted hover:text-ink'
                 }`}
                 aria-current={active ? 'page' : undefined}
               >

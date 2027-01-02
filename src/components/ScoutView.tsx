@@ -135,13 +135,13 @@ export function ScoutView({
       <section className="surface-card p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-base sm:text-lg font-black text-white">استكشاف اللاعبين</h1>
-            <p className="text-[11.5px] text-[var(--muted)]">
-              قائمة موحدة تدمج الصاعدين، مؤشر الانفجار، وأفضل قيمة مقابل السعر
+            <h1 className="text-base sm:text-lg font-black text-ink">ابحث عن لاعب</h1>
+            <p className="text-[11.5px] text-muted">
+              اضغط على اللاعب لتفاصيله. رمز اللهب يعني أنه مرشح للتألق.
             </p>
           </div>
-          <span className="text-xs text-[var(--muted)] tabular-nums">
-            {rows.length} لاعب{loadingBreakouts ? ' · جارٍ دمج مؤشر الانفجار...' : ''}
+          <span className="text-xs text-muted tabular-nums">
+            {rows.length} لاعب{loadingBreakouts ? ' · جارٍ دمج مؤشر التألق...' : ''}
           </span>
         </div>
 
@@ -149,7 +149,7 @@ export function ScoutView({
         <div className="relative">
           <Search
             size={16}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
           />
           <input
             type="text"
@@ -163,7 +163,7 @@ export function ScoutView({
               type="button"
               onClick={() => setSearch('')}
               aria-label="مسح البحث"
-              className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 grid place-items-center text-[var(--muted)] hover:text-white cursor-pointer"
+              className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 grid place-items-center text-muted hover:text-ink cursor-pointer"
             >
               <X size={15} />
             </button>
@@ -171,37 +171,32 @@ export function ScoutView({
         </div>
 
         {/* 3 Mandatory Filters: PositionCode, Price, Availability/Lens */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <label className="text-[11.5px] text-[var(--muted)] space-y-1">
+        <div className="grid grid-cols-3 gap-1.5">
+          <label className="text-[11.5px] text-muted space-y-1">
             <span>المركز</span>
             <select
               aria-label="تصفية حسب المركز"
               value={posFilter}
               onChange={(e) => setPosFilter(e.target.value as PositionCode | 'ALL')}
-              className="input-dark w-full px-3 min-h-[44px] text-xs font-bold text-white"
+              className="input-dark w-full px-1.5 min-h-[44px] text-xs font-bold text-ink"
             >
               <option value="ALL">كل المراكز</option>
-              <option value="GKP">حارس مرمى (GKP)</option>
-              <option value="DEF">مدافع (DEF)</option>
-              <option value="MID">خط وسط (MID)</option>
-              <option value="FWD">مهاجم (FWD)</option>
+              <option value="GKP">حراس</option>
+              <option value="DEF">دفاع</option>
+              <option value="MID">وسط</option>
+              <option value="FWD">هجوم</option>
             </select>
           </label>
 
-          <label className="text-[11.5px] text-[var(--muted)] space-y-1">
-            <span>
-              السعر الأقصى:{' '}
-              <span dir="ltr" className="num bidi-isolate text-white font-bold">
-                £{maxPrice.toFixed(1)}m
-              </span>
-            </span>
+          <label className="text-[11.5px] text-muted space-y-1">
+            <span>أقصى سعر</span>
             <select
               aria-label="السعر الأقصى"
               value={String(maxPrice)}
               onChange={(e) => setMaxPrice(Number(e.target.value))}
-              className="input-dark w-full px-3 min-h-[44px] text-xs font-bold text-white"
+              className="input-dark w-full px-1.5 min-h-[44px] text-xs font-bold text-ink"
             >
-              <option value="16">الكل (حتى £16.0m)</option>
+              <option value="16">الكل</option>
               <option value="12">حتى £12.0m</option>
               <option value="9">حتى £9.0m</option>
               <option value="7">حتى £7.0m</option>
@@ -209,29 +204,29 @@ export function ScoutView({
             </select>
           </label>
 
-          <label className="text-[11.5px] text-[var(--muted)] space-y-1">
-            <span>الجاهزية والأولوية</span>
+          <label className="text-[11.5px] text-muted space-y-1">
+            <span>اعرض</span>
             <select
               aria-label="تصفية حسب الجاهزية والأولوية"
               value={availFilter}
               onChange={(e) =>
                 setAvailFilter(e.target.value as 'ALL' | 'READY' | 'RISING' | 'VALUE')
               }
-              className="input-dark w-full px-3 min-h-[44px] text-xs font-bold text-white"
+              className="input-dark w-full px-1.5 min-h-[44px] text-xs font-bold text-ink"
             >
-              <option value="ALL">الكل (مرتب بالانفجار والقيمة)</option>
-              <option value="READY">جاهز 100% فقط</option>
-              <option value="RISING">الصاعدون والمرشحون للانفجار</option>
-              <option value="VALUE">أفضل قيمة (xP / السعر)</option>
+              <option value="ALL">الكل</option>
+              <option value="READY">الجاهزون فقط</option>
+              <option value="RISING">المرشحون للتألق</option>
+              <option value="VALUE">أفضل قيمة مقابل السعر</option>
             </select>
           </label>
         </div>
       </section>
 
       {/* Unified Player List */}
-      <section className="surface-card overflow-hidden divide-y divide-white/[0.06]">
+      <section className="surface-card overflow-hidden divide-y divide-ink/[0.06]">
         {rows.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[var(--muted)]">
+          <div className="p-8 text-center text-sm text-muted">
             لا يوجد لاعبون يطابقون معايير البحث الحالية.
           </div>
         ) : (
@@ -242,7 +237,7 @@ export function ScoutView({
             return (
               <div
                 key={player.id}
-                className="flex items-center justify-between gap-3 px-3.5 sm:px-4 py-3 hover:bg-white/[0.025] transition"
+                className="flex items-center justify-between gap-3 px-3.5 sm:px-4 py-3 hover:bg-ink/[0.025] transition"
               >
                 <button
                   type="button"
@@ -252,14 +247,14 @@ export function ScoutView({
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       dir="ltr"
-                      className="latin bidi-isolate font-black text-sm text-white truncate"
+                      className="latin bidi-isolate font-black text-sm text-ink truncate"
                     >
                       {player.webName}
                     </span>
                     {breakout && (
                       <span
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#F59E0B] shrink-0"
-                        title={breakout.archetypeLabel || 'مرشح للانفجار'}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-warn shrink-0"
+                        title={breakout.archetypeLabel || 'مرشح للتألق'}
                       >
                         <Flame size={12} />
                         <span className="num tabular-nums">
@@ -268,24 +263,24 @@ export function ScoutView({
                       </span>
                     )}
                     {isFlagged && (
-                      <span className="text-[10.5px] font-bold text-[#EF4444] shrink-0">
+                      <span className="text-[10.5px] font-bold text-danger shrink-0">
                         {player.chanceOfPlaying}%
                       </span>
                     )}
                   </div>
-                  <div className="text-[11.5px] text-[var(--muted)] mt-0.5 truncate">
-                    <span dir="ltr" className="latin bidi-isolate text-slate-300">
+                  <div className="text-[11.5px] text-muted mt-0.5 flex flex-wrap items-center">
+                    <span dir="ltr" className="latin bidi-isolate text-muted">
                       {player.club}
                     </span>
-                    <span className="mx-1 text-white/20">·</span>
+                    <span className="mx-1 text-ink/20">·</span>
                     <span>{posLabelAr(player.pos)}</span>
-                    <span className="mx-1 text-white/20">·</span>
-                    <span dir="ltr" className="num bidi-isolate text-slate-200 font-bold">
+                    <span className="mx-1 text-ink/20">·</span>
+                    <span dir="ltr" className="num bidi-isolate text-ink font-bold">
                       £{player.price.toFixed(1)}m
                     </span>
                     {nextFx && (
                       <>
-                        <span className="mx-1 text-white/20">·</span>
+                        <span className="mx-1 text-ink/20">·</span>
                         <span
                           dir="ltr"
                           className={`fdr-${nextFx.fdr} inline-block rounded px-1.5 py-0.5 text-[10px] font-bold latin leading-none`}
@@ -300,28 +295,28 @@ export function ScoutView({
                 <div className="flex items-center gap-2.5 shrink-0">
                   <div className="text-end leading-tight">
                     <div
-                      dir="ltr"
-                      className="num bidi-isolate text-sm font-black text-[#10B981] tabular-nums"
+                      dir="rtl"
+                      className="num bidi-isolate text-sm font-black text-accent tabular-nums"
                     >
-                      {xp.toFixed(1)} xP
+                      <bdi>{xp.toFixed(1)}</bdi> متوقعة
                     </div>
                     <div
                       dir="ltr"
-                      className="num bidi-isolate text-[10.5px] text-[var(--muted)] tabular-nums"
+                      className="num bidi-isolate text-[10.5px] text-muted tabular-nums"
                     >
                       قيمة {valueScore.toFixed(2)}
                     </div>
                   </div>
 
                   {inSquad ? (
-                    <span className="text-[11px] font-bold text-[var(--muted)] min-w-[60px] text-center">
+                    <span className="text-[11px] font-bold text-muted min-w-[60px] text-center">
                       بفريقك
                     </span>
                   ) : (
                     <button
                       type="button"
                       onClick={() => onAddToTeam(player.id)}
-                      className="btn-ghost min-h-[40px] min-w-[64px] px-2.5 text-[11.5px] font-bold text-[#10B981] border-[#10B981]/35 hover:bg-[#10B981]/10 inline-flex items-center justify-center gap-1"
+                      className="btn-ghost min-h-[40px] min-w-[64px] px-2.5 text-[11.5px] font-bold text-accent border-accent/35 hover:bg-accent/10 inline-flex items-center justify-center gap-1"
                     >
                       <Plus size={13} />
                       <span>إضافة</span>
