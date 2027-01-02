@@ -53,8 +53,8 @@ export function DeadlineCountdown({
 
   if (!parts.valid) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs text-[var(--muted)] whitespace-nowrap shrink-0">
-        <Clock size={13} className="text-[#F59E0B] shrink-0" />
+      <span className="inline-flex items-center gap-1.5 text-xs text-muted whitespace-nowrap shrink-0">
+        <Clock size={13} className="text-warn shrink-0" />
         <span>موعد غير محدد</span>
       </span>
     );
@@ -62,7 +62,7 @@ export function DeadlineCountdown({
 
   if (parts.expired) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F59E0B] whitespace-nowrap shrink-0">
+      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-warn whitespace-nowrap shrink-0">
         <Clock size={13} className="shrink-0" />
         <span>انتهى الموعد</span>
       </span>
@@ -80,7 +80,7 @@ export function DeadlineCountdown({
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F59E0B] whitespace-nowrap shrink-0"
+      className="inline-flex items-center gap-1.5 text-xs font-bold text-warn whitespace-nowrap shrink-0"
       title="الوقت المتبقي حتى الموعد النهائي لتعديل التشكيلة"
     >
       <Clock size={13} className="shrink-0" />

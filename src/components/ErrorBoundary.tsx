@@ -30,13 +30,13 @@ export class ErrorBoundary extends React.Component<
         friendly = 'تم رفض صلاحية الوصول في قاعدة البيانات السحابية. يرجى إعادة تسجيل الدخول والمحاولة.';
       }
       return (
-        <div className="min-h-screen bg-[#070B14] text-slate-100 grid place-items-center p-4" dir="rtl">
+        <div className="min-h-screen bg-bg text-ink grid place-items-center p-4" dir="rtl">
           <div className="surface-card max-w-md w-full p-6 text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-[var(--red)]/15 border border-[var(--red)]/35 grid place-items-center mx-auto text-[var(--red)]">
+            <div className="w-12 h-12 rounded-2xl bg-danger/15 border border-danger/35 grid place-items-center mx-auto text-danger">
               <AlertTriangle size={24} />
             </div>
-            <h2 className="text-lg font-black text-white">تعذر إكمال العملية</h2>
-            <p className="text-xs text-[var(--muted)] leading-6 break-words">{friendly}</p>
+            <h2 className="text-lg font-black text-ink">تعذر إكمال العملية</h2>
+            <p className="text-xs text-muted leading-6 break-words">{friendly}</p>
             <button
               onClick={() => window.location.reload()}
               className="btn-accent px-5 py-2.5 text-xs inline-flex items-center gap-2"

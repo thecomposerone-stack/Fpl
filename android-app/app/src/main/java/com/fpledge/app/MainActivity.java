@@ -791,6 +791,22 @@ public class MainActivity extends Activity {
 
     private class FplEdgeNativeBridge {
         @JavascriptInterface
+        public void setSystemTheme(boolean light) {
+            runOnUiThread(() -> {
+                int color = Color.parseColor(light ? "#F3F1EC" : "#10141C");
+                getWindow().setStatusBarColor(color);
+                getWindow().setNavigationBarColor(color);
+                ((View) webView.getParent()).setBackgroundColor(color);
+                webView.setBackgroundColor(color);
+                // dark status bar icons on the day theme
+                int flags = light
+                    ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                    : 0;
+                getWindow().getDecorView().setSystemUiVisibility(flags);
+            });
+        }
+
+        @JavascriptInterface
         public void openFplWebView(String url, String mode) {
             openFplOverlay(url, mode);
         }

@@ -8,10 +8,8 @@ import {
   Copy,
   ExternalLink,
   Globe,
-  Link2,
   LogIn,
   LogOut,
-  Plus,
   RefreshCw,
   Server,
   ShieldCheck,
@@ -60,6 +58,9 @@ interface OracleAccuracyLite {
     };
   };
 }
+
+import { Segmented } from './Segmented';
+import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../utils/theme';
 
 export function AuthSettingsModal({
   initialSection = 'account',
@@ -133,6 +134,7 @@ export function AuthSettingsModal({
   const [entryInput, setEntryInput] = useState(currentEntryId ? String(currentEntryId) : '');
   const [entryBusy, setEntryBusy] = useState(false);
   const [entryMsg, setEntryMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [theme, setTheme] = useState<ThemeChoice>(getThemeChoice);
   const [showJsonImport, setShowJsonImport] = useState(Boolean(initialExpandJsonImport));
   const [jsonInput, setJsonInput] = useState('');
   const [jsonBankInput, setJsonBankInput] = useState('0.0');
@@ -392,11 +394,11 @@ export function AuthSettingsModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-ink/[0.08] flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-black text-white">الإعدادات والحساب</h2>
-            <p className="text-[11px] text-[var(--muted)]">
-              الحساب · متصفح خادم اللعبة الحي · الخادم · دقة النموذج
+            <h2 className="text-base font-black text-ink">الإعدادات والحساب</h2>
+            <p className="text-[11px] text-muted">
+              الحساب والمظهر وخيارات متقدمة
             </p>
           </div>
           <button
@@ -410,25 +412,25 @@ export function AuthSettingsModal({
         </div>
 
         {/* Section Switcher */}
-        <div className="grid grid-cols-4 border-b border-white/[0.08] bg-[#0B0F14]/70">
+        <div className="flex border-b border-ink/[0.08] bg-bg/70">
           {(
             [
               { id: 'account', label: 'الحساب', icon: <UserCheck size={14} /> },
-              { id: 'browser', label: 'متصفح اللعبة', icon: <Globe size={14} /> },
-              { id: 'server', label: 'الخادم', icon: <Server size={14} /> },
-              { id: 'accuracy', label: 'الدقة', icon: <BarChart3 size={14} /> },
+              { id: 'browser', label: 'موقع FPL', icon: <Globe size={14} /> },
+              { id: 'server', label: 'متقدم', icon: <Server size={14} /> },
+              { id: 'accuracy', label: 'دقة التوقع', icon: <BarChart3 size={14} /> },
             ] as const
-          ).map((tab) => {
+          ).filter((tab) => tab.id !== 'browser' || !isAndroidApkRuntime()).map((tab) => {
             const active = section === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setSection(tab.id)}
-                className={`min-h-[44px] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 border-b-2 transition cursor-pointer whitespace-nowrap px-1 ${
+                className={`flex-1 min-h-[44px] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 border-b-2 transition cursor-pointer whitespace-nowrap px-1 ${
                   active
-                    ? 'border-[#10B981] text-[#10B981]'
-                    : 'border-transparent text-[var(--muted)] hover:text-white'
+                    ? 'border-accent text-accent'
+                    : 'border-transparent text-muted hover:text-ink'
                 }`}
               >
                 {tab.icon}
@@ -456,6 +458,21 @@ export function AuthSettingsModal({
 
           {section === 'account' && (
             <>
+              <div className="space-y-1.5">
+                <div className="text-xs font-black text-ink">المظهر</div>
+                <Segmented
+                  value={theme}
+                  onChange={(t) => {
+                    setTheme(t);
+                    setThemeChoice(t);
+                  }}
+                  options={[
+                    ['auto', 'حسب الوقت'],
+                    ['light', 'نهاري'],
+                    ['dark', 'ليلي'],
+                  ]}
+                />
+              </div>
               {onSwitchUser && (
                 <button type="button" onClick={onSwitchUser} className="btn-accent w-full text-xs font-black">
                   تبديل الحساب
@@ -465,15 +482,15 @@ export function AuthSettingsModal({
               <div className="surface-sub p-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   {fplConnected ? (
-                    <UserCheck size={17} className="text-[#10B981] shrink-0" />
+                    <UserCheck size={17} className="text-accent shrink-0" />
                   ) : (
-                    <UserX size={17} className="text-[var(--muted)] shrink-0" />
+                    <UserX size={17} className="text-muted shrink-0" />
                   )}
                   <div className="min-w-0">
-                    <div className="text-xs font-black text-white">
+                    <div className="text-xs font-black text-ink">
                       {fplConnected ? 'متصل بحساب FPL' : 'غير متصل بحساب FPL'}
                     </div>
-                    <div className="text-[11px] text-[var(--muted)]">
+                    <div className="text-[11px] text-muted">
                       {fplConnected
                         ? 'الجلسة محفوظة محلياً داخل WebView التطبيق'
                         : 'سجّل الدخول داخل التطبيق دون فقدان مسودتك المحلية'}
@@ -486,7 +503,7 @@ export function AuthSettingsModal({
                     onClick={() => onOpenFplWebView(fplConnected ? 'relogin' : 'connect')}
                     className="btn-ghost px-3 min-h-[38px] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
-                    <ExternalLink size={13} className="text-[#10B981]" />
+                    <ExternalLink size={13} className="text-accent" />
                     <span>{fplConnected ? 'إعادة فتح الجلسة' : 'ربط حساب FPL'}</span>
                   </button>
                 )}
@@ -494,37 +511,11 @@ export function AuthSettingsModal({
 
               {/* Link FPL Entry ID + Inline JSON Quick-Import Fallback */}
               <div className="surface-sub p-3.5 space-y-2.5">
-                <form onSubmit={handleConnectEntry} className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-black text-white">
-                      <Link2 size={14} className="text-[#10B981]" />
-                      <span>ربط فريق FPL عبر رقم المعرّف (Entry ID)</span>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      dir="ltr"
-                      value={entryInput}
-                      onChange={(e) => setEntryInput(e.target.value)}
-                      placeholder="مثال: 121427"
-                      className="input-dark flex-1 px-3 min-h-[42px] text-xs latin"
-                    />
-                    <button
-                      type="submit"
-                      disabled={entryBusy}
-                      className="btn-accent px-4 min-h-[42px] text-xs font-black whitespace-nowrap"
-                    >
-                      {entryBusy ? 'جارٍ الجلب...' : 'ربط وجلب'}
-                    </button>
-                  </div>
-                </form>
 
                 {entryMsg && (
                   <div
                     className={`text-[11.5px] font-bold leading-relaxed ${
-                      entryMsg.ok ? 'text-[#10B981]' : 'text-[#EF4444]'
+                      entryMsg.ok ? 'text-accent' : 'text-danger'
                     }`}
                   >
                     {entryMsg.text}
@@ -532,11 +523,11 @@ export function AuthSettingsModal({
                 )}
 
                 {onImportPicksJson && (
-                  <div className="pt-2 border-t border-white/[0.06] space-y-2.5">
+                  <div className="pt-2 border-t border-ink/[0.06] space-y-2.5">
                     <button
                       type="button"
                       onClick={() => setShowJsonImport((v) => !v)}
-                      className="text-[11.5px] font-bold text-[#10B981] hover:underline cursor-pointer"
+                      className="text-[11.5px] font-bold text-accent hover:underline cursor-pointer"
                     >
                       {showJsonImport
                         ? 'إخفاء الاستيراد السريع عبر JSON'
@@ -544,14 +535,14 @@ export function AuthSettingsModal({
                     </button>
 
                     {showJsonImport && (
-                      <div className="space-y-2.5 bg-[#0B0F14]/80 border border-white/[0.07] rounded-xl p-3">
-                        <p className="text-[11px] text-[var(--muted)] leading-relaxed">
+                      <div className="space-y-2.5 bg-bg/80 border border-ink/[0.07] rounded-xl p-3">
+                        <p className="text-[11px] text-muted leading-relaxed">
                           افتح هذا الرابط في متصفحك وانسخ النتيجة بالكامل ثم الصقها هنا لتحميل أحدث تشكيلة فوراً:
                         </p>
                         <div className="flex items-center gap-1.5">
                           <code
                             dir="ltr"
-                            className="flex-1 text-[10.5px] text-slate-200 bg-[#131A22] border border-white/[0.07] rounded-lg px-2.5 py-2 truncate latin"
+                            className="flex-1 text-[10.5px] text-ink bg-sub border border-ink/[0.07] rounded-lg px-2.5 py-2 truncate latin"
                           >
                             {picksUrlHint}
                           </code>
@@ -560,7 +551,7 @@ export function AuthSettingsModal({
                             onClick={handleCopyPicksUrl}
                             className="btn-ghost px-2.5 min-h-[34px] text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
                           >
-                            {copiedPicksUrl ? <ClipboardCheck size={12} className="text-[#10B981]" /> : <Copy size={12} />}
+                            {copiedPicksUrl ? <ClipboardCheck size={12} className="text-accent" /> : <Copy size={12} />}
                             <span>{copiedPicksUrl ? 'نُسخ' : 'نسخ'}</span>
                           </button>
                         </div>
@@ -575,7 +566,7 @@ export function AuthSettingsModal({
                         />
 
                         <div className="flex flex-wrap items-center gap-2">
-                          <div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
+                          <div className="flex items-center gap-1.5 text-[11px] text-muted">
                             <span>البنك (£m):</span>
                             <input
                               type="number"
@@ -602,18 +593,18 @@ export function AuthSettingsModal({
               </div>
 
               {/* Google / Firebase Sync */}
-              <div className="bg-[#131A22] border border-white/[0.08] rounded-xl p-3.5 space-y-3">
+              <div className="bg-sub border border-ink/[0.08] rounded-xl p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-black text-white">
+                  <div className="flex items-center gap-2 text-xs font-black text-ink">
                     {user ? (
-                      <Cloud size={14} className="text-[#10B981]" />
+                      <Cloud size={14} className="text-accent" />
                     ) : (
-                      <CloudOff size={14} className="text-[var(--muted)]" />
+                      <CloudOff size={14} className="text-muted" />
                     )}
                     <span>المزامنة السحابية (Google)</span>
                   </div>
                   {user && (
-                    <span className="text-[11px] font-bold text-[#10B981]">
+                    <span className="text-[11px] font-bold text-accent">
                       {cloudSyncStatus === 'syncing'
                         ? 'جارٍ الحفظ...'
                         : cloudSyncStatus === 'error'
@@ -627,10 +618,10 @@ export function AuthSettingsModal({
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
-                        <div className="font-bold text-white truncate">
+                        <div className="font-bold text-ink truncate">
                           {user.displayName || user.email}
                         </div>
-                        <div className="text-[11px] text-[var(--muted)] truncate" dir="ltr">
+                        <div className="text-[11px] text-muted truncate" dir="ltr">
                           {user.email}
                         </div>
                       </div>
@@ -642,7 +633,7 @@ export function AuthSettingsModal({
                             onClick={handleCloudRefresh}
                             className="btn-ghost px-2.5 min-h-[36px] text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap"
                           >
-                            <RefreshCw size={12} className={cloudRefreshing ? 'animate-spin text-[#10B981]' : 'text-[#10B981]'} />
+                            <RefreshCw size={12} className={cloudRefreshing ? 'animate-spin text-accent' : 'text-accent'} />
                             <span>تحديث من السحابة</span>
                           </button>
                         )}
@@ -650,7 +641,7 @@ export function AuthSettingsModal({
                           type="button"
                           disabled={authBusy}
                           onClick={handleSignOut}
-                          className="btn-ghost px-3 min-h-[36px] text-xs inline-flex items-center gap-1.5 text-[#EF4444]"
+                          className="btn-ghost px-3 min-h-[36px] text-xs inline-flex items-center gap-1.5 text-danger"
                         >
                           <LogOut size={13} />
                           <span>خروج</span>
@@ -658,7 +649,7 @@ export function AuthSettingsModal({
                       </div>
                     </div>
                     {!user.emailVerified && (
-                      <p className="text-[11px] text-[#F59E0B] leading-relaxed">
+                      <p className="text-[11px] text-warn leading-relaxed">
                         البريد الإلكتروني غير مُوثّق بعد — تُحفظ التعديلات محلياً فقط حتى يتم التوثيق.
                       </p>
                     )}
@@ -670,23 +661,23 @@ export function AuthSettingsModal({
                     onClick={() => handleLogin(true)}
                     className="btn-ghost w-full min-h-[42px] text-xs font-bold inline-flex items-center justify-center gap-2"
                   >
-                    <LogIn size={14} className="text-[#10B981]" />
+                    <LogIn size={14} className="text-accent" />
                     <span>تسجيل الدخول بـ Google لحفظ فرقك سحابياً</span>
                   </button>
                 )}
 
                 {authError && (
-                  <p className="text-[11.5px] text-[#EF4444] leading-relaxed">{authError}</p>
+                  <p className="text-[11.5px] text-danger leading-relaxed">{authError}</p>
                 )}
               </div>
 
               {/* Account Slots */}
-              <div className="bg-[#131A22] border border-white/[0.08] rounded-xl p-3.5 space-y-2.5">
+              <div className="bg-sub border border-ink/[0.08] rounded-xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-white">
+                  <span className="text-xs font-black text-ink">
                     الفرق المحفوظة ({accounts.length})
                   </span>
-                  <ShieldCheck size={14} className="text-[#10B981]" />
+                  <ShieldCheck size={14} className="text-accent" />
                 </div>
 
                 <div className="space-y-1.5">
@@ -697,8 +688,8 @@ export function AuthSettingsModal({
                         key={acc.id}
                         className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 border text-xs ${
                           active
-                            ? 'bg-[#10B981]/10 border-[#10B981]/35'
-                            : 'bg-[#0B0F14] border-white/[0.06]'
+                            ? 'bg-accent/10 border-accent/35'
+                            : 'bg-bg border-ink/[0.06]'
                         }`}
                       >
                         <button
@@ -706,8 +697,8 @@ export function AuthSettingsModal({
                           onClick={() => onSwitchAccountSlot(acc.id)}
                           className="flex-1 text-start min-w-0 cursor-pointer"
                         >
-                          <div className="font-bold text-white truncate">{acc.label}</div>
-                          <div className="text-[10.5px] text-[var(--muted)] num" dir="ltr">
+                          <div className="font-bold text-ink truncate">{acc.label}</div>
+                          <div className="text-[10.5px] text-muted num" dir="ltr">
                             {acc.entryId > 0 ? `#${acc.entryId}` : 'محلي'} · {acc.formation}
                           </div>
                         </button>
@@ -716,7 +707,7 @@ export function AuthSettingsModal({
                             type="button"
                             onClick={() => onDeleteAccountSlot(acc.id)}
                             aria-label="حذف الحساب"
-                            className="w-8 h-8 grid place-items-center text-[var(--muted)] hover:text-[#EF4444] cursor-pointer"
+                            className="w-8 h-8 grid place-items-center text-muted hover:text-danger cursor-pointer"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -726,40 +717,14 @@ export function AuthSettingsModal({
                   })}
                 </div>
 
-                <form onSubmit={handleCreateSlot} className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2 border-t border-white/[0.06]">
-                  <input
-                    type="text"
-                    value={newLabel}
-                    onChange={(e) => setNewLabel(e.target.value)}
-                    placeholder="اسم الفريق"
-                    className="input-dark sm:col-span-2 px-3 min-h-[38px] text-xs"
-                  />
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    dir="ltr"
-                    value={newEntryId}
-                    onChange={(e) => setNewEntryId(e.target.value)}
-                    placeholder="Entry ID (اختياري)"
-                    className="input-dark sm:col-span-2 px-3 min-h-[38px] text-xs latin"
-                  />
-                  <button
-                    type="submit"
-                    disabled={creatingSlot}
-                    className="btn-ghost min-h-[38px] px-2 text-xs font-bold inline-flex items-center justify-center gap-1"
-                  >
-                    <Plus size={13} />
-                    <span>إضافة</span>
-                  </button>
-                </form>
               </div>
             </>
           )}
 
           {section === 'server' && (
             <form onSubmit={handleSaveServer} className="space-y-3">
-              <div className="bg-[#131A22] border border-white/[0.08] rounded-xl p-3.5 space-y-2.5">
-                <p className="text-xs text-[var(--muted)] leading-relaxed">
+              <div className="bg-sub border border-ink/[0.08] rounded-xl p-3.5 space-y-2.5">
+                <p className="text-xs text-muted leading-relaxed">
                   {isAndroidApkRuntime()
                     ? 'التطبيق يعمل مدمجاً على الهاتف مع جسر اتصال مباشر للـ APIs و Firebase.'
                     : 'اترك الحقل فارغاً لاستخدام الخادم الافتراضي الحالي أو أدخل رابط خادم مخصص.'}
@@ -788,8 +753,8 @@ export function AuthSettingsModal({
                   <div
                     className={`p-2.5 rounded-lg border text-xs flex items-center gap-2 ${
                       serverMsg.ok
-                        ? 'bg-[#10B981]/10 border-[#10B981]/35 text-[#10B981]'
-                        : 'bg-[#F59E0B]/10 border-[#F59E0B]/35 text-[#F59E0B]'
+                        ? 'bg-accent/10 border-accent/35 text-accent'
+                        : 'bg-warn/10 border-warn/35 text-warn'
                     }`}
                   >
                     {serverMsg.ok ? <CheckCircle2 size={14} /> : <WifiOff size={14} />}
@@ -819,8 +784,8 @@ export function AuthSettingsModal({
               {/* QA Diagnostic Report Copy Action */}
               <div className="surface-sub p-3.5 flex flex-wrap items-center justify-between gap-2.5">
                 <div>
-                  <div className="text-xs font-black text-white">تقرير التشخيص (QA)</div>
-                  <div className="text-[11px] text-[var(--muted)]">
+                  <div className="text-xs font-black text-ink">تقرير التشخيص (QA)</div>
+                  <div className="text-[11px] text-muted">
                     ينسخ حالة الجلسة، آخر تحديث، آخر خطأ، وحالة التخزين المؤقت
                   </div>
                 </div>
@@ -831,8 +796,8 @@ export function AuthSettingsModal({
                 >
                   {copiedDiag ? (
                     <>
-                      <ClipboardCheck size={14} className="text-[#10B981]" />
-                      <span className="text-[#10B981]">تم النسخ</span>
+                      <ClipboardCheck size={14} className="text-accent" />
+                      <span className="text-accent">تم النسخ</span>
                     </>
                   ) : (
                     <>
@@ -848,19 +813,19 @@ export function AuthSettingsModal({
           {section === 'accuracy' && (
             <div className="space-y-3">
               {accLoading ? (
-                <div className="p-8 text-center text-xs text-[var(--muted)]">
+                <div className="p-8 text-center text-xs text-muted">
                   جارٍ تحميل ملخص دقة النموذج...
                 </div>
               ) : (
                 <>
                   {/* FPL Points Prediction Accuracy (from BacktestView) */}
-                  <div className="bg-[#131A22] border border-white/[0.08] rounded-xl p-4 space-y-2.5">
+                  <div className="bg-sub border border-ink/[0.08] rounded-xl p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xs font-black text-white">
+                      <h3 className="text-xs font-black text-ink">
                         ملخص دقة توقعات اللاعبين (Backtest)
                       </h3>
                       {backtest?.evaluatedGws && (
-                        <span className="text-[11px] text-[var(--muted)] tabular-nums">
+                        <span className="text-[11px] text-muted tabular-nums">
                           {backtest.evaluatedGws.length} جولة ·{' '}
                           {backtest.totalOutOfSampleRows?.toLocaleString() ?? 0} عيّنة
                         </span>
@@ -869,44 +834,44 @@ export function AuthSettingsModal({
 
                     {calibratedModel ? (
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                        <div className="bg-[#0B0F14] border border-white/[0.06] rounded-lg p-2.5">
-                          <div className="text-[10.5px] text-[var(--muted)]">خطأ MAE</div>
-                          <div dir="ltr" className="num font-black text-base text-white mt-0.5 tabular-nums">
+                        <div className="bg-bg border border-ink/[0.06] rounded-lg p-2.5">
+                          <div className="text-[10.5px] text-muted">خطأ MAE</div>
+                          <div dir="ltr" className="num font-black text-base text-ink mt-0.5 tabular-nums">
                             {calibratedModel.mae.toFixed(2)}
                           </div>
                         </div>
-                        <div className="bg-[#0B0F14] border border-white/[0.06] rounded-lg p-2.5">
-                          <div className="text-[10.5px] text-[var(--muted)]">ارتباط Spearman</div>
-                          <div dir="ltr" className="num font-black text-base text-[#10B981] mt-0.5 tabular-nums">
+                        <div className="bg-bg border border-ink/[0.06] rounded-lg p-2.5">
+                          <div className="text-[10.5px] text-muted">ارتباط Spearman</div>
+                          <div dir="ltr" className="num font-black text-base text-accent mt-0.5 tabular-nums">
                             {calibratedModel.spearman.toFixed(3)}
                           </div>
                         </div>
-                        <div className="bg-[#0B0F14] border border-white/[0.06] rounded-lg p-2.5">
-                          <div className="text-[10.5px] text-[var(--muted)]">متوسط التشكيلة</div>
-                          <div dir="ltr" className="num font-black text-base text-[#F59E0B] mt-0.5 tabular-nums">
+                        <div className="bg-bg border border-ink/[0.06] rounded-lg p-2.5">
+                          <div className="text-[10.5px] text-muted">متوسط التشكيلة</div>
+                          <div dir="ltr" className="num font-black text-base text-warn mt-0.5 tabular-nums">
                             {calibratedModel.optimalXiAvgActualPts?.toFixed(1) ?? '—'}
                           </div>
                         </div>
-                        <div className="bg-[#0B0F14] border border-white/[0.06] rounded-lg p-2.5">
-                          <div className="text-[10.5px] text-[var(--muted)]">قائد #1</div>
-                          <div dir="ltr" className="num font-black text-base text-slate-200 mt-0.5 tabular-nums">
+                        <div className="bg-bg border border-ink/[0.06] rounded-lg p-2.5">
+                          <div className="text-[10.5px] text-muted">قائد #1</div>
+                          <div dir="ltr" className="num font-black text-base text-ink mt-0.5 tabular-nums">
                             {calibratedModel.captainTop1AvgPts?.toFixed(1) ?? '—'}
                           </div>
                         </div>
                       </div>
                     ) : (
-                      <p className="text-xs text-[var(--muted)]">
+                      <p className="text-xs text-muted">
                         لا توجد بيانات اختبار خلفي متاحة حالياً.
                       </p>
                     )}
                   </div>
 
                   {/* Match Outcome Oracle Accuracy */}
-                  <div className="bg-[#131A22] border border-white/[0.08] rounded-xl p-4 space-y-2.5">
+                  <div className="bg-sub border border-ink/[0.08] rounded-xl p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xs font-black text-white">دقة توقعات المباريات (1X2)</h3>
+                      <h3 className="text-xs font-black text-ink">دقة توقعات المباريات (1X2)</h3>
                       {oracleAcc?.activeModel?.modelVersion && (
-                        <span dir="ltr" className="text-[10.5px] text-[var(--muted)] latin">
+                        <span dir="ltr" className="text-[10.5px] text-muted latin">
                           {oracleAcc.activeModel.modelVersion}
                         </span>
                       )}
@@ -914,31 +879,31 @@ export function AuthSettingsModal({
 
                     {oracleTest ? (
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
-                        <div className="bg-[#0B0F14] border border-white/[0.06] rounded-lg p-2.5">
-                          <div className="text-[10.5px] text-[var(--muted)]">الدقة العامة</div>
-                          <div dir="ltr" className="num font-black text-base text-white mt-0.5 tabular-nums">
+                        <div className="bg-bg border border-ink/[0.06] rounded-lg p-2.5">
+                          <div className="text-[10.5px] text-muted">الدقة العامة</div>
+                          <div dir="ltr" className="num font-black text-base text-ink mt-0.5 tabular-nums">
                             {oracleTest.overallAccuracy !== undefined
                               ? `${(oracleTest.overallAccuracy * 100).toFixed(1)}%`
                               : '—'}
                           </div>
                         </div>
-                        <div className="bg-[#0B0F14] border border-white/[0.06] rounded-lg p-2.5">
-                          <div className="text-[10.5px] text-[var(--muted)]">دقة التوقعات المختارة</div>
-                          <div dir="ltr" className="num font-black text-base text-[#10B981] mt-0.5 tabular-nums">
+                        <div className="bg-bg border border-ink/[0.06] rounded-lg p-2.5">
+                          <div className="text-[10.5px] text-muted">دقة التوقعات المختارة</div>
+                          <div dir="ltr" className="num font-black text-base text-accent mt-0.5 tabular-nums">
                             {oracleTest.selectiveAccuracy !== undefined
                               ? `${(oracleTest.selectiveAccuracy * 100).toFixed(1)}%`
                               : '—'}
                           </div>
                         </div>
-                        <div className="bg-[#0B0F14] border border-white/[0.06] rounded-lg p-2.5">
-                          <div className="text-[10.5px] text-[var(--muted)]">RPS</div>
-                          <div dir="ltr" className="num font-black text-base text-slate-200 mt-0.5 tabular-nums">
+                        <div className="bg-bg border border-ink/[0.06] rounded-lg p-2.5">
+                          <div className="text-[10.5px] text-muted">RPS</div>
+                          <div dir="ltr" className="num font-black text-base text-ink mt-0.5 tabular-nums">
                             {oracleTest.rps !== undefined ? oracleTest.rps.toFixed(3) : '—'}
                           </div>
                         </div>
                       </div>
                     ) : (
-                      <p className="text-xs text-[var(--muted)]">
+                      <p className="text-xs text-muted">
                         لا توجد مقاييس دقة مباريات متاحة حالياً.
                       </p>
                     )}

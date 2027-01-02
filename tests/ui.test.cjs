@@ -12,7 +12,8 @@ const step = (name) => console.log(`::notice title=UI test::OK ${name}`);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('dialog', (d) => d.dismiss());
-  const shot = (n) => page.screenshot({ path: `shots/${n}.png`, fullPage: true });
+  // viewport JPEGs: small enough to be read back from the run's notices
+  const shot = (n) => page.screenshot({ path: `shots/${n}.jpg`, type: 'jpeg', quality: 40 });
   const height = () => page.evaluate(() => document.documentElement.scrollHeight);
   const squad = () =>
     page.evaluate(() => {
@@ -29,7 +30,7 @@ const step = (name) => console.log(`::notice title=UI test::OK ${name}`);
     await shot('1-start');
     step('app opens on the start page');
 
-    await page.getByPlaceholder('Entry ID').fill('1');
+    await page.getByPlaceholder('رقم الفريق').fill('1');
     await page.getByRole('button', { name: 'دخول برقم الفريق' }).click();
     await page.locator('nav').waitFor({ timeout: 60000 });
     await page.waitForTimeout(3000);
@@ -40,28 +41,56 @@ const step = (name) => console.log(`::notice title=UI test::OK ${name}`);
     await page.locator('nav').waitFor({ timeout: 120000 });
     step('session is remembered after reopening');
 
-    await nav('تشكيلتي');
+    await nav('فريقي');
     const before = await squad();
     await shot('3-team');
     await page.getByRole('button', { name: 'النخبة', exact: true }).click();
     await shot('4-elite');
     assert.strictEqual(await squad(), before);
-    await nav('تشكيلتي');
-    await page.getByRole('button', { name: 'النخبة', exact: true }).waitFor();
+    await nav('فريقي');
     assert.strictEqual(await page.getByText('تشكيلة النخبة (معاينة)').count(), 0);
     assert.strictEqual(await squad(), before);
     step('elite preview leaves my squad unchanged and tapping my team returns');
 
-    await nav('التوقعات');
-    await page.getByRole('button', { name: 'توقعات المباريات' }).waitFor();
+    await nav('الرئيسية');
+    await page.getByRole('button', { name: /حسّن فريقي/ }).click();
+    await page.getByRole('button', { name: 'اعتمد هذه التشكيلة' }).waitFor();
+    assert.strictEqual(await squad(), before);
+    step('improving shows a preview and changes nothing by itself');
+
+    await nav('اللاعبون');
+    await shot('5-players');
+    await page.getByRole('tab', { name: 'الإصابات والغيابات' }).click();
     await page.waitForTimeout(3000);
-    await shot('5-predictions');
-    step('predictions page opens');
+    await shot('6-news');
+
+    await nav('المباريات');
+    await shot('7-matches');
+    await page.getByRole('tab', { name: 'توقعات المباريات' }).click();
+    await page.waitForTimeout(3000);
+    await shot('8-forecast');
+    await page.getByRole('tab', { name: 'النتائج المباشرة' }).click();
+    await page.waitForTimeout(3000);
+    step('players and matches tabs open');
+
+    await nav('الرئيسية');
+    await page.getByRole('button', { name: 'الإعدادات والحساب' }).click();
+    await page.getByRole('tab', { name: 'نهاري' }).click();
+    assert.strictEqual(await page.locator('html').getAttribute('data-theme'), 'light');
+    await shot('9-settings-light');
+    await page.getByRole('button', { name: 'إغلاق', exact: true }).click();
+    await shot('10-home-light');
+    await nav('فريقي');
+    await shot('11-team-light');
+    await page.getByRole('button', { name: 'الإعدادات والحساب' }).click();
+    await page.getByRole('tab', { name: 'ليلي' }).click();
+    await page.getByRole('button', { name: 'إغلاق', exact: true }).click();
+    step('day and night themes switch');
 
     await page.getByRole('button', { name: 'الإعدادات والحساب' }).click();
     await page.getByRole('button', { name: 'تبديل الحساب' }).click();
     await page.getByText('فرقك المحفوظة').waitFor();
-    await shot('6-switch');
+    await shot('12-switch');
     await page.locator('button', { hasText: '#1' }).click();
     await page.locator('nav').waitFor();
     step('switch account returns to start page and saved team opens');

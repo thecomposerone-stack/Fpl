@@ -70,7 +70,7 @@ const DEFAULT_API_SHORTCUTS = (entryId: number | null, gw: number) => [
           kind: 'api' as const,
         },
         {
-          label: `تشكيلة GW${gw}`,
+          label: `تشكيلة الجولة ${gw}`,
           url: `https://fantasy.premierleague.com/api/entry/${entryId}/event/${Math.max(1, gw)}/picks/`,
           kind: 'api' as const,
         },
@@ -484,19 +484,19 @@ export function FplBrowserPanel({
       <div
         className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${
           liveBadgeOk
-            ? 'bg-[#10B981]/10 border-[#10B981]/30'
-            : 'bg-[#F59E0B]/10 border-[#F59E0B]/30'
+            ? 'bg-accent/10 border-accent/30'
+            : 'bg-warn/10 border-warn/30'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
           {liveBadgeOk ? (
-            <Wifi size={15} className="text-[#10B981] shrink-0" />
+            <Wifi size={15} className="text-accent shrink-0" />
           ) : (
-            <WifiOff size={15} className="text-[#F59E0B] shrink-0" />
+            <WifiOff size={15} className="text-warn shrink-0" />
           )}
           <div className="min-w-0">
-            <div className="text-xs font-black text-white">{liveBadgeText}</div>
-            <div className="text-[11px] text-[var(--muted)] truncate">
+            <div className="text-xs font-black text-ink">{liveBadgeText}</div>
+            <div className="text-[11px] text-muted truncate">
               {isNative
                 ? 'المتصفح المدمج يستخدم عنوان جهازك مباشرة لتجاوز حجب السحابة.'
                 : probe.reason}
@@ -517,8 +517,8 @@ export function FplBrowserPanel({
       {/* Primary Live Browser Action Cards */}
       {isNative ? (
         <div className="surface-sub p-3.5 space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-black text-white">
-            <Globe size={14} className="text-[#10B981]" />
+          <div className="flex items-center gap-2 text-xs font-black text-ink">
+            <Globe size={14} className="text-accent" />
             <span>متصفح FPL المدمج (اتصال حي مباشر)</span>
           </div>
           <form
@@ -549,7 +549,7 @@ export function FplBrowserPanel({
             <button type="submit" className="btn-accent w-full min-h-[40px] text-xs font-black">
               دخول وسحب التشكيلة
             </button>
-            <p className="text-[11px] text-[var(--muted)]">
+            <p className="text-[11px] text-muted">
               كلمة السر بتمشي لصفحة FPL الرسمية فقط، وما بنحفظها.
             </p>
           </form>
@@ -572,7 +572,7 @@ export function FplBrowserPanel({
               onClick={() => requestNativeLiveSquadSync()}
               className="btn-ghost min-h-[40px] px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5"
             >
-              <RefreshCw size={13} className="text-[#10B981]" />
+              <RefreshCw size={13} className="text-accent" />
               <span>سحب التشكيلة الحية</span>
             </button>
             <button
@@ -591,7 +591,7 @@ export function FplBrowserPanel({
                 confirmApplyArm ? 'btn-accent' : 'btn-ghost'
               }`}
             >
-              <Upload size={13} className={confirmApplyArm ? '' : 'text-[#F59E0B]'} />
+              <Upload size={13} className={confirmApplyArm ? '' : 'text-warn'} />
               <span>{confirmApplyArm ? 'اضغط مجدداً للتأكيد' : 'رفع التشكيلة الآن'}</span>
             </button>
           </div>
@@ -599,22 +599,22 @@ export function FplBrowserPanel({
       ) : (
         <div className="surface-sub p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-black text-white">
-              <ShieldCheck size={14} className="text-[#10B981]" />
+            <div className="flex items-center gap-2 text-xs font-black text-ink">
+              <ShieldCheck size={14} className="text-accent" />
               <span>اتصال حي مباشر بحسابك في FPL (بدون كلمات مرور)</span>
             </div>
             <a
               href={FPL_URLS.myTeam}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[11px] font-bold text-[#10B981] inline-flex items-center gap-1 hover:underline shrink-0"
+              className="text-[11px] font-bold text-accent inline-flex items-center gap-1 hover:underline shrink-0"
             >
               <span>فتح FPL</span>
               <ExternalLink size={11} />
             </a>
           </div>
 
-          <p className="text-[11px] text-[var(--muted)] leading-relaxed">
+          <p className="text-[11px] text-muted leading-relaxed">
             بما أن خادم السحابة مقيّد من FPL، يعمل الجسر الحي مباشرة من متصفحك الشخصي بضغطة موافقة واحدة لإرسال تشكيلتك الحية أو رفع التعديلات إلى خادم اللعبة فوراً.
           </p>
 
@@ -634,25 +634,25 @@ export function FplBrowserPanel({
               onClick={() => void startCompanionSession('apply_lineup')}
               className="btn-ghost min-h-[40px] px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
             >
-              <Upload size={13} className="text-[#F59E0B]" />
+              <Upload size={13} className="text-warn" />
               <span>رفع التشكيلة الحالية لـ FPL</span>
             </button>
           </div>
 
           {companion && (
-            <div className="bg-[#0B0F14]/90 border border-white/[0.08] rounded-xl p-3 space-y-2.5 text-xs">
+            <div className="bg-bg/90 border border-ink/[0.08] rounded-xl p-3 space-y-2.5 text-xs">
               {companion.status === 'waiting' && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-[#10B981] inline-flex items-center gap-1.5">
+                    <span className="font-black text-accent inline-flex items-center gap-1.5">
                       <RefreshCw size={12} className="animate-spin" />
                       <span>بانتظار موافقتك في تبويب FPL...</span>
                     </span>
-                    <span className="num text-[11px] text-[var(--muted)] tabular-nums" dir="ltr">
+                    <span className="num text-[11px] text-muted tabular-nums" dir="ltr">
                       {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
                     </span>
                   </div>
-                  <ol className="text-[11px] text-slate-300 space-y-1 list-decimal list-inside leading-relaxed">
+                  <ol className="text-[11px] text-muted space-y-1 list-decimal list-inside leading-relaxed">
                     <li>انسخ أداة المزامنة الحية بالأسفل (أو اسحب زرها لشريط المفضلة).</li>
                     <li>
                       افتح{' '}
@@ -660,7 +660,7 @@ export function FplBrowserPanel({
                         href={FPL_URLS.myTeam}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#10B981] font-bold underline"
+                        className="text-accent font-bold underline"
                       >
                         fantasy.premierleague.com
                       </a>{' '}
@@ -688,7 +688,7 @@ export function FplBrowserPanel({
                     <button
                       type="button"
                       onClick={() => setCompanion(null)}
-                      className="text-[11px] text-[var(--muted)] hover:text-white mr-auto cursor-pointer"
+                      className="text-[11px] text-muted hover:text-ink mr-auto cursor-pointer"
                     >
                       إلغاء
                     </button>
@@ -697,14 +697,14 @@ export function FplBrowserPanel({
               )}
 
               {(companion.status === 'ready' || companion.status === 'applied') && (
-                <div className="flex items-center gap-2 text-[#10B981] font-bold">
+                <div className="flex items-center gap-2 text-accent font-bold">
                   <CheckCircle2 size={15} className="shrink-0" />
                   <span>{companion.message}</span>
                 </div>
               )}
 
               {(companion.status === 'cancelled' || companion.status === 'expired') && (
-                <div className="flex items-center justify-between gap-2 text-[#EF4444]">
+                <div className="flex items-center justify-between gap-2 text-danger">
                   <span className="inline-flex items-center gap-1.5 font-bold">
                     <XCircle size={14} className="shrink-0" />
                     <span>{companion.message || 'انتهت صلاحية الجلسة. أنشئ جلسة جديدة.'}</span>
@@ -712,7 +712,7 @@ export function FplBrowserPanel({
                   <button
                     type="button"
                     onClick={() => setCompanion(null)}
-                    className="text-[11px] text-slate-300 underline cursor-pointer"
+                    className="text-[11px] text-muted underline cursor-pointer"
                   >
                     إغلاق
                   </button>
@@ -725,13 +725,13 @@ export function FplBrowserPanel({
 
       {/* Simple Integrated Browser Chrome + Address Bar */}
       <div className="surface-sub overflow-hidden">
-        <div className="p-2 bg-[#0B0F14]/80 border-b border-white/[0.08] flex items-center gap-1.5">
+        <div className="p-2 bg-bg/80 border-b border-ink/[0.08] flex items-center gap-1.5">
           <button
             type="button"
             onClick={goBack}
             disabled={historyIdx <= 0}
             aria-label="رجوع"
-            className="w-8 h-8 grid place-items-center rounded-lg text-slate-300 hover:bg-white/[0.07] disabled:opacity-30 cursor-pointer shrink-0"
+            className="w-8 h-8 grid place-items-center rounded-lg text-muted hover:bg-ink/[0.07] disabled:opacity-30 cursor-pointer shrink-0"
           >
             <ArrowRight size={14} />
           </button>
@@ -740,7 +740,7 @@ export function FplBrowserPanel({
             onClick={goForward}
             disabled={historyIdx >= history.length - 1}
             aria-label="تقدم"
-            className="w-8 h-8 grid place-items-center rounded-lg text-slate-300 hover:bg-white/[0.07] disabled:opacity-30 cursor-pointer shrink-0"
+            className="w-8 h-8 grid place-items-center rounded-lg text-muted hover:bg-ink/[0.07] disabled:opacity-30 cursor-pointer shrink-0"
           >
             <ArrowLeft size={14} />
           </button>
@@ -771,7 +771,7 @@ export function FplBrowserPanel({
         </div>
 
         {/* Shortcuts Strip */}
-        <div className="px-2.5 py-2 border-b border-white/[0.06] flex items-center gap-1.5 overflow-x-auto">
+        <div className="px-2.5 py-2 border-b border-ink/[0.06] flex items-center gap-1.5 overflow-x-auto">
           {shortcuts.map((sc) => {
             const active = currentUrl === sc.url;
             return (
@@ -787,8 +787,8 @@ export function FplBrowserPanel({
                 }}
                 className={`px-2.5 min-h-[28px] rounded-lg text-[11px] font-bold whitespace-nowrap border transition cursor-pointer shrink-0 ${
                   active
-                    ? 'bg-[#10B981]/15 border-[#10B981]/45 text-[#10B981]'
-                    : 'bg-[#0B0F14]/60 border-white/[0.08] text-slate-300 hover:text-white'
+                    ? 'bg-accent/15 border-accent/45 text-accent'
+                    : 'bg-bg/60 border-ink/[0.08] text-muted hover:text-ink'
                 }`}
               >
                 {sc.label}
@@ -803,17 +803,17 @@ export function FplBrowserPanel({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <div className="flex items-center gap-2">
-                  <Terminal size={13} className="text-[#10B981]" />
-                  <span className="font-bold text-slate-200">مستكشف خادم اللعبة (حي)</span>
+                  <Terminal size={13} className="text-accent" />
+                  <span className="font-bold text-ink">مستكشف خادم اللعبة (حي)</span>
                   {apiResp && (
                     <span
                       dir="ltr"
                       className={`px-2 py-0.5 rounded-md font-black tabular-nums ${
                         apiResp.ok
-                          ? 'bg-[#10B981]/15 text-[#10B981]'
+                          ? 'bg-accent/15 text-accent'
                           : apiResp.blocked
-                          ? 'bg-[#F59E0B]/15 text-[#F59E0B]'
-                          : 'bg-[#EF4444]/15 text-[#EF4444]'
+                          ? 'bg-warn/15 text-warn'
+                          : 'bg-danger/15 text-danger'
                       }`}
                     >
                       HTTP {apiResp.status || 'ERR'} · {apiResp.latencyMs}ms
@@ -844,31 +844,31 @@ export function FplBrowserPanel({
               </div>
 
               {appliedApiNotice && (
-                <div className="text-[11px] font-bold text-[#10B981]">{appliedApiNotice}</div>
+                <div className="text-[11px] font-bold text-accent">{appliedApiNotice}</div>
               )}
 
               {apiBusy ? (
-                <div className="py-8 text-center text-xs text-[var(--muted)]">
+                <div className="py-8 text-center text-xs text-muted">
                   جارٍ الاتصال الحي بـ fantasy.premierleague.com...
                 </div>
               ) : apiResp?.ok ? (
                 <pre
                   dir="ltr"
-                  className="bg-[#06090D] border border-white/[0.08] rounded-xl p-3 text-[10.5px] leading-relaxed text-[#A7F3D0] font-mono overflow-auto max-h-64 whitespace-pre-wrap break-all"
+                  className="bg-bg border border-ink/[0.08] rounded-xl p-3 text-[10.5px] leading-relaxed text-[#A7F3D0] font-mono overflow-auto max-h-64 whitespace-pre-wrap break-all"
                 >
                   {formatJsonPreview(apiResp.previewText)}
                   {apiResp.truncated ? '\n... (تم اختصار المعاينة)' : ''}
                 </pre>
               ) : (
-                <div className="bg-[#06090D] border border-[#F59E0B]/25 rounded-xl p-3 space-y-2 text-[11.5px]">
-                  <div className="font-bold text-[#FCD34D]">
+                <div className="bg-bg border border-warn/25 rounded-xl p-3 space-y-2 text-[11.5px]">
+                  <div className="font-bold text-warn">
                     {apiResp?.blocked
                       ? 'خادم FPL أرجع حجب CDN (403/429) لطلبات السحابة.'
                       : apiResp?.message || 'تعذر قراءة الرد من خادم FPL.'}
                   </div>
-                  <p className="text-[11px] text-[var(--muted)] leading-relaxed">
+                  <p className="text-[11px] text-muted leading-relaxed">
                     لجلب البيانات الحية الآن دون حجب، استخدم زر{' '}
-                    <strong className="text-white">
+                    <strong className="text-ink">
                       {isNative ? 'سحب التشكيلة الحية' : 'سحب التشكيلة الحية الآن'}
                     </strong>{' '}
                     أعلاه أو افتح الرابط مباشرة في متصفحك:
@@ -878,7 +878,7 @@ export function FplBrowserPanel({
                     target="_blank"
                     rel="noopener noreferrer"
                     dir="ltr"
-                    className="inline-flex items-center gap-1.5 text-[11px] text-[#10B981] font-bold underline latin break-all"
+                    className="inline-flex items-center gap-1.5 text-[11px] text-accent font-bold underline latin break-all"
                   >
                     <span>{currentUrl}</span>
                     <ExternalLink size={11} className="shrink-0" />
@@ -887,12 +887,12 @@ export function FplBrowserPanel({
               )}
             </>
           ) : (
-            <div className="bg-[#06090D] border border-white/[0.08] rounded-xl p-4 text-center space-y-2.5">
-              <Globe size={22} className="text-[#10B981] mx-auto" />
-              <div className="text-xs font-black text-white" dir="ltr">
+            <div className="bg-bg border border-ink/[0.08] rounded-xl p-4 text-center space-y-2.5">
+              <Globe size={22} className="text-accent mx-auto" />
+              <div className="text-xs font-black text-ink" dir="ltr">
                 {currentUrl}
               </div>
-              <p className="text-[11px] text-[var(--muted)] max-w-md mx-auto leading-relaxed">
+              <p className="text-[11px] text-muted max-w-md mx-auto leading-relaxed">
                 {isNative
                   ? 'يمكنك فتح هذه الصفحة مباشرة داخل متصفح Android WebView المدمج مع حفظ الجلسة والكوكيز.'
                   : 'يمنع موقع fantasy.premierleague.com التضمين داخل إطار (iframe). افتحه في تبويب آمن أو استخدم الجسر الحي أعلاه لسحب التشكيلة تلقائياً.'}
