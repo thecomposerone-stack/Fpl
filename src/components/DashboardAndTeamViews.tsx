@@ -1,6 +1,6 @@
 import { buildDefaultEliteSquad } from '../utils/fplEngine';
 // FPL EDGE — Dashboard, My Team, Explorer & Transfers Views
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   Crown,

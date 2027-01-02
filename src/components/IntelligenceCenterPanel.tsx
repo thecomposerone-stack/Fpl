@@ -110,6 +110,13 @@ const SOURCE_TIER_LABELS: Record<NewsIntelItem['verification_status'], string> =
   UNVERIFIED: 'غير موثق',
 };
 
+function formatTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('ar-SD-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' });
+}
+
 export function IntelligenceCenterPanel({ section }: IntelligenceCenterPanelProps) {
   // 3. Live Center state
   const [liveLoading, setLiveLoading] = useState(false);
