@@ -268,7 +268,7 @@ export function ScoutView({
                       </span>
                     )}
                   </div>
-                  <div className="text-[11.5px] text-muted mt-0.5 truncate">
+                  <div className="text-[11.5px] text-muted mt-0.5 flex flex-wrap items-center">
                     <span dir="ltr" className="latin bidi-isolate text-muted">
                       {player.club}
                     </span>
@@ -295,10 +295,10 @@ export function ScoutView({
                 <div className="flex items-center gap-2.5 shrink-0">
                   <div className="text-end leading-tight">
                     <div
-                      dir="ltr"
+                      dir="rtl"
                       className="num bidi-isolate text-sm font-black text-accent tabular-nums"
                     >
-                      {xp.toFixed(1)} متوقعة
+                      <bdi>{xp.toFixed(1)}</bdi> متوقعة
                     </div>
                     <div
                       dir="ltr"

@@ -360,7 +360,7 @@ function UpcomingFixtureForecastCard({
 
         <div className="text-xs num text-muted">
           توقع النموذج:{' '}
-          <b className="text-accent text-sm">{forecast.calibratedXp.toFixed(2)} xP</b>
+          <b className="text-accent text-sm">{forecast.calibratedXp.toFixed(2)} نقطة</b>
           {forecast.kickoffTime && (
             <span className="ms-2">
               {new Date(forecast.kickoffTime).toLocaleDateString('en-GB', {
@@ -374,20 +374,20 @@ function UpcomingFixtureForecastCard({
 
       {isPostponed ? (
         <div className="p-4 rounded-xl bg-danger/10 border border-danger/30 text-xs text-danger font-bold">
-          هذه المباراة مؤجلة أو ملغاة حالياً وفقاً للجدول المحدث؛ تم ضبط النقاط المتوقعة على 0.0 xP.
+          هذه المباراة مؤجلة أو ملغاة حالياً وفقاً للجدول المحدث؛ تم ضبط النقاط المتوقعة على صفر.
         </div>
       ) : (
         <>
           {/* Model Calibration Comparison + Dixon-Coles Match Strength */}
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5">
-            <StatMiniCard label="Calibrated xP" value={forecast.calibratedXp.toFixed(2)} highlight />
-            <StatMiniCard label="Raw Model xP" value={forecast.rawModelXp.toFixed(2)} />
+            <StatMiniCard label="المتوقع المعدّل" value={forecast.calibratedXp.toFixed(2)} highlight />
+            <StatMiniCard label="المتوقع الخام" value={forecast.rawModelXp.toFixed(2)} />
             <StatMiniCard
               label="Official ep_next"
               value={forecast.officialEpNext !== null ? forecast.officialEpNext.toFixed(2) : '—'}
             />
             <StatMiniCard label="Team λ" value={forecast.lambdaTeam.toFixed(2)} />
-            <StatMiniCard label="Opp λ (xGC)" value={forecast.lambdaOpp.toFixed(2)} />
+            <StatMiniCard label="أهداف الخصم المتوقعة" value={forecast.lambdaOpp.toFixed(2)} />
             <StatMiniCard label="Clean Sheet %" value={`${Math.round(forecast.teamCsProb * 100)}%`} highlight />
           </div>
 
@@ -1289,7 +1289,7 @@ export function PlayerModal({
                                   {f.minutes.expectedMinutes.toFixed(0)}&apos;
                                 </td>
                                 <td className="num font-black text-warn">
-                                  {f.calibratedXp.toFixed(2)} xP
+                                  {f.calibratedXp.toFixed(2)} نقطة
                                 </td>
                                 <td className="num text-muted">—</td>
                                 <td className="num text-xs text-muted">
